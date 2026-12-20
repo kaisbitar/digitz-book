@@ -188,6 +188,44 @@ agents.** Outside sura 16, borders were set from the opening words of the verses
 so check them against the full text when you review a sura. Themes and titles are
 readings to be questioned, not facts.
 
+## Backlog and workflow
+
+The backlog lives in the issues of `kaisbitar/digitz-book`, not in a file:
+https://github.com/kaisbitar/digitz-book/issues. Read the issue before starting
+on an item. It has the goal, a suggested plan and a "Done when" line. The plans
+are proposals: check the comments for decisions first.
+
+| Issue | Item | Needs first |
+| --- | --- | --- |
+| #56 | Contexts: review the texts | PR #55 |
+| #57 | Contexts: improve the colours | PR #55 |
+| #58 | Contexts: filter by prophet and topic | PR #55 |
+| #59 | Word summary menu | PR #54 |
+| #60 | Workspace layout, like a code editor | #59 |
+| #61 | AI assistant beside the text | AI provider, #60 |
+| #62 | Own database | Choice of database |
+| #63 | Login and accounts | #62 |
+| #64 | Save and reopen study sessions | #62, #63 |
+| #65 | Tabs inside a session | #64 |
+
+Suggested order: #57, #58 and #59 first, with the review (#56) alongside. Then
+#62 and #63, then #64 and #65. #60 is an experiment on its own page. The issues
+are the source of truth: look there for what is open or done.
+
+### Branches and pull requests
+
+- One branch and one pull request per topic, so each can be accepted or declined
+  alone. Never mix a fix with a feature.
+- Start from the latest upstream `main`. Name it `fix/...`, `feature/...` or
+  `docs/...`.
+- Contributors without write access push to their own fork and open the pull
+  request against `main` of `kaisbitar/digitz-book`.
+- Write `Closes #57` (with the right number) in the description, so the issue
+  closes when the pull request is merged. Use `Part of #56` if work remains.
+- For review changes, push more commits to the same branch.
+- Say in the description what was tested, and which content is still a draft.
+- Commit, push, and open issues or pull requests only when the user asks.
+
 ## Working in this repo
 
 - Constraints per area live in `.cursor/rules/`. Read the matching file first.
