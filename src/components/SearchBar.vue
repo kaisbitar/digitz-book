@@ -25,7 +25,18 @@
       @update:modelValue="onInput"
       @clear="onClear"
       @keydown:enter="commit"
-    />
+    >
+      <template #append-inner-input-items>
+        <v-btn
+          icon="mdi-magnify"
+          size="x-small"
+          variant="text"
+          aria-label="بحث"
+          @mousedown.prevent
+          @click.stop="commit"
+        />
+      </template>
+    </AppInputField>
 
     <v-menu
       v-model="showMenu"
@@ -80,7 +91,7 @@
               style="white-space: normal"
             >
               <span>{{ item.label }}</span>
-              <span class="text-caption text-medium-emphasis mr-3">
+              <span class="text-caption text-medium-emphasis ms-3">
                 {{ item.count }}
               </span>
             </v-list-item-title>
@@ -98,7 +109,7 @@
       elevation="1"
     >
       <div class="d-flex align-center">
-        <v-icon size="18" class="ml-2">mdi-keyboard-outline</v-icon>
+        <v-icon size="18" class="me-2">mdi-keyboard-outline</v-icon>
         بدّل لوحة المفاتيح إلى العربية
       </div>
     </v-snackbar>
@@ -181,16 +192,22 @@ const onInput = async (value, keepMenuClosed = false) => {
     clearInput()
     inputHasError.value = false
     inputHasSuccess.value = false
-    showLiveLetter()
-    showLiveResults()
+    if (route.name === "tarteel") {
+      showLiveLetter()
+      showLiveResults()
+    }
     return
   }
 
   const hasResults = await handleInputChange(cleaned)
   inputHasSuccess.value = hasResults
   inputHasError.value = !hasResults
-  showLiveLetter()
-  showLiveResults()
+  // Only update tarteel live while already on the tarteel page; on Home/Sura
+  // keep the user in place until they pick a suggestion or submit.
+  if (route.name === "tarteel") {
+    showLiveLetter()
+    showLiveResults()
+  }
 }
 
 // A single letter shows the letters chart on the tarteel page
@@ -198,14 +215,17 @@ const showLiveLetter = () => {
   const value = tarteel.value?.trim() || ""
   tarteelStore.setLiveLetter(value.length === 1 ? value : null)
   if (value.length > 1) return
-  if (route.name !== "tarteel" || route.query.view) router.push({ name: "tarteel" })
+  if (route.name === "tarteel" && route.query.view) {
+    router.push({ name: "tarteel" })
+  }
 }
 
-// Focusing the box (empty or one letter) shows the chart and history
-const pickSuggestion = (value) => {
+const pickSuggestion = async (value) => {
   const input = barRef.value?.querySelector("input")
   if (input) input.value = value
-  onInput(value, true)
+  tarteel.value = value
+  suppressMenu.value = true
+  await commit()
 }
 
 const openSuggestions = () => {
@@ -219,13 +239,10 @@ const onFocusIn = () => {
   isFocused.value = true
   suppressMenu.value = false
   menuWidth.value = barRef.value?.offsetWidth || 280
-  const value = tarteel.value?.trim() || ""
-  if (value.length > 1) return
-  if (route.name !== "tarteel" || route.query.view) router.push({ name: "tarteel" })
 }
 
 // Push the current results into the store so the tarteel page renders them
-const showLiveResults = () => {
+const showLiveResults = (force = false) => {
   const raw = tarteel.value || ""
   const value = raw.trim()
   if (value.length <= 1) return
@@ -237,45 +254,69 @@ const showLiveResults = () => {
     wordRoot: currentWordsList.value.wordRoot ?? null,
   })
 
-  if (route.name !== "tarteel" || route.query.view === "detail") {
-    router.push({ name: "tarteel", query: { view: "list" } })
+  if (
+    force &&
+    (route.name !== "tarteel" || route.query.view !== "list")
+  ) {
+    router.push({ name: "tarteel", query: { view: "list", q: value } })
+    return
+  }
+
+  if (
+    route.name === "tarteel" &&
+    route.query.view !== "list" &&
+    route.query.view !== "overview" &&
+    route.query.view !== "detail"
+  ) {
+    router.push({ name: "tarteel", query: { view: "list", q: value } })
   }
 }
 
 const commit = async () => {
   suppressMenu.value = true
+  isFocused.value = false
   const raw = tarteel.value || ""
   const value = raw.trim()
 
-  if (value.length > 1) {
-    await searchNow(raw)
-    showLiveResults()
-    tarteelStore.setLiveLetter(null)
-
-    // Make the searched word the active pill in the list view
-    const results = [...(currentWordsList.value || [])]
-    const matchIndex = results.findIndex(
-      (item) => item.group === "exact" || item.word === value,
-    )
-    const match = results[matchIndex] ?? results[0] ?? null
-    tarteelStore.setSelectedRatl(match)
-    tarteelStore.setSelectedRatlIndex(match ? matchIndex : 0)
+  if (!value) {
+    if (route.name !== "tarteel") {
+      router.push({ name: "tarteel" })
+    }
+    return
   }
 
-  const onSearchPage = route.name === "tarteel" && route.query.view !== "detail"
-  if (!onSearchPage || !route.query.view) {
-    router.push({ name: "tarteel", query: { view: "list" } })
+  if (value.length === 1) {
+    tarteelStore.setLiveLetter(value)
+    router.push({ name: "tarteel" })
+    return
   }
+
+  const hasResults = await searchNow(raw)
+  inputHasSuccess.value = !!hasResults
+  inputHasError.value = !hasResults
+  if (!hasResults && !isPhraseSearch(raw)) {
+    return
+  }
+
+  showLiveResults(true)
+  tarteelStore.setLiveLetter(null)
+
+  // Make the searched word the active pill in the list view
+  const results = [...(currentWordsList.value || [])]
+  const matchIndex = results.findIndex(
+    (item) => item.group === "exact" || item.word === value,
+  )
+  const match = results[matchIndex] ?? results[0] ?? null
+  tarteelStore.setSelectedRatl(match)
+  tarteelStore.setSelectedRatlIndex(match ? matchIndex : 0)
 
   tarteelStore.commitDraft()
 }
 
-// Leaving the search box (e.g. clicking a result) finalizes the draft
+// Leaving the search box only closes the dropdown; never force navigation on blur.
 const onFocusOut = (event) => {
   if (barRef.value?.contains(event.relatedTarget)) return
   isFocused.value = false
-  if (!tarteel.value) return
-  commit()
 }
 
 const onClear = () => {
@@ -284,11 +325,16 @@ const onClear = () => {
   clearInput()
   inputHasError.value = false
   inputHasSuccess.value = false
-  if (route.query.view) router.push({ name: "tarteel" })
+  if (route.name === "tarteel" && route.query.view) {
+    router.push({ name: "tarteel" })
+  }
 }
 
 onMounted(() => {
   tarteelStore.setLiveLetter(null)
+  if (typeof route.query.q === "string" && route.query.q.trim()) {
+    tarteel.value = route.query.q.trim()
+  }
   if (!route.query.focus) return
   barRef.value?.querySelector("input")?.focus()
   router.replace({ query: {} })
