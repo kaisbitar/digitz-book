@@ -18,14 +18,23 @@
       />
     </div>
     <div class="reading-row">
-      <v-btn
-        v-if="!isReading"
-        class="reading-toggle"
-        icon="mdi-fullscreen"
-        variant="tonal"
-        size="small"
-        @click="isReading = true"
-      />
+      <div v-if="!isReading" class="reading-tools">
+        <v-btn
+          class="reading-toggle"
+          icon="mdi-fullscreen"
+          variant="tonal"
+          size="small"
+          @click="isReading = true"
+        />
+        <SuraContexts
+          v-if="passages.length"
+          class="context-tools"
+          :passages="passages"
+          :shown="showContextColors"
+          @update:shown="store.setShowContextColors($event)"
+          @go-to-verse="goToVerse"
+        />
+      </div>
       <div class="reading-column">
         <div class="mt-4 mb-7 text-center">بسم الله الرحمن الرحيم</div>
 
@@ -37,7 +46,10 @@
             :class="{
               'active-verse-text': isTargetedVerse(index),
               'dimmed-verse': !isTargetedVerse(index),
+              'verse-context': passageFor(index),
+              'verse-context-open': isOpenPassage(index),
             }"
+            :style="passageStyle(index)"
             @click="setTargetedVerse(verse.verseText, index + 1)"
           >
             <v-badge
@@ -54,6 +66,19 @@
               />
               <span v-else>{{ verse.verseText }}</span>
             </span>
+            <v-tooltip
+              v-if="passageFor(index)"
+              activator="parent"
+              location="top"
+              max-width="360"
+              scroll-strategy="close"
+              :open-delay="250"
+              :open-on-click="platform.touch"
+              :model-value="openTip === index"
+              @update:model-value="setOpenTip(index, $event)"
+            >
+              <span class="font-weight-bold">{{ passageFor(index).title }}</span>
+            </v-tooltip>
           </span>
         </div>
 
@@ -64,11 +89,13 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, nextTick, onUnmounted } from "vue"
+import { ref, shallowRef, computed, watch, onMounted, nextTick, onUnmounted } from "vue"
 import { useStore } from "@/stores/appStore"
 import { useInputFiltering } from "@/mixins/inputFiltering"
 import { useWindow } from "@/mixins/window"
 import { useDataStore } from "@/stores/dataStore"
+import { loadContextRows, buildPassages } from "@/assets/suraContexts"
+import { useDisplay } from "vuetify"
 
 const { scrollToActiveItem } = useWindow()
 const { search, highlight } = useInputFiltering()
@@ -82,6 +109,60 @@ const target = computed(() => store.getTarget)
 const isTargetedVerse = computed(
   () => (index) => index + 1 === parseInt(target.value.verseIndex),
 )
+
+// Contexts (السياقات): the text keeps its original flow; a passage only adds a
+// background colour. Content and rules: suraContexts.js and AGENTS.md.
+const { platform } = useDisplay()
+const openTip = ref(null)
+const showContextColors = computed(() => store.getShowContextColors)
+const suraNumber = computed(() => parseInt(target.value?.suraNumber))
+const contextRows = shallowRef([])
+const passages = computed(() =>
+  buildPassages(contextRows.value, props.versesBasics.length),
+)
+watch(
+  suraNumber,
+  async (number) => {
+    contextRows.value = []
+    const rows = await loadContextRows(number)
+    if (number === suraNumber.value) contextRows.value = rows
+  },
+  { immediate: true },
+)
+const passageByVerse = computed(() => {
+  const map = new Map()
+  for (const passage of passages.value) {
+    for (let verse = passage.from; verse <= passage.to; verse++) {
+      map.set(verse, passage)
+    }
+  }
+  return map
+})
+const passageFor = (index) => {
+  if (!showContextColors.value) return null
+  return passageByVerse.value.get(index + 1) || null
+}
+const passageStyle = (index) => {
+  const passage = passageFor(index)
+  return passage ? { "--context-rgb": passage.rgb } : null
+}
+const isOpenPassage = (index) => {
+  if (openTip.value === null) return false
+  const passage = passageFor(index)
+  return !!passage && passage === passageFor(openTip.value)
+}
+const setOpenTip = (index, isOpen) => {
+  if (isOpen) {
+    openTip.value = index
+    return
+  }
+  if (openTip.value === index) openTip.value = null
+}
+const goToVerse = (verse) => {
+  document
+    .getElementById(`v${verse}`)
+    ?.scrollIntoView({ block: "center", behavior: "smooth" })
+}
 
 const isReading = ref(false)
 
@@ -174,8 +255,13 @@ const setTargetedVerse = (verse, index) => {
   flex: 1;
 }
 
-.reading-toggle {
+.reading-tools {
   order: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 40px;
   position: sticky;
   top: 58px;
   z-index: 2;
@@ -187,9 +273,22 @@ const setTargetedVerse = (verse, index) => {
     display: block;
   }
 
+  /* Both tools share the basmala line. Only fullscreen follows the scroll. */
+  .reading-tools {
+    display: contents;
+  }
+
   .reading-toggle {
     float: left;
-    margin-inline-start: 0;
+    position: sticky;
+    top: 8px;
+    z-index: 2;
+  }
+
+  .context-tools {
+    float: left;
+    flex-direction: row !important;
+    margin-inline-end: 8px;
   }
 }
 
@@ -217,6 +316,7 @@ const setTargetedVerse = (verse, index) => {
 }
 
 .verse-container {
+  --context-fill: 0.345em;
   text-align: justify;
   text-justify: inter-word;
 }
@@ -239,5 +339,35 @@ const setTargetedVerse = (verse, index) => {
   background-color: rgb(var(--v-theme-active-row)) !important;
   border-radius: 4px;
   padding: 8px 0px 8px 0px;
+}
+
+/* Background only. No inline padding, so lines wrap exactly as without colour.
+   The block padding fills the line height without overlapping the next line. */
+.verse-context {
+  --context-alpha: 0.24;
+  background-color: rgba(var(--context-rgb), var(--context-alpha)) !important;
+  border-radius: 0;
+  padding-block: var(--context-fill);
+  transition: background-color 0.15s ease;
+}
+
+.v-theme--dark .verse-context {
+  --context-alpha: 0.32;
+}
+
+.verse-context-open {
+  --context-alpha: 0.36;
+}
+
+.v-theme--dark .verse-context-open {
+  --context-alpha: 0.45;
+}
+
+.active-verse-text.verse-context {
+  --context-alpha: 0.5;
+}
+
+.v-theme--dark .active-verse-text.verse-context {
+  --context-alpha: 0.6;
 }
 </style>

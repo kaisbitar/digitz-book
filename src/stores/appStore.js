@@ -19,6 +19,7 @@ export const useStore = defineStore("Quran", {
     chartFreqType: "words",
     wordMeanings: {},
     indexDrawer: false,
+    showContextColors: true,
     userPreferences: {
       theme: "light",
       fontSize: "medium",
@@ -33,6 +34,7 @@ export const useStore = defineStore("Quran", {
       "activeSuraTab",
       "activeRoute",
       "chartFreqType",
+      "showContextColors",
       "userPreferences",
     ],
   },
@@ -45,6 +47,7 @@ export const useStore = defineStore("Quran", {
     getWordMeaning: (state) => (word) => state.wordMeanings[word],
     getCurrentTheme: (state) => state.userPreferences.theme,
     getIndexDrawer: (state) => state.indexDrawer,
+    getShowContextColors: (state) => state.showContextColors,
   },
   actions: {
     setVersesMobileView(state) {
@@ -52,6 +55,9 @@ export const useStore = defineStore("Quran", {
     },
     setChartFreqType(chartFreqType) {
       this.chartFreqType = chartFreqType
+    },
+    setShowContextColors(show) {
+      this.showContextColors = show
     },
     setActiveSuraTab(activeTab) {
       this.activeSuraTab = activeTab

@@ -1,0 +1,200 @@
+# Rusul (رُسُل) — guide for agents
+
+Rusul is an open-source, non-profit Quran app: "تجربتك المباشرة مع القرآن".
+Site: https://rusul.net (source of the philosophy below). App: https://rusul.net/app/.
+The code and older docs also call it Tarteel or digitz-book.
+
+## Philosophy
+
+Read this before writing any Arabic content, label or feature about meaning.
+
+- **Direct encounter.** The reader meets the text without an intermediary. Our
+  tools help them look; they do not tell them what to conclude.
+- **The reader is the رسول.** The text speaks to whoever is reading it now, and
+  they carry its message into their own life.
+- **ترتيل is a method.** It means ordering the text so that its thematic links
+  appear, not only reciting it. Let the Quran explain the Quran: follow repeated
+  words, roots and themes.
+- **Roots matter.** Look at the word's root before accepting an inherited
+  meaning (the site's example: الإيمان from أمن, giving safety to others).
+- **حنيفية: stay open.** The words are fixed; understanding grows with knowledge,
+  ethics and experience. No reading is final, including ours.
+- **Values first.** Justice, dignity, mercy, responsibility and freedom from
+  coercion. The site is critical of readings shaped by power or frozen by habit.
+- **Every reader can contribute.** Personal notes and interpretations are the
+  goal; do not design the reader as a passive recipient.
+
+## Writing content about verses
+
+- Stay close to the verses. Use the sura's own words where possible.
+- Do not present a claim as "the" tafsir, and do not bring in occasions of
+  revelation, hadith or scholarly opinions unless asked and sourced.
+- Do not invent a root meaning or state one as fact. Check the dictionary. A
+  symbolic reading is welcome, but it is a reading, not a dictionary claim.
+- Speak to the reader, plainly and warmly. No preaching, no sectarian terms.
+- Do not soften or skip difficult verses; describe what they say.
+- Never alter Quran text. It comes from the API data only.
+- Content written by an agent is a draft until a person on the team reviews it.
+  Say so in the file and in your summary.
+
+## Interpretive approach
+
+The work is modern, spiritual and philosophical. It is not theological
+commentary. Do not use traditional tafsir as a source, not even as a default
+when a verse seems hard.
+
+- **Look past the surface.** The literal object is the first dimension only. Ask
+  what it shows about the human being: psyche, awareness, freedom, relation,
+  responsibility. Example: الأنعام are animals on the surface; inwardly they can
+  be the instincts and energies of the self, which warm, carry and beautify a
+  person when they are guided.
+- **Read the whole sura first.** A symbol gets its meaning from its place in the
+  sura and from where it returns, not from one verse alone.
+- **Anchor every symbol in the text.** Point to the words that open the reading.
+  Pure milk from between فرث ودم (16:66) opens "clarity drawn out of impurity";
+  unravelled yarn (16:92) opens a self undone by broken promises.
+- **Be consistent.** Keep a symbol's inner dimension the same through a sura
+  unless the text itself turns it.
+- **Heaven and hell are also states** lived by the self now. Say so without
+  denying other dimensions.
+- **Depth does not erase the outer wrong.** Burying the daughter (16:58-59) can
+  be the buried feminine in us, and it stays an injustice done to real girls.
+- **Keep it open.** Offer a reading the reader can disagree with.
+
+## Design
+
+- The mushaf text comes first. A feature on the text page must not change its
+  flow, wrapping, spacing or type. Add meaning through background and on demand.
+- Arabic, RTL, calm. Prefer Vuetify; add CSS only when Vuetify cannot do it.
+- Works in light and dark themes, and by touch as well as by mouse.
+
+## Sura contexts (السياقات)
+
+A context (سياق) is a run of neighbouring verses about one subject. On the text
+tab of every sura the reader can colour the contexts and open a pie chart of
+them. In the interface the feature is called **السياقات**, with the switch
+labelled **إظهار السياقات**. Do not bring back the old name تلوين المقاطع.
+
+### Where things are
+
+| File | What it does |
+| --- | --- |
+| `src/assets/contexts/NNN.json` | The passages of one sura (`001`–`114`). Content only. |
+| `src/assets/suraContexts.js` | `THEMES` (name, lens, colour) and the helpers that load and group passages. |
+| `src/components/Sura/SuraText.vue` | Colours the verses, shows the title tooltip. |
+| `src/components/Sura/SuraContexts.vue` | The switch and the small live pie that opens the chart. |
+| `src/components/Sura/SuraContextsPie.vue` | The chart: names first, details on hover or focus, click to pin. |
+| `scripts/check-contexts.mjs` | The checker, run with `npm run check:contexts`. |
+
+The switch state is `showContextColors` in `src/stores/appStore.js` (saved).
+
+### Data format
+
+One row per passage: `[first verse, theme key, title]`.
+
+```json
+[
+  [1, "awakening", "ما تستعجله آتٍ إليك"],
+  [2, "revelation", "..."]
+]
+```
+
+A passage ends where the next one starts, and the last one ends with the sura.
+There is no end verse to write, so gaps and overlaps cannot happen.
+
+### Changing a sura, step by step
+
+1. Read "Writing content about verses" and "Interpretive approach" above.
+2. Read the **full text** of the sura, not only the openings of its verses.
+   Find the subject of each verse, then mark where the subject changes.
+3. Edit `src/assets/contexts/NNN.json`. Choose each theme from the table below.
+4. Write the titles last, when you can see the movement of the whole sura.
+5. Run `npm run check:contexts`. It must end with "All 114 suras are covered."
+6. Open `http://localhost:8000/app/sura/N` and look at it in light and dark.
+
+### Rules for passages
+
+- Divide by **subject**, so a reader sees at a glance where the text moves from
+  the cattle to the heavens, to hell, to the human. Split when the subject
+  changes, even for a single verse. Do not group by broad moral topic.
+- Two neighbours never share a theme, or their border disappears. If both really
+  have one subject, merge them. If not, give one its more exact theme.
+- In a story, split by scene: who acts or speaks now (الرسول, القوم, الطغيان).
+
+### Rules for titles
+
+- Two to five words. The title carries the inner reading, not a summary:
+  "غرائز النفس: دفءٌ وجمالٌ وقوة", not "ذكر الأنعام".
+- Stay close to the words of the passage, so the reader can find the link.
+- The same title should not be reused to fill space; a refrain is an exception.
+- Where a verse is difficult, name it honestly or leave a question. See 4:34
+  ("القوامة والنشوز: سؤالٌ مفتوح").
+- The tooltip on a verse shows the title and nothing else.
+
+### Themes
+
+The lens is the inner dimension of a subject. It appears in the chart. A
+returning colour means the subject has returned: ترتيل made visible.
+
+| Key | Name | Lens |
+| --- | --- | --- |
+| `revelation` | الوحي | الصوت الذي يوقظ الوعي |
+| `cosmos` | السماء والأرض | اتساع الوعي وإيقاعه |
+| `human` | الإنسان | تكوّن الذات وما تسكن إليه |
+| `cattle` | الأنعام | غرائز النفس وطاقاتها |
+| `water` | الماء والثمر | معرفة تحيي وتُثمر |
+| `bee` | النحل | الإصغاء الذي يصير شفاءً |
+| `path` | السبيل | سعي حنيف واتجاه داخلي |
+| `oneness` | التوحيد | وحدة الوجهة بدل التشتت |
+| `ego` | الاستكبار | انغلاق النفس على ذاتها |
+| `hell` | العذاب | انهيار ما بُني على الوهم |
+| `garden` | الجنة والرحمة | سكينة النفس وعودتها |
+| `awakening` | البعث والساعة | يقظة ومواجهة مع الذات |
+| `justice` | العدل | ميزان الحرية والمسؤولية |
+| `messenger` | الرسول | حامل الرسالة فيك |
+| `people` | القوم | وعي الجماعة وما اعتادته |
+| `tyrant` | الطغيان | سلطة تستعبد الوعي |
+| `devil` | الشيطان | وسوسة تفصلك عن ذاتك |
+| `prayer` | الصلاة والشعائر | حضور وصلة وقصد |
+| `giving` | الإنفاق | تحرّر من التعلّق |
+| `family` | الأسرة والعلاقات | مودة ومسؤولية بين النفوس |
+| `struggle` | القتال والجهاد | مواجهة الخوف والعدوان |
+| `covenant` | العهد والميثاق | وفاء الذات بما التزمت |
+| `believers` | المؤمنون | من يمنح الأمان لغيره |
+| `hypocrisy` | النفاق | انقسام الباطن والظاهر |
+| `knowledge` | العلم والحكمة | بصيرة تتعلّم وتتواضع |
+| `trial` | الابتلاء والصبر | نضج يولد من الشدة |
+| `limits` | الحدود والأحكام | ما يصون الكرامة والحرية |
+
+- Reuse a theme before adding one. Add one only for a subject that returns in
+  several suras, with a `name`, a `lens` and a `color` in `THEMES`.
+- `bee` is the one exception: it belongs to sura 16 only.
+- Changing a key means changing it in every JSON file. The checker finds leftovers.
+- Neighbouring colours must be easy to tell apart in light and dark.
+
+### Rules for the interface
+
+- Colour is the only change to the sura text: no added spacing, borders or
+  wrapping. Turning it on or off must not move a single verse.
+- The chart shows all names without hovering, because colour alone cannot tell
+  27 themes apart. Keep names, verse ranges and counts as text.
+- Everything that works on hover also works by tap and by keyboard.
+- Keep the note that this is an open first reading, not a final interpretation.
+
+### State of the content
+
+All 114 suras have passages. **All of it is an unreviewed draft written by
+agents.** Outside sura 16, borders were set from the opening words of the verses,
+so check them against the full text when you review a sura. Themes and titles are
+readings to be questioned, not facts.
+
+## Working in this repo
+
+- Constraints per area live in `.cursor/rules/`. Read the matching file first.
+- Run: `npm run dev` here (http://localhost:8000/app/) and `npm start` in
+  `../digitz-book-express` (port 3000).
+- Check before you finish: `npm run check:contexts` after content changes, and
+  `npx vite build --outDir <a temporary folder>` after code changes. ESLint does
+  not run yet: `@vue/eslint-config-typescript` is missing.
+- Deploy only when the user says "push merge and deploy". Never print the
+  deploy password.
