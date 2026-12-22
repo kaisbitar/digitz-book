@@ -86,6 +86,7 @@ when a verse seems hard.
 - Arabic first, RTL, calm. English is a second interface language (`src/i18n`):
   write new interface text in Arabic inside `t("...")` and add its English to
   `src/i18n/en.js`.
+- In English always write "Allah", never "God": interface, content and assistant.
 - Keep Quranic terms in English too (Manzil, Tarteel, Tadabbur). Prefer Vuetify; add CSS only when Vuetify cannot do it.
 - Works in light and dark themes, and by touch as well as by mouse.
 - Word summary (`src/components/Word/`): a click on a word, in the verse view
