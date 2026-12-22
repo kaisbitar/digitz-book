@@ -1,7 +1,7 @@
 <template>
   <v-radio-group
-    v-model="selectedTheme"
-    @update:modelValue="setTheme"
+    :model-value="appStore.getCurrentTheme"
+    @update:model-value="appStore.updatePreferences({ theme: $event })"
     mandatory
     color="primary"
   >
@@ -17,7 +17,7 @@
             end
             class="me-4"
             :color="option.color"
-            :class="{ 'text-h5': selectedTheme === option.value }"
+            :class="{ 'text-h5': appStore.getCurrentTheme === option.value }"
           >
             {{ option.icon }}
           </v-icon>
@@ -29,15 +29,9 @@
 </template>
 
 <script setup>
-import { useTheme } from "vuetify"
-import { ref, onMounted, watch } from "vue"
-import { useAuthStore } from "@/stores/authStore"
 import { useStore } from "@/stores/appStore"
 
-const authStore = useAuthStore()
 const appStore = useStore()
-const theme = useTheme()
-const selectedTheme = ref(appStore.getCurrentTheme)
 
 const themeOptions = [
   {
@@ -65,28 +59,4 @@ const themeOptions = [
     color: "grey-darken",
   },
 ]
-
-const setTheme = async () => {
-  theme.global.name.value = selectedTheme.value
-  await appStore.updatePreferences({ theme: selectedTheme.value })
-}
-
-onMounted(async () => {
-  if (
-    !authStore.isAuthenticated ||
-    !authStore.userSettings?.preferences?.theme
-  ) {
-    selectedTheme.value = appStore.getCurrentTheme
-    setTheme()
-    return
-  }
-
-  selectedTheme.value = authStore.userSettings.preferences.theme
-
-  setTheme()
-})
-
-watch(selectedTheme, setTheme)
 </script>
-
-<style scoped></style>
