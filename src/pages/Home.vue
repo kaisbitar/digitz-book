@@ -53,7 +53,7 @@
 
       <div class="hint text-body-2 text-medium-emphasis">
         <template v-if="mode === 'ask'">
-          {{ t("اسأل بلغتك. المساعد غير متصل بعد.") }}
+          {{ t("اسأل بلغتك. يجيبك مساعد يعمل بالذكاء الاصطناعي.") }}
         </template>
         <v-btn
           v-else-if="looksLikeQuestion"

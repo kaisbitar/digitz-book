@@ -1,33 +1,68 @@
 <!--
-  A placeholder for the future assistant (issue #61). No model is connected:
-  it shows where a question and its answer will go, and never invents one.
+  The conversation with the assistant (issue #61). The model is called by our
+  API. Without a key there, it says so and shows no answer.
 -->
 <template>
   <div class="assistant d-flex flex-column h-100">
-    <div class="flex-grow-1 overflow-y-auto pa-3 d-flex flex-column ga-3">
-      <v-alert type="info" variant="tonal" density="compact" class="flex-grow-0 flex-shrink-0">
-        {{ t("المساعد غير متصل بعد. هذا تصميم أولي لشكله.") }}
+    <div ref="scroller" class="flex-grow-1 overflow-y-auto pa-3 d-flex flex-column ga-3">
+      <v-alert
+        v-if="store.connected === false"
+        type="info"
+        variant="tonal"
+        density="compact"
+        class="flex-grow-0 flex-shrink-0"
+      >
+        {{ t("المساعد غير متصل بعد.") }}
       </v-alert>
 
-      <template v-if="asked">
-        <div class="bubble question align-self-start" dir="auto">{{ asked }}</div>
-        <div class="bubble answer">
-          <div class="text-caption text-medium-emphasis mb-2">
-            {{ t("هنا سيظهر الجواب") }}
+      <template v-for="(message, i) in store.messages" :key="i">
+        <div v-if="message.role === 'user'" class="question align-self-start" dir="auto">
+          {{ message.content }}
+        </div>
+        <div v-else class="flex-shrink-0">
+          <AssistantAnswer
+            v-if="message.content"
+            :content="message.content"
+            :sources="message.sources"
+          />
+          <div v-if="message.stopped" class="text-caption text-medium-emphasis mt-1">
+            {{ t("أوقفتَ الجواب.") }}
           </div>
-          <v-skeleton-loader type="paragraph" boilerplate />
-          <div class="text-caption text-medium-emphasis mt-2 mb-1">
-            {{ t("الآيات التي يستند إليها الجواب") }}
+          <div v-if="message.cut" class="text-caption text-medium-emphasis mt-1">
+            {{ t("انقطع الجواب عند حدّ الطول.") }}
           </div>
-          <div class="d-flex ga-2">
-            <v-chip v-for="n in 3" :key="n" size="small" variant="outlined" disabled>
-              {{ t("سورة : آية") }}
-            </v-chip>
-          </div>
+          <v-alert
+            v-if="message.error"
+            type="warning"
+            variant="tonal"
+            density="compact"
+            class="mt-1"
+          >
+            {{ errorText(message.error) }}
+          </v-alert>
+          <v-btn
+            v-if="(message.error || message.stopped) && i === store.messages.length - 1"
+            size="small"
+            variant="text"
+            prepend-icon="mdi-refresh"
+            @click="store.retry()"
+          >
+            {{ t("أعد المحاولة") }}
+          </v-btn>
         </div>
       </template>
 
-      <template v-else>
+      <div
+        class="d-flex align-center ga-2 text-body-2 text-medium-emphasis"
+        role="status"
+      >
+        <template v-if="store.loading">
+          <v-progress-circular indeterminate size="16" width="2" />
+          {{ progress }}
+        </template>
+      </div>
+
+      <template v-if="!store.messages.length">
         <div class="text-body-2 text-medium-emphasis">
           {{ t("اسأل عن موضوع في القرآن، مثلًا:") }}
         </div>
@@ -36,79 +71,137 @@
           :key="example"
           variant="outlined"
           class="example align-self-start"
-          @click="ask(example)"
+          :disabled="store.connected === false"
+          @click="send(example)"
         >
           {{ example }}
         </v-chip>
       </template>
     </div>
 
-    <v-text-field
+    <div v-if="store.messages.length" class="d-flex justify-end px-2">
+      <v-btn size="small" variant="text" prepend-icon="mdi-plus" @click="store.load()">
+        {{ t("محادثة جديدة") }}
+      </v-btn>
+    </div>
+
+    <v-textarea
       v-model="draft"
       class="flex-grow-0 pa-2"
       :placeholder="t('اكتب سؤالك...')"
       :aria-label="t('اكتب سؤالك...')"
       density="compact"
       variant="outlined"
+      rows="1"
+      max-rows="4"
+      auto-grow
+      :maxlength="MAX_QUESTION"
       :dir="draft ? 'auto' : undefined"
       hide-details
-      @keydown.enter="ask(draft)"
+      @keydown.enter.exact="onEnter"
     >
       <template #append-inner>
         <v-btn
+          v-if="store.loading"
+          icon="mdi-stop"
+          size="x-small"
+          variant="text"
+          :aria-label="t('إيقاف')"
+          @click="store.stop()"
+        />
+        <v-btn
+          v-else
           icon="mdi-send"
           size="x-small"
           variant="text"
+          :disabled="!draft.trim() || store.connected === false"
           :aria-label="t('إرسال')"
-          @click="ask(draft)"
+          @click="send(draft)"
         />
       </template>
-    </v-text-field>
+    </v-textarea>
   </div>
 </template>
 
 <script setup>
-import { ref, watch } from "vue"
+import { computed, nextTick, onMounted, ref, watch } from "vue"
 import { t } from "@/i18n"
+import { useAssistantStore } from "@/stores/assistantStore"
+import AssistantAnswer from "@/components/Assistant/AssistantAnswer.vue"
 
-const props = defineProps({ question: { type: String, default: "" } })
-const emit = defineEmits(["asked"])
+// The server's default limit (AI_MAX_QUESTION_CHARS).
+const MAX_QUESTION = 1000
 
-const examples = [
+// The word the reader is looking at, when the panel sits beside search results.
+const props = defineProps({ word: { type: String, default: "" } })
+
+const store = useAssistantStore()
+const draft = ref("")
+const scroller = ref(null)
+
+const examples = computed(() => [
+  ...(props.word ? [t("كيف وردت كلمة {word} في القرآن؟", { word: props.word })] : []),
   t("كيف ورد مفهوم الحمد في القرآن؟"),
   t("ما علاقة الصبر بالصلاة؟"),
   t("أين يُخاطَب الإنسان مباشرة؟"),
-]
+])
 
-const asked = ref(props.question)
-const draft = ref("")
+const PROGRESS = {
+  get_verses: t("يقرأ الآيات…"),
+  search_words: t("يبحث في الآيات…"),
+  search_root: t("يبحث في الآيات…"),
+  root_meaning: t("ينظر في معجم ابن فارس…"),
+  web_search: t("يبحث في الويب…"),
+  read_page: t("يقرأ صفحة…"),
+}
+const progress = computed(() => PROGRESS[store.tool] || t("يكتب…"))
+
+const ERRORS = {
+  not_connected: t("المساعد غير متصل بعد."),
+  unreachable: t("تعذّر الوصول إلى الخادم. تحقّق من اتصالك."),
+  rate_limited: t("بلغتَ حدّ الأسئلة الآن. حاول لاحقًا."),
+  too_long: t("السؤال أطول من المسموح."),
+  timeout: t("تأخّر الجواب كثيرًا."),
+  empty: t("لم يصل جواب."),
+}
+const errorText = (code) => ERRORS[code] || t("تعذّر الحصول على جواب من مزوّد الخدمة.")
+
+const send = (value) => {
+  if (!String(value).trim() || store.loading) return
+  draft.value = ""
+  store.ask(value)
+}
+
+// Enter sends; Shift+Enter makes a new line. Not while an input method composes.
+const onEnter = (event) => {
+  if (event.isComposing) return
+  event.preventDefault()
+  send(draft.value)
+}
+
+// Show the newest question; the reader scrolls through the answer themselves.
 watch(
-  () => props.question,
-  (value) => (asked.value = value),
+  () => store.messages.length,
+  async () => {
+    await nextTick()
+    const questions = scroller.value?.querySelectorAll(".question")
+    questions?.[questions.length - 1]?.scrollIntoView({ block: "nearest" })
+  },
 )
 
-const ask = (value) => {
-  const text = String(value || "").trim()
-  if (!text) return
-  asked.value = text
-  draft.value = ""
-  emit("asked", text)
-}
+onMounted(store.checkConnection)
 </script>
 
 <style scoped>
 .assistant {
   min-height: 0;
 }
-.bubble {
+.question {
   border-radius: 12px;
   padding: 10px 14px;
-}
-.question {
   background: rgb(var(--v-theme-active-row));
-}
-.answer {
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .example {
   height: auto;
