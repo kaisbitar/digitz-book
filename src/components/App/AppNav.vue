@@ -1,7 +1,7 @@
 <template>
   <v-app-bar :elevation="0" density="comfortable" location="top">
     <v-app-bar-nav-icon
-      aria-label="القائمة"
+      :aria-label="t('القائمة')"
       @click="drawer = !drawer"
       class="me-2"
     />
@@ -11,7 +11,7 @@
       v-if="!isMobile"
       @click="handleNavigation('/')"
     >
-      رُسُلْ
+      {{ t('رُسُلْ') }}
     </v-app-bar-title>
     <v-container
       v-if="activeRoute !== 'home'"
@@ -25,7 +25,7 @@
     <v-spacer></v-spacer>
     <AppToggleBtn
       class="mx-2 mx-sm-4"
-      btnText="السور"
+      :btnText="t('السور')"
       :btnVariant="indexDrawerState ? 'tonal' : 'text'"
       :isActive="indexDrawerState"
       inActiveIcon="mdi-book-open-outline"
@@ -42,7 +42,7 @@
     v-model="drawer"
     :rail="!isMobile"
     :permanent="!isMobile"
-    :location="'right'"
+    :location="isEnglish ? 'left' : 'right'"
     :temporary="isMobile"
     :navigationItems="navigationItems"
     :activeRoute="activeRoute"
@@ -52,6 +52,7 @@
 </template>
 
 <script setup>
+import { isEnglish, t } from "@/i18n"
 import { ref, computed, watch } from "vue"
 import { useRouter } from "vue-router"
 import { useDisplay } from "vuetify"
@@ -91,56 +92,56 @@ const navigationItems = [
     route: "/",
     icon: "mdi-home-variant-outline",
     activeIcon: "mdi-home-variant",
-    label: "المنزل",
+    label: t("المنزل"),
   },
   {
     name: "sura",
     route: "/sura",
     icon: "mdi-book-open-outline",
     activeIcon: "mdi-book-open",
-    label: "السور",
+    label: t("السور"),
   },
   {
     name: "tarteel",
     route: "/tarteel",
     icon: "mdi-database-search-outline",
     activeIcon: "mdi-database-search",
-    label: "ترتيل",
+    label: t("ترتيل"),
   },
   {
     name: "tafsiri",
     route: "/tafsiri",
     icon: "mdi-account-outline",
     activeIcon: "mdi-account",
-    label: "تدبري",
+    label: t("تدبري"),
   },
   {
     name: "word-value",
     route: "/word-value",
     icon: "mdi-numeric",
     activeIcon: "mdi-numeric",
-    label: "قيمة الكلمات",
+    label: t("قيمة الكلمات"),
   },
   {
     name: "sura-analysis",
     route: "/sura-analysis",
     icon: "mdi-chart-box-outline",
     activeIcon: "mdi-chart-box",
-    label: "تحليل السورة",
+    label: t("تحليل السورة"),
   },
   {
     name: "quran-sound",
     route: "/quran-sound",
     icon: "mdi-music-note-outline",
     activeIcon: "mdi-music-note",
-    label: "صوت القرآن",
+    label: t("صوت القرآن"),
   },
   {
     name: "duality-test",
     route: "/duality",
     icon: "mdi-chart-timeline-variant",
     activeIcon: "mdi-chart-timeline-variant",
-    label: "الثنائية",
+    label: t("الثنائية"),
   },
 ]
 </script>

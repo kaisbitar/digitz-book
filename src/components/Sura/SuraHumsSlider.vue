@@ -17,6 +17,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { computed } from "vue"
 
 const props = defineProps({
@@ -26,7 +27,7 @@ const props = defineProps({
   max: { type: Number, required: true },
   step: { type: Number, required: true },
   decimals: { type: Number, default: 1 },
-  suffix: { type: String, default: " ث" },
+  suffix: { type: String, default: t(" ث") },
   // For sliders whose value is an index into a list of real values.
   display: { type: String, default: "" },
   // Hearing is logarithmic, so a linear frequency slider puts every useful

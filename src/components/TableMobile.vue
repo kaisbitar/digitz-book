@@ -17,13 +17,14 @@
         />
       </v-item>
       <div v-if="index === data.length - 1" class="mt-3 mb-3 text-center">
-        صدق الله العظيم
+        {{ t('صدق الله العظيم') }}
       </div>
     </v-item-group>
   </div>
 </template>
 
 <script setup lang="ts">
+import { t } from "@/i18n"
 import { ref, nextTick, onMounted } from "vue"
 
 const selectedItem = ref(null)

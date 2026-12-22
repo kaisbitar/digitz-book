@@ -4,7 +4,7 @@
       <v-col cols="12">
         <v-card>
           <v-card-title class="text-h4">
-            تدبري
+            {{ t('تدبري') }}
             <v-chip class="mr-2" color="primary" size="small">
               {{ notesStore.notes.length }}
             </v-chip>
@@ -23,7 +23,7 @@
               كتب أنزلنه إليك مبرك ليدبروا آيته وليتذكر أولوا الألبب
             </div>
             <div class="text-body text-grey">
-              ابدأ بإضافة ملاحظاتك على كلمات القرآن
+              {{ t('ابدأ بإضافة ملاحظاتك على كلمات القرآن') }}
             </div>
           </v-card-text>
 
@@ -72,6 +72,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { ref, onMounted, watch } from "vue"
 import { useNotesStore } from "@/stores/notesStore"
 import UserNote from "@/components/UserNote.vue"
@@ -101,7 +102,7 @@ const editNote = (note) => {
 }
 
 const confirmDelete = async (note) => {
-  if (confirm("هل أنت متأكد من حذف هذه الملاحظة؟")) {
+  if (confirm(t("هل أنت متأكد من حذف هذه الملاحظة؟"))) {
     try {
       await notesStore.deleteNote(note.word)
     } catch (error) {

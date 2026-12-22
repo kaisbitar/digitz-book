@@ -1,3 +1,4 @@
+import { t } from "@/i18n"
 // Web Audio for the همس player: one voice per word, plus a held test tone.
 // Every node created here is disconnected when it ends, so nothing leaks.
 import { ref, watch } from "vue"
@@ -33,17 +34,17 @@ export const AUDIO_DEFAULTS = {
 
 // Slider bounds live with the labels, so a new control is one entry.
 export const AUDIO_FIELDS = [
-  { key: "reverb", label: "الصدى الغرفي", min: 0, max: 1, step: 0.05, decimals: 2 },
-  { key: "echo", label: "تردد الصدى", min: 0, max: 1, step: 0.05, decimals: 2 },
-  { key: "echoTime", label: "زمن الصدى", min: 0.01, max: 2, step: 0.01, decimals: 2 },
+  { key: "reverb", label: t("الصدى الغرفي"), min: 0, max: 1, step: 0.05, decimals: 2 },
+  { key: "echo", label: t("تردد الصدى"), min: 0, max: 1, step: 0.05, decimals: 2 },
+  { key: "echoTime", label: t("زمن الصدى"), min: 0.01, max: 2, step: 0.01, decimals: 2 },
   // Low-pass cutoff and resonance are both heard logarithmically, so their
   // sliders walk octaves; a linear track hides the whole useful sweep in the
   // first few pixels.
-  { key: "tone", label: "النقاء", min: 100, max: 20000, step: 50, decimals: 0, log: true },
-  { key: "resonance", label: "الرنين", min: 0.1, max: 20, step: 0.1, decimals: 1, log: true },
-  { key: "attack", label: "ظهور النغمة", min: 0.001, max: 1, step: 0.001, decimals: 3 },
-  { key: "release", label: "تلاشي النغمة", min: 0.01, max: 3, step: 0.01, decimals: 2 },
-  { key: "glide", label: "انسياب النغمة", min: 0, max: 1, step: 0.05, decimals: 2 },
+  { key: "tone", label: t("النقاء"), min: 100, max: 20000, step: 50, decimals: 0, log: true },
+  { key: "resonance", label: t("الرنين"), min: 0.1, max: 20, step: 0.1, decimals: 1, log: true },
+  { key: "attack", label: t("ظهور النغمة"), min: 0.001, max: 1, step: 0.001, decimals: 3 },
+  { key: "release", label: t("تلاشي النغمة"), min: 0.01, max: 3, step: 0.01, decimals: 2 },
+  { key: "glide", label: t("انسياب النغمة"), min: 0, max: 1, step: 0.05, decimals: 2 },
 ]
 
 // A synthetic reverb impulse: decaying noise, so no audio asset has to ship.

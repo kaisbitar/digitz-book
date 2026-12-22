@@ -13,7 +13,7 @@
         size="small"
         @click="goToSura(1)"
       />
-      <span class="font-weight-bold text-h5">سورة {{ target.suraName }}</span>
+      <span class="font-weight-bold text-h5">{{ t('سورة {name}', { name: target.suraName }) }}</span>
     </div>
     <div v-if="!hideControls" class="sura-header-input">
       <SuraInputField
@@ -38,6 +38,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { computed, ref } from "vue"
 import { useDataStore } from "@/stores/dataStore"
 import { useStore } from "@/stores/appStore"
@@ -144,9 +145,9 @@ const display = useDisplay()
 
 const formattedMetrics = computed(() => {
   const allCounts = [
-    { value: suraKeyValues.value.numberOfVerses, label: "أية" },
-    // { value: suraKeyValues.value.numberOfWords, label: "كلمة" },
-    // { value: suraKeyValues.value.numberOfLetters, label: "حرف" },
+    { value: suraKeyValues.value.numberOfVerses, label: t("أية") },
+    // { value: suraKeyValues.value.numberOfWords, label: t("كلمة") },
+    // { value: suraKeyValues.value.numberOfLetters, label: t("حرف") },
   ]
 
   return display.xs.value ? [allCounts[0]] : allCounts

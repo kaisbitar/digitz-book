@@ -3,19 +3,19 @@
        control is the same slider/caption pair as the speed tab, so the tabs
        read as one panel. -->
   <div class="d-flex align-center justify-space-between mb-2">
-    <span class="text-caption text-medium-emphasis">ضبط الصوت</span>
-    <v-btn variant="text" size="small" @click="reset">افتراضي</v-btn>
+    <span class="text-caption text-medium-emphasis">{{ t('ضبط الصوت') }}</span>
+    <v-btn variant="text" size="small" @click="reset">{{ t('افتراضي') }}</v-btn>
   </div>
   <SuraHumsSlider
     v-model="volume"
-    label="مستوى الصوت"
+    :label="t('مستوى الصوت')"
     :min="0"
     :max="1"
     :step="0.05"
     :display="`${Math.round(volume * 100)}٪`"
   />
   <div class="text-caption text-medium-emphasis mb-1">
-    الموجة {{ waveLabels[tune.wave] || tune.wave }}
+    {{ t('الموجة {name}', { name: waveLabels[tune.wave] || tune.wave }) }}
   </div>
   <v-btn-toggle
     :model-value="tune.wave"
@@ -45,6 +45,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { AUDIO_DEFAULTS, AUDIO_FIELDS } from "@/hooks/useHumsAudio"
 import SuraHumsSlider from "./SuraHumsSlider.vue"
 
@@ -58,7 +59,7 @@ const volume = defineModel("volume", { type: Number, required: true })
 // Four waveforms, labelled in Arabic. Square/saw are deliberately harsh, so a
 // run that wants bite can have it.
 const waves = ["sine", "triangle", "square", "sawtooth"]
-const waveLabels = { sine: "جيبية", triangle: "مثلثية", square: "مربعة", sawtooth: "منشارية" }
+const waveLabels = { sine: t("جيبية"), triangle: t("مثلثية"), square: t("مربعة"), sawtooth: t("منشارية") }
 
 const reset = () => Object.assign(tune, AUDIO_DEFAULTS)
 </script>

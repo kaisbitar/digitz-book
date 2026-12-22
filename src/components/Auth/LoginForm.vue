@@ -6,7 +6,7 @@
           <v-form @submit.prevent="handleSubmit">
             <v-text-field
               v-model="email"
-              label="البريد الإلكتروني"
+              :label="t('البريد الإلكتروني')"
               type="email"
               autocomplete="email"
               required
@@ -14,7 +14,7 @@
 
             <v-text-field
               v-model="password"
-              label="كلمة المرور"
+              :label="t('كلمة المرور')"
               type="password"
               autocomplete="current-password"
               required
@@ -26,18 +26,18 @@
               block
               :loading="authStore.loading"
             >
-              تسجيل الدخول
+              {{ t('تسجيل الدخول') }}
             </v-btn>
 
             <div class="mt-4 text-center">
-              ليس لديك حساب؟
+              {{ t('ليس لديك حساب؟') }}
               <v-btn
                 variant="text"
                 color="primary"
                 @click="router.push('/register')"
                 :disabled="authStore.loading"
               >
-                انشاء حساب
+                {{ t('انشاء حساب') }}
               </v-btn>
             </div>
 
@@ -83,7 +83,7 @@
             @click="handleReset"
             class="mt-4"
           >
-            مشكلة بتسجيل الدخول؟ انقر هنا
+            {{ t('مشكلة بتسجيل الدخول؟ انقر هنا') }}
           </v-btn>
         </v-card>
       </v-col>
@@ -92,6 +92,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { ref } from "vue"
 import { useAuthStore } from "@/stores/authStore"
 import { useRouter } from "vue-router"

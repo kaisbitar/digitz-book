@@ -1,3 +1,4 @@
+import { t } from "@/i18n"
 import { useCounting } from "@/mixins/counting"
 
 const { calculateValue } = useCounting()
@@ -96,7 +97,7 @@ export const setMushafToolTip = ({
         <div class="mr-2 ml-2 pt-2">
           <div class="d-flex">
             <span class="tipInfo">
-              <span class="tipLabel">سورة</span> ${reversedIndex + 1}
+              <span class="tipLabel">${t("سورة {name}", { name: "" }).trim()}</span> ${reversedIndex + 1}
             </span>
           </div>
           <p class="tipInfo tipText pr-1 pl-2">

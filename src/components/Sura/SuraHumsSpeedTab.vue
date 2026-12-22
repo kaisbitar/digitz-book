@@ -3,7 +3,7 @@
        letter mode is not bound by a word time and word mode by a word stop. -->
   <SuraHumsSlider
     v-model="timing.speed"
-    label="السرعة"
+    :label="t('السرعة')"
     :min="range.speed.min"
     :max="range.speed.max"
     :step="range.speed.step"
@@ -12,7 +12,7 @@
   />
   <SuraHumsSlider
     v-model="multiplierIndex"
-    label="تردد الحرف"
+    :label="t('تردد الحرف')"
     :display="`×${timing.multiplier}`"
     :min="0"
     :max="MULTIPLIERS.length - 1"
@@ -25,21 +25,21 @@
       hide-details
       color="primary"
       :disabled="!timing.tuneHz"
-      :label="toneOn ? 'تردد ثابت' : 'صوت الآية'"
+      :label="toneOn ? t('تردد ثابت') : t('صوت الآية')"
       class="flex-grow-0"
     />
     <span class="text-caption text-medium-emphasis">
-      {{ timing.tuneHz || "—" }} هرتز
+      {{ timing.tuneHz || "—" }} {{ t('هرتز') }}
     </span>
   </div>
   <SuraHumsSlider
     v-model="timing.tuneHz"
-    label="التردد"
+    :label="t('التردد')"
     :min="0"
     :max="2000"
     :step="1"
     :decimals="0"
-    suffix=" هرتز"
+    :suffix="t(' هرتز')"
   />
   <div class="d-flex flex-wrap ga-1 mb-2">
     <v-btn
@@ -56,7 +56,7 @@
   <SuraHumsSlider
     v-if="mode === 'words'"
     v-model="timing.wordSeconds"
-    label="مدة الكلمة"
+    :label="t('مدة الكلمة')"
     :min="0.1"
     :max="3"
     :step="0.05"
@@ -65,7 +65,7 @@
   <SuraHumsSlider
     v-else
     v-model="timing.letterSeconds"
-    label="مدة الحرف"
+    :label="t('مدة الحرف')"
     :min="range.letterSeconds.min"
     :max="range.letterSeconds.max"
     :step="range.letterSeconds.step"
@@ -74,7 +74,7 @@
   <SuraHumsSlider
     v-if="mode === 'letters'"
     v-model="timing.wordStop"
-    label="وقفة بين الكلمات"
+    :label="t('وقفة بين الكلمات')"
     :min="0"
     :max="5"
     :step="0.1"
@@ -82,7 +82,7 @@
   <SuraHumsSlider
     v-if="mode === 'words'"
     v-model="timing.wordsPerPulse"
-    label="كلمات في كل نبضة"
+    :label="t('كلمات في كل نبضة')"
     :min="1"
     :max="20"
     :step="1"
@@ -92,7 +92,7 @@
   <SuraHumsSlider
     v-if="mode === 'words'"
     v-model="timing.phrasePause"
-    label="وقفة بين النبضات"
+    :label="t('وقفة بين النبضات')"
     :min="0.1"
     :max="5"
     :step="0.1"
@@ -100,14 +100,14 @@
   <SuraHumsSlider
     v-if="mode === 'verses'"
     v-model="timing.verseSeconds"
-    label="مدة الآية"
+    :label="t('مدة الآية')"
     :min="0.5"
     :max="15"
     :step="0.5"
   />
   <SuraHumsSlider
     v-model="timing.versePause"
-    label="وقفة بين الآيات"
+    :label="t('وقفة بين الآيات')"
     :min="range.versePause.min"
     :max="range.versePause.max"
     :step="range.versePause.step"
@@ -115,6 +115,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { computed } from "vue"
 import { MULTIPLIERS } from "@/utils/wordTone"
 import SuraHumsSlider from "./SuraHumsSlider.vue"

@@ -22,7 +22,7 @@
     <v-card-actions class="pa-4">
       <v-text-field
         v-model="userInput"
-        placeholder="اكتب رسالتك..."
+        :placeholder="t('اكتب رسالتك...')"
         append-inner-icon="mdi-send"
         @click:append-inner="sendMessage"
         @keyup.enter="sendMessage"
@@ -34,6 +34,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { ref } from "vue"
 
 const props = defineProps({

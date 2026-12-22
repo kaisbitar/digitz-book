@@ -21,6 +21,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { ref, computed, watch, onMounted } from "vue"
 import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
@@ -102,13 +103,13 @@ const isMobileView = computed(() => store.getVersesMobileView)
 
 const tabs = computed(() => [
   {
-    title: "نص",
+    title: t("نص"),
     name: "suraText",
     icon: "mdi-text-box-outline",
     activeIcon: "mdi-text-box",
   },
   {
-    title: "تفصيل",
+    title: t("تفصيل"),
     name: "versesTab",
     icon: "mdi-view-list-outline",
     activeIcon: "mdi-view-list",
@@ -120,19 +121,19 @@ const tabs = computed(() => [
   //   activeIcon: "mdi-table-outline",
   // },
   {
-    title: "الحروف",
+    title: t("الحروف"),
     name: "letters",
     icon: "mdi-alphabetical-variant",
     activeIcon: "mdi-alphabetical-variant",
   },
   {
-    title: "تواتر",
+    title: t("تواتر"),
     name: "frequency",
     icon: "mdi-chart-line",
     activeIcon: "mdi-chart-areaspline",
   },
   {
-    title: "همس",
+    title: t("همس"),
     name: "hums",
     icon: "mdi-music-circle-outline",
     activeIcon: "mdi-music-circle",

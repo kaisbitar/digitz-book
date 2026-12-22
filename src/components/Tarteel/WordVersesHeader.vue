@@ -33,6 +33,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { useRouter } from "vue-router"
 import { useDisplay } from "vuetify"
 import { useCounting } from "@/mixins/counting"
@@ -70,9 +71,9 @@ const selectedTarteel = computed(() => {
 })
 const counts = computed(() => {
   const allCounts = [
-    { value: props.versesCount, label: "آية" },
-    { value: props.occurrenceCount, label: "مرة" },
-    { value: calculateValue(props.word), label: "مرقوم" },
+    { value: props.versesCount, label: t("آية") },
+    { value: props.occurrenceCount, label: t("مرة") },
+    { value: calculateValue(props.word), label: t("مرقوم") },
   ]
 
   return display.xs.value ? [allCounts[0]] : allCounts

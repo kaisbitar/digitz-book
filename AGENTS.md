@@ -81,8 +81,19 @@ when a verse seems hard.
 
 - The mushaf text comes first. A feature on the text page must not change its
   flow, wrapping, spacing or type. Add meaning through background and on demand.
-- Arabic, RTL, calm. Prefer Vuetify; add CSS only when Vuetify cannot do it.
+- The saved theme is applied in `App.vue`, before the first paint. The theme menu
+  only changes the setting.
+- Arabic first, RTL, calm. English is a second interface language (`src/i18n`):
+  write new interface text in Arabic inside `t("...")` and add its English to
+  `src/i18n/en.js`.
+- Keep Quranic terms in English too (Manzil, Tarteel, Tadabbur). Prefer Vuetify; add CSS only when Vuetify cannot do it.
 - Works in light and dark themes, and by touch as well as by mouse.
+
+## Language
+
+- The interface is Arabic with English as an option (`src/i18n`). The language
+  switch reloads the page. Quran text, dictionaries, letter meanings, sura
+  names and passage titles stay in Arabic.
 
 ## Sura contexts (السياقات)
 

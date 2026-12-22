@@ -29,6 +29,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { useStore } from "@/stores/appStore"
 
 const appStore = useStore()
@@ -36,25 +37,25 @@ const appStore = useStore()
 const themeOptions = [
   {
     value: "light",
-    label: "نهار",
+    label: t("نهار"),
     icon: "mdi-white-balance-sunny",
     color: "yellow",
   },
   {
     value: "dark",
-    label: "ليل",
+    label: t("ليل"),
     icon: "mdi-moon-waning-crescent",
     color: "grey-darken",
   },
   {
     value: "testing",
-    label: "لون ليلي",
+    label: t("لون ليلي"),
     icon: "mdi-palette",
     color: "grey-darken",
   },
   {
     value: "testing2",
-    label: "لون نهاري",
+    label: t("لون نهاري"),
     icon: "mdi-palette",
     color: "grey-darken",
   },

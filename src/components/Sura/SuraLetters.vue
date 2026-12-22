@@ -8,9 +8,9 @@
       <v-table density="compact" class="bg-background">
         <thead>
           <tr>
-            <th class="text-center">ترتيب</th>
-            <th class="text-center">حرف</th>
-            <th class="text-center">مرة</th>
+            <th class="text-center">{{ t('ترتيب') }}</th>
+            <th class="text-center">{{ t('حرف') }}</th>
+            <th class="text-center">{{ t('مرة') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -27,6 +27,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import VueApexCharts from "vue3-apexcharts"
 import { computed } from "vue"
 import { useTheme } from "vuetify"
@@ -79,7 +80,7 @@ const wordReport = computed(() => {
   return report
 })
 
-const series = computed(() => [{ name: "عدد الحروف", data: counts.value }])
+const series = computed(() => [{ name: t("عدد الحروف"), data: counts.value }])
 
 const chartOptions = computed(() => {
   const options = lettersOptions()
@@ -88,7 +89,7 @@ const chartOptions = computed(() => {
     ...options.xaxis,
     categories: letterOrder.value,
     min: 0,
-    title: { ...options.xaxis.title, text: "حروف السورة" },
+    title: { ...options.xaxis.title, text: t("حروف السورة") },
   }
   options.dataLabels = { ...options.dataLabels, enabled: true }
   options.yaxis = {
@@ -98,7 +99,7 @@ const chartOptions = computed(() => {
   options.tooltip = {
     ...options.tooltip,
     custom: ({ dataPointIndex, w }) =>
-      `<div class="text-h4 pa-1">${w.globals.labels[dataPointIndex]} <span class="text-caption">${w.globals.series[0][dataPointIndex]} مرة</span></div>`,
+      `<div class="text-h4 pa-1">${w.globals.labels[dataPointIndex]} <span class="text-caption">${w.globals.series[0][dataPointIndex]} ${t("مرة")}</span></div>`,
   }
   if (!wordLetters.value.length) return options
 

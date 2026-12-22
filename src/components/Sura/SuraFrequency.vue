@@ -6,8 +6,8 @@
         v-html="highlight(verse.verseText, verse.tarteel)"
       ></div>
       <div class="text-caption text-medium-emphasis mt-1">
-        آية {{ verse.verseIndex }} · مصحف {{ verse.verseNumberToQuran }} ·
-        {{ wordCount }} كلمة · {{ letterCount }} حرف
+        {{ t('آية') }} {{ verse.verseIndex }} · {{ t('مصحف') }} {{ verse.verseNumberToQuran }} ·
+        {{ wordCount }} {{ t('كلمة') }} · {{ letterCount }} {{ t('حرف') }}
       </div>
     </v-card-text>
 
@@ -21,6 +21,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { useTheme } from "vuetify"
 import { useStore } from "@/stores/appStore"
 import getChartOptions from "@/assets/frequecyOptions"
@@ -205,7 +206,7 @@ const chartOptions = computed(() => {
       const selected = verseIndex === point ? " selected-verse" : ""
       return `<div class="freq-tip${selected}">
         <div>${text}</div>
-        <div class="freq-tip-stats">آية ${next.verseIndex} · مصحف ${next.verseNumberToQuran} · ${words} كلمة · ${letters} حرف</div>
+        <div class="freq-tip-stats">${t("آية")} ${next.verseIndex} · ${t("مصحف")} ${next.verseNumberToQuran} · ${words} ${t("كلمة")} · ${letters} ${t("حرف")}</div>
       </div>`
     },
   }

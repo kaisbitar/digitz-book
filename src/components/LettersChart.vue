@@ -7,7 +7,7 @@
         selectedLetter.letter
       }}</span>
       <span class="text-h4 ml-4"
-        >{{ selectedLetter.count }}<span class="text-caption">مرة</span></span
+        >{{ selectedLetter.count }}<span class="text-caption">{{ t('مرة') }}</span></span
       >
     </v-card-text>
     <VueApexCharts
@@ -21,6 +21,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import VueApexCharts from "vue3-apexcharts"
 
 import { useDataStore } from "@/stores/dataStore"

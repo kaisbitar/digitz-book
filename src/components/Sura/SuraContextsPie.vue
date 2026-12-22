@@ -4,7 +4,7 @@
       class="pie"
       :viewBox="`0 0 ${WIDTH} ${height}`"
       role="group"
-      aria-label="توزيع السياقات في السورة"
+      :aria-label="t('توزيع السياقات في السورة')"
     >
       <g
         v-for="slice in slices"
@@ -37,7 +37,7 @@
         {{ active ? percent(active) : total }}
       </text>
       <text :x="WIDTH / 2" :y="height / 2 + 13" text-anchor="middle" class="label share">
-        {{ active ? `${active.count} من ${total}` : "آية" }}
+        {{ active ? t('{count} من {total}', { count: active.count, total }) : t('آية') }}
       </text>
     </svg>
 
@@ -62,13 +62,14 @@
         </button>
       </template>
       <div v-else class="text-caption text-medium-emphasis text-center pt-4">
-        مرّر على سياق لترى معناه وآياته، أو اضغط لتثبيته.
+        {{ t('مرّر على سياق لترى معناه وآياته، أو اضغط لتثبيته.') }}
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { computed, ref } from "vue"
 
 const props = defineProps({ themes: { type: Array, required: true } })
@@ -100,7 +101,7 @@ const pin = (key) => {
 }
 
 const percent = ({ share }) =>
-  share < 0.01 ? "أقل من 1%" : `${Math.round(share * 100)}%`
+  share < 0.01 ? t("أقل من 1%") : `${Math.round(share * 100)}%`
 
 const height = computed(() =>
   Math.max(190, (Math.ceil(props.themes.length / 2) + 1) * ROW + 24),

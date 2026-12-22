@@ -16,7 +16,7 @@
             @click="emit('select', item)"
           >
             <span class="ml-1">{{ item.word }}</span>
-            <span v-if="isExact(item)" class="text-caption">(مطابقة)</span>
+            <span v-if="isExact(item)" class="text-caption">{{ t('(مطابقة)') }}</span>
             <span class="text-caption text-grey-darken-1">
               ({{ item.verses.length }})
             </span>
@@ -35,6 +35,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 const props = defineProps({
   title: {
     type: String,

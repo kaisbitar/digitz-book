@@ -1,7 +1,9 @@
 <template>
   <template v-for="(item, index) in metrics" :key="index">
-    <span class="count-key-item">{{ item.value }}</span>
-    <span class="ml-5 mr-1">{{ item.label }}</span>
+    <span class="metric">
+      <span class="count-key-item">{{ item.value }}</span>
+      {{ item.label }}
+    </span>
   </template>
 </template>
 
@@ -13,3 +15,10 @@ defineProps({
   },
 })
 </script>
+
+<style scoped>
+.metric {
+  display: inline-block;
+  margin-inline-start: 20px;
+}
+</style>

@@ -1,11 +1,12 @@
 <template>
   <v-radio-group v-model="type" class="d-flex chartTitleWrap align-left">
-    <v-radio value="words" label="كلمات" color="blue"></v-radio>
-    <v-radio value="letters" label="حروف" color="blue"></v-radio>
+    <v-radio value="words" :label="t('كلمات')" color="blue"></v-radio>
+    <v-radio value="letters" :label="t('حروف')" color="blue"></v-radio>
   </v-radio-group>
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { ref, watch, onMounted } from "vue"
 
 const props = defineProps(["initialType"])

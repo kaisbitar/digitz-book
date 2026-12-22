@@ -3,12 +3,12 @@
     <div class="d-flex align-center">
       {{
         analysisType === "exact"
-          ? "تحليل الثنائيات الحرفية المتساوية"
+          ? t('تحليل الثنائيات الحرفية المتساوية')
           : analysisType === "duality"
-          ? "تحليل الثنائيات الحرفية المتتابعة"
+          ? t('تحليل الثنائيات الحرفية المتتابعة')
           : analysisType === "nineteen"
-          ? "تحليل القسمة على 19"
-          : "تحليل القسمة على الأعداد"
+          ? t('تحليل القسمة على 19')
+          : t('تحليل القسمة على الأعداد')
       }}
     </div>
     <div class="d-flex align-center">
@@ -18,16 +18,17 @@
         mandatory
         class="me-2"
       >
-        <v-btn value="exact" size="small">متساوية</v-btn>
-        <v-btn value="duality" size="small">متتابعة</v-btn>
+        <v-btn value="exact" size="small">{{ t('متساوية') }}</v-btn>
+        <v-btn value="duality" size="small">{{ t('متتابعة') }}</v-btn>
         <v-btn value="nineteen" size="small">19</v-btn>
-        <v-btn value="divisibility" size="small">الأعداد</v-btn>
+        <v-btn value="divisibility" size="small">{{ t('الأعداد') }}</v-btn>
       </v-btn-toggle>
     </div>
   </v-card-title>
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 defineProps({
   analysisType: {
     type: String,

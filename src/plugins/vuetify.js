@@ -10,7 +10,8 @@ import "vuetify/styles"
 
 // Composables
 import { createVuetify } from "vuetify"
-import { ar } from "vuetify/locale"
+import { ar, en } from "vuetify/locale"
+import { locale } from "@/i18n"
 
 // https://vuetifyjs.com/en/introduction/why-vuetify/#feature-guides
 export default createVuetify({
@@ -107,9 +108,10 @@ export default createVuetify({
     },
   },
   locale: {
-    locale: "ar",
+    locale,
     fallback: "ar",
-    messages: { ar },
+    messages: { ar, en },
+    rtl: { ar: true, en: false },
   },
 })
 // background: "#1E1E2E",

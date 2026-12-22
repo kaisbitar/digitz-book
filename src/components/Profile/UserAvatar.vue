@@ -12,7 +12,7 @@
           <v-img
             v-if="authStore.user?.user_metadata?.avatar_url"
             :src="authStore.user.user_metadata.avatar_url"
-            alt="صورة المستخدم"
+            :alt="t('صورة المستخدم')"
           />
           <v-icon v-else-if="!authStore.userSettings?.display_name">
             mdi-account-circle
@@ -29,7 +29,7 @@
         <template v-slot:prepend>
           <v-icon>mdi-login</v-icon>
         </template>
-        <v-list-item-title>تسجيل الدخول</v-list-item-title>
+        <v-list-item-title>{{ t('تسجيل الدخول') }}</v-list-item-title>
       </v-list-item>
 
       <template v-else>
@@ -37,7 +37,7 @@
           <template v-slot:prepend>
             <v-icon>mdi-account-circle</v-icon>
           </template>
-          <v-list-item-title>الملف الشخصي</v-list-item-title>
+          <v-list-item-title>{{ t('الملف الشخصي') }}</v-list-item-title>
         </v-list-item>
 
         <v-divider></v-divider>
@@ -46,7 +46,7 @@
           <template v-slot:prepend>
             <v-icon>mdi-logout</v-icon>
           </template>
-          <v-list-item-title>تسجيل الخروج</v-list-item-title>
+          <v-list-item-title>{{ t('تسجيل الخروج') }}</v-list-item-title>
         </v-list-item>
       </template>
     </v-list>
@@ -54,6 +54,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { useAuthStore } from "@/stores/authStore"
 import { useRouter } from "vue-router"
 

@@ -9,6 +9,7 @@ import { registerPlugins } from '@/plugins'
 
 // Components
 import App from './App.vue'
+import { applyDocumentLocale } from '@/i18n'
 
 // Composables
 import { createApp } from 'vue'
@@ -18,6 +19,8 @@ import { createApp } from 'vue'
 for (const key of ['data', 'Quran', 'quran-data-store']) {
   localStorage.removeItem(key)
 }
+
+applyDocumentLocale()
 
 const app = createApp(App)
 

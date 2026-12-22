@@ -7,7 +7,7 @@
   >
     <AppInputField
       :modelValue="tarteel"
-      fieldPlaceHolder="ابحث في القرآن الكريم..."
+      :fieldPlaceHolder="t('ابحث في القرآن الكريم...')"
       :hasError="inputHasError"
       :hasSuccess="inputHasSuccess"
       :autoFocus="autoFocus"
@@ -31,7 +31,7 @@
           icon="mdi-magnify"
           size="x-small"
           variant="text"
-          aria-label="بحث"
+          :aria-label="t('بحث')"
           @mousedown.prevent
           @click.stop="commit"
         />
@@ -53,7 +53,7 @@
             <v-list-item>
               <v-checkbox
                 v-model="includeTashkeel"
-                label="تشكيل"
+                :label="t('تشكيل')"
                 density="compact"
                 hide-details
                 @click.stop
@@ -67,7 +67,7 @@
             <v-list-item>
               <v-checkbox
                 v-model="exactVerseMatch"
-                label="مطابقة تامة"
+                :label="t('مطابقة تامة')"
                 density="compact"
                 hide-details
                 @click.stop
@@ -110,13 +110,14 @@
     >
       <div class="d-flex align-center">
         <v-icon size="18" class="me-2">mdi-keyboard-outline</v-icon>
-        بدّل لوحة المفاتيح إلى العربية
+        {{ t('بدّل لوحة المفاتيح إلى العربية') }}
       </div>
     </v-snackbar>
   </div>
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { computed, onMounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { useDataStore } from "@/stores/dataStore"

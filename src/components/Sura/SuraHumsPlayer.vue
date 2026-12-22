@@ -26,7 +26,7 @@
       variant="text"
       size="small"
       :color="isLooping ? 'primary' : undefined"
-      :title="isLooping ? 'تكرار: مفعّل' : 'تكرار: متوقف'"
+      :title="isLooping ? t('تكرار: مفعّل') : t('تكرار: متوقف')"
       @click="$emit('update:isLooping', !isLooping)"
     />
     <v-btn
@@ -35,7 +35,7 @@
       size="small"
       :loading="rendering"
       :disabled="!totalWords || rendering || total > WAV_MAX_SECONDS"
-      :title="total > WAV_MAX_SECONDS ? 'أطول من ١٥ دقيقة' : 'تنزيل'"
+      :title="total > WAV_MAX_SECONDS ? t('أطول من ١٥ دقيقة') : t('تنزيل')"
       @click="$emit('download')"
     />
     <!-- Method picker: letters one by one, words, or whole verses. -->
@@ -71,7 +71,7 @@
       class="hums-hint"
       :color="multiplierWarning ? 'warning' : undefined"
     >
-      {{ multiplierWarning || `تردد الحرف ÷ ${LETTER_DIVISOR}` }}
+      {{ multiplierWarning || `${t('تردد الحرف')} ÷ ${LETTER_DIVISOR}` }}
     </v-chip>
     <SuraHumsGrainMenu v-model="grain" :defaults="grainDefaults" />
     <SuraHumsSettingsMenu
@@ -91,6 +91,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { computed } from "vue"
 import { LETTER_DIVISOR } from "@/utils/wordTone"
 import { WAV_MAX_SECONDS } from "@/hooks/useHumsAudio"
@@ -124,9 +125,9 @@ defineEmits(["play", "stop", "seek", "download", "update:isLooping", "fullscreen
 // The three methods, in the order the menu lists them. Icons and titles stay
 // with the values so the button and the list cannot disagree.
 const modeItems = [
-  { value: "letters", label: "حرف", icon: "mdi-alphabetical", title: "حرف واحد لكل تردد" },
-  { value: "words", label: "كلمة", icon: "mdi-format-letter-case", title: "مجموع الحروف لكل كلمة" },
-  { value: "verses", label: "آية", icon: "mdi-book-open-variant", title: "مجموع كل حروف الآية" },
+  { value: "letters", label: t("حرف"), icon: "mdi-alphabetical", title: t("حرف واحد لكل تردد") },
+  { value: "words", label: t("كلمة"), icon: "mdi-format-letter-case", title: t("مجموع الحروف لكل كلمة") },
+  { value: "verses", label: t("آية"), icon: "mdi-book-open-variant", title: t("مجموع كل حروف الآية") },
 ]
 const modeCurrent = computed(() => modeItems.find((item) => item.value === mode.value) || modeItems[0])
 const modeLabel = computed(() => modeCurrent.value.label)

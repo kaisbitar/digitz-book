@@ -1,3 +1,4 @@
+import { t } from "@/i18n"
 // Categories run right-to-left so verse/word 1 sits on the right
 const generateCategories = (length) => {
   return Array.from({ length }, (_, i) => String(length - i))
@@ -83,7 +84,7 @@ export const getChartOptions = (length) => {
       // tickPlacement: "between",
       title: {
         show: true,
-        text: "تواتر الآيات",
+        text: t("تواتر الآيات"),
         offsetY: 5,
         style: {
           fontSize: "18px",

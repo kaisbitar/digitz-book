@@ -19,11 +19,19 @@
       <v-divider class="my-1"></v-divider>
     </v-list>
     <AppNavDropDown :components="[ThemeOptions]" />
+    <v-list nav class="py-0">
+      <v-list-item
+        prepend-icon="mdi-translate"
+        :title="isEnglish ? 'العربية' : 'English'"
+        @click="setLocale(isEnglish ? 'ar' : 'en')"
+      />
+    </v-list>
   </v-navigation-drawer>
 </template>
 
 <script setup>
 import ThemeOptions from "./AppTheme.vue"
+import { isEnglish, setLocale } from "@/i18n"
 
 defineProps([
   "activeRoute",
