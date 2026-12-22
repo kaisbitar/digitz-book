@@ -111,6 +111,10 @@ export const useStore = defineStore("Quran", {
     setIndexDrawer(value) {
       this.indexDrawer = value
     },
+    // Applies a theme without writing it back to the account.
+    setTheme(theme) {
+      this.userPreferences = { ...this.userPreferences, theme }
+    },
     async updatePreferences(preferences) {
       this.userPreferences = {
         ...this.userPreferences,
