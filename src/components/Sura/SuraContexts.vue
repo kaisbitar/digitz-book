@@ -3,7 +3,7 @@
     <div class="context-switch">
       <v-switch
         :model-value="shown"
-        aria-label="إظهار السياقات"
+        :aria-label="t('إظهار السياقات')"
         true-icon="mdi-layers"
         false-icon="mdi-layers-off-outline"
         color="primary"
@@ -12,47 +12,101 @@
         inset
         @update:model-value="emit('update:shown', $event)"
       />
-      <div class="context-label">السياقات</div>
+      <div class="context-label">{{ t('السياقات') }}</div>
       <v-tooltip activator="parent" location="bottom">
-        {{ shown ? "إخفاء السياقات" : "إظهار السياقات" }}
+        {{ shown ? t("إخفاء السياقات") : t("إظهار السياقات") }}
       </v-tooltip>
     </div>
 
     <v-menu v-if="shown" v-model="isOpen" :close-on-content-click="false">
       <template #activator="{ props: menuProps }">
-        <v-btn
-          v-bind="menuProps"
-          icon
-          variant="tonal"
-          size="small"
-          aria-label="توزيع السياقات"
-        >
-          <span class="mini-pie" :style="{ background: miniPie }" />
-        </v-btn>
+        <v-badge :model-value="!!thread" dot color="primary">
+          <v-btn
+            v-bind="menuProps"
+            icon
+            variant="tonal"
+            size="small"
+            :aria-label="t('طبقات السياقات: التوزيع والأنبياء والنداء')"
+          >
+            <span class="mini-pie" :style="{ background: miniPie }" />
+          </v-btn>
+        </v-badge>
       </template>
-      <v-card width="380" max-width="94vw" max-height="80vh" class="pa-4 overflow-y-auto">
-        <div class="font-weight-bold">سياقات السورة</div>
-        <SuraContextsPie :themes="themes" @go-to-verse="onGoToVerse" />
-        <div class="text-caption text-medium-emphasis mt-3">
-          هذه قراءة أولية مفتوحة للتدبر، وليست تفسيرًا نهائيًا.
+      <v-card
+        width="420"
+        max-width="94vw"
+        max-height="80vh"
+        class="pa-4 overflow-y-auto"
+        @keydown.enter.stop
+      >
+        <v-tabs v-model="tab" density="compact" grow class="mb-2">
+          <v-tab value="chart">{{ t('التوزيع') }}</v-tab>
+          <v-tab value="threads">{{ t('الأنبياء والنداء') }}</v-tab>
+        </v-tabs>
+
+        <v-window v-model="tab">
+          <v-window-item value="chart">
+            <SuraContextsPie :themes="themes" @go-to-verse="onGoToVerse" />
+          </v-window-item>
+
+          <v-window-item value="threads">
+            <SuraThreadsMap
+              :passages="passages"
+              :thread="thread"
+              @follow="onFollow"
+              @go-to-verse="onGoToVerse"
+            />
+            <v-switch
+              :model-value="store.getShowContextMarks"
+              :label="t('الأسماء في هامش النص')"
+              color="primary"
+              density="compact"
+              hide-details
+              inset
+              class="mt-2"
+              @update:model-value="store.setShowContextMarks($event)"
+            />
+            <v-btn
+              size="small"
+              variant="tonal"
+              prepend-icon="mdi-book-search-outline"
+              class="mt-1"
+              @click="openQuranSearch"
+            >
+              {{ t('في القرآن كله') }}
+            </v-btn>
+          </v-window-item>
+        </v-window>
+
+        <v-divider class="my-3" />
+        <div class="text-caption text-medium-emphasis">
+          {{ t('هذه قراءة أولية مفتوحة للتدبر، وليست تفسيرًا نهائيًا.') }}
         </div>
       </v-card>
     </v-menu>
+
   </div>
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { computed, ref } from "vue"
+import { useStore } from "@/stores/appStore"
 import { groupByTheme } from "@/assets/suraContexts"
+import SuraContextsPie from "@/components/Sura/SuraContextsPie.vue"
+import SuraThreadsMap from "@/components/Sura/SuraThreadsMap.vue"
 
 const props = defineProps({
   passages: { type: Array, required: true },
   shown: Boolean,
 })
-const emit = defineEmits(["update:shown", "go-to-verse"])
+const emit = defineEmits(["update:shown", "go-to-verse", "follow", "quran"])
 
+const store = useStore()
 const isOpen = ref(false)
+const tab = ref("chart")
 const themes = computed(() => groupByTheme(props.passages))
+const thread = computed(() => store.getContextThread)
 
 // The button is a small live picture of this sura's own distribution.
 const miniPie = computed(() => {
@@ -68,6 +122,16 @@ const miniPie = computed(() => {
 const onGoToVerse = (verse) => {
   isOpen.value = false
   emit("go-to-verse", verse)
+}
+
+const onFollow = (next) => {
+  isOpen.value = false
+  emit("follow", next)
+}
+
+const openQuranSearch = () => {
+  isOpen.value = false
+  emit("quran")
 }
 </script>
 

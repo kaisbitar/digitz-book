@@ -111,9 +111,17 @@ labelled **إظهار السياقات**. Do not bring back the old name تلو�
 | `src/components/Sura/SuraText.vue` | Colours the verses, shows the title tooltip. |
 | `src/components/Sura/SuraContexts.vue` | The switch and the small live pie that opens the chart. |
 | `src/components/Sura/SuraContextsPie.vue` | The chart: names first, details on hover or focus, click to pin. |
+| `src/components/Sura/SuraThreadsMap.vue` | A map of the whole sura: where each prophet and addressee appears. |
+| `src/components/Sura/SuraContextMargin.vue` | Names beside the text, passage by passage. |
+| `src/components/Sura/SuraThreadBar.vue` | The bar for following one thread. |
+| `src/components/Sura/SuraContextsQuran.vue` | Contexts across the whole Quran, by theme, prophet and addressee. |
+| `src/assets/contextMentions.js` | The names of prophets and addressees, and the helpers that read the lists below. |
+| `src/assets/mentions/*.json` | Which verses mention a prophet, his people, or call someone. Content only. |
 | `scripts/check-contexts.mjs` | The checker, run with `npm run check:contexts`. |
 
-The switch state is `showContextColors` in `src/stores/appStore.js` (saved).
+In `src/stores/appStore.js`: `showContextColors` and
+`showContextMarks` are saved; `contextThread` (the prophet or addressee being
+followed) is not.
 
 ### Data format
 
@@ -128,6 +136,24 @@ One row per passage: `[first verse, theme key, title]`.
 
 A passage ends where the next one starts, and the last one ends with the sura.
 There is no end verse to write, so gaps and overlaps cannot happen.
+
+### Mentions: prophets and addressees
+
+`src/assets/mentions/` lists exact verses, not passages: `"2:51 2:53-55"`. A
+mark in the margin and a step in the thread bar go to those verses only.
+
+- `prophets.json`: a verse that names the prophet, or belongs to his story (he
+  acts, speaks, is spoken to or is described). When his name means only his
+  people (قوم نوح), the verse goes in `peoples.json` and is shown that way.
+- بني آدم means humankind, so it is not a mention of آدم. The هارون of 19:28 is
+  left out: the text does not say which هارون is meant.
+- Do not guess an identity the text leaves open. The son in 37:101-107 is not
+  tagged for that reason. For محمد only the verses with his name are listed.
+- `addressees.json`: `"to<from"`, who is called and by whom, for example
+  `"musa<allah"`. Only explicit calls (يا…، قل), so most divine speech has none.
+- `npm run check:contexts` fails when a verse names a prophet and is not listed.
+  It cannot check هود, صالح and يحيى, whose names are also ordinary words.
+- All of it is a draft until a person on the team reviews it.
 
 ### Changing a sura, step by step
 
@@ -197,10 +223,22 @@ returning colour means the subject has returned: ترتيل made visible.
   several suras, with a `name`, a `lens` and a `color` in `THEMES`.
 - `bee` is the one exception: it belongs to sura 16 only.
 - Changing a key means changing it in every JSON file. The checker finds leftovers.
-- Neighbouring colours must be easy to tell apart in light and dark.
+- A colour carries its theme's meaning first (red for العذاب, gold for الوحي,
+  cyan for الماء, dark for الشيطان). Its meaning is written beside it in
+  `THEMES`; keep both in step.
+- Neighbouring colours must be easy to tell apart in light and dark, also for
+  colour-blind readers. The colours were measured as tints, on the borders that
+  really occur between neighbouring passages. Measure again before changing one,
+  and keep each colour close to its meaning.
+- There is one strength, the strongest (`STRENGTH`), with no setting. Each
+  colour has a ceiling, computed in `suraContexts.js`, that keeps the verse
+  text at a contrast of at least 4.5:1, so a bright colour is lighter in dark
+  mode.
 
 ### Rules for the interface
 
+- Layers never hide colour. Names sit in the margin and the thread bar floats,
+  so neither changes a line.
 - Colour is the only change to the sura text: no added spacing, borders or
   wrapping. Turning it on or off must not move a single verse.
 - The chart shows all names without hovering, because colour alone cannot tell
@@ -234,6 +272,9 @@ are proposals: check the comments for decisions first.
 | #63 | Login and accounts | #62 |
 | #64 | Save and reopen study sessions | #62, #63 |
 | #65 | Tabs inside a session | #64 |
+| #66 | English interface | |
+| #67 | Home: search or ask | AI provider |
+| #68 | Review the short root meanings | |
 
 Suggested order: #57, #58 and #59 first, with the review (#56) alongside. Then
 #62 and #63, then #64 and #65. #60 is an experiment on its own page. The issues
