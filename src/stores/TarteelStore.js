@@ -2,6 +2,7 @@ import { defineStore } from "pinia"
 
 export const useTarteelStore = defineStore("tarteel", {
   state: () => ({
+    searchRequest: null,
     storedTarteels: [],
     selectedTarteelId: null,
     tarteelHistory: [],
@@ -46,6 +47,10 @@ export const useTarteelStore = defineStore("tarteel", {
   },
 
   actions: {
+    // Asks the main search bar to search a word, as if it was typed there.
+    requestSearch(word) {
+      this.searchRequest = { word }
+    },
     setStoredTarteels(results) {
       if (this.storedTarteels.length === 0) {
         const rootTarteel = {

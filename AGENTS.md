@@ -89,6 +89,15 @@ when a verse seems hard.
 - In English always write "Allah", never "God": interface, content and assistant.
 - Keep Quranic terms in English too (Manzil, Tarteel, Tadabbur). Prefer Vuetify; add CSS only when Vuetify cannot do it.
 - Works in light and dark themes, and by touch as well as by mouse.
+- Word summary (`src/components/Word/`): a click on a word, in the verse view
+  or the sura text, opens a dropdown under it (a bottom sheet only below 600px)
+  with the meaning, root letters, derivatives and occurrences. Its one action,
+  **تفاصيل أكثر**, searches the word through the main search bar
+  (`tarteelStore.requestSearch`). The one-line meaning is chosen from the
+  dictionaries by `src/utils/shortMeaning.js`; it is automatic and can miss. For frequent roots `src/assets/rootMeanings.js` comes
+  first: an agent's draft, to be reviewed line by line.
+  The sura text finds the word under the pointer (`src/utils/wordAtPoint.js`)
+  instead of wrapping each word in an element, so its layout never changes.
 
 ## Language
 

@@ -4,13 +4,19 @@
     :key="index"
     class="word ml-0 mr-1"
     :class="currentWord === word ? 'border bg-secondary-highlight' : ''"
-    @click="handleWordClick(word)"
+    role="button"
+    tabindex="0"
+    :aria-label="t('ملخص {word}', { word })"
+    @click="handleWordClick(word, $event)"
+    @keydown.enter.prevent.stop="handleWordClick(word, $event)"
+    @keydown.space.prevent.stop="handleWordClick(word, $event)"
   >
     <span v-html="marked(word)"></span>
   </div>
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { useInputFiltering } from "@/mixins/inputFiltering"
 
 const { highlight } = useInputFiltering()
@@ -46,8 +52,9 @@ const marked = (word) => {
   return word
 }
 
-const handleWordClick = (word) => {
-  emit("update:currentWord", word)
+// The element goes with the word, so the summary can open next to it.
+const handleWordClick = (word, event) => {
+  emit("update:currentWord", word, event.currentTarget)
 }
 </script>
 

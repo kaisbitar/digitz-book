@@ -314,6 +314,16 @@ const commit = async () => {
   tarteelStore.commitDraft()
 }
 
+// "More details" on a word: the same path as picking it in this bar.
+watch(
+  () => tarteelStore.searchRequest,
+  (request) => {
+    if (!request) return
+    tarteelStore.searchRequest = null
+    pickSuggestion(request.word)
+  },
+)
+
 // Leaving the search box only closes the dropdown; never force navigation on blur.
 const onFocusOut = (event) => {
   if (barRef.value?.contains(event.relatedTarget)) return
