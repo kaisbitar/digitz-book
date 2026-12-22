@@ -53,6 +53,12 @@
           lang="ar"
           class="verse-container"
           :style="strengthStyle"
+          @contextmenu="onWordMenu"
+          @dblclick="onDoubleClick"
+          @touchstart.passive="onTouchStart"
+          @touchmove.passive="cancelLongPress"
+          @touchend="onTouchEnd"
+          @touchcancel="cancelLongPress"
         >
           <span
             v-for="(verse, index) in versesBasics"
@@ -65,7 +71,7 @@
               'verse-context-open': isOpenPassage(index),
             }"
             :style="passageStyle(index)"
-            @click="setTargetedVerse(verse.verseText, index + 1)"
+            @click="onVerseClick($event, verse, index)"
           >
             <v-badge
               :content="`${index + 1}`"
@@ -88,7 +94,7 @@
               max-width="360"
               scroll-strategy="close"
               :open-delay="250"
-              :open-on-click="platform.touch"
+              :disabled="isWordMenuOpen"
               :model-value="openTip === index"
               @update:model-value="setOpenTip(index, $event)"
             >
@@ -98,6 +104,27 @@
         </div>
 
         <div class="mt-7 text-center">{{ t('صدق الله العظيم') }}</div>
+        <WordSummaryMenu
+          v-model="isWordMenuOpen"
+          :word="menuWord"
+          :target="menuPoint"
+        >
+          <template #header>
+            <v-btn
+              size="small"
+              variant="text"
+              prepend-icon="mdi-text-box-search-outline"
+              @click="openVerse"
+            >
+              {{ t('فتح الآية') }}
+            </v-btn>
+          </template>
+          <template v-if="menuPassage" #context>
+            <div class="px-4 pb-2 text-caption text-medium-emphasis">
+              {{ t('الآية {n}', { n: target.verseIndex }) }} · {{ menuPassage.title }}
+            </div>
+          </template>
+        </WordSummaryMenu>
       </div>
     </div>
     <SuraThreadBar
@@ -128,11 +155,11 @@ import { loadMentions, threadMentions } from "@/assets/contextMentions"
 import SuraContextMargin from "@/components/Sura/SuraContextMargin.vue"
 import SuraContextsQuran from "@/components/Sura/SuraContextsQuran.vue"
 import SuraThreadBar from "@/components/Sura/SuraThreadBar.vue"
-import { useDisplay } from "vuetify"
+import WordSummaryMenu from "@/components/Word/WordSummaryMenu.vue"
+import { highlightWord, wordAtPoint } from "@/utils/wordAtPoint"
 
 const { scrollToActiveItem } = useWindow()
 const { search, highlight } = useInputFiltering()
-const { platform } = useDisplay()
 const store = useStore()
 const dataStore = useDataStore()
 
@@ -220,12 +247,93 @@ const goToVerse = (verse) => {
 
 const isReading = ref(false)
 
+// Word summary: click a word (or right-click, or press and hold). The same
+// click still selects the verse. The verse view opens from the verse number,
+// a double click, Enter, or the button in the summary.
+const isWordMenuOpen = ref(false)
+const menuWord = ref("")
+const menuPoint = ref(undefined)
+let pressTimer = null
+let openedAt = 0
+const openWordMenu = (x, y) => {
+  const found = wordAtPoint(x, y)
+  if (!found) return false
+  const { rect } = found
+  const verseNumber = parseInt(found.verse.id.slice(1))
+  const verse = props.versesBasics[verseNumber - 1]
+  if (verse) selectVerse(verse.verseText, verseNumber)
+  openedAt = Date.now()
+  // After this event: an open menu treats it as a click outside and closes.
+  setTimeout(() => {
+    menuWord.value = found.word
+    menuPoint.value = [rect.left + rect.width / 2, rect.bottom]
+    isWordMenuOpen.value = true
+    highlightWord(found.range)
+  })
+  return true
+}
+watch(isWordMenuOpen, (open) => !open && highlightWord(null))
+const menuPassage = computed(() =>
+  showContextColors.value
+    ? passageByVerse.value.get(parseInt(target.value.verseIndex))
+    : null,
+)
+const openVerse = () => {
+  isWordMenuOpen.value = false
+  openTip.value = null
+  const verse = props.versesBasics[parseInt(target.value.verseIndex) - 1]
+  if (verse) emit("verseSelected", verse)
+}
+const onVerseClick = (event, verse, index) => {
+  // A long press already opened the menu.
+  if (Date.now() - openedAt < 800) return
+  if (event.target.closest(".v-badge")) {
+    selectVerse(verse.verseText, index + 1)
+    return openVerse()
+  }
+  if (openWordMenu(event.clientX, event.clientY)) return
+  setTargetedVerse(verse.verseText, index + 1)
+}
+const onDoubleClick = (event) => {
+  if (!event.target.closest(".verse-hit")) return
+  window.getSelection()?.removeAllRanges()
+  openedAt = Date.now()
+  // After the second click's menu has been scheduled.
+  setTimeout(openVerse, 10)
+}
+const onWordMenu = (event) => {
+  // Android sends contextmenu during a long press too: open the menu once.
+  if (Date.now() - openedAt < 800) return event.preventDefault()
+  if (openWordMenu(event.clientX, event.clientY)) event.preventDefault()
+}
+// The finger lifting after a long press must not click the verse, which
+// would close the menu that just opened.
+const onTouchEnd = (event) => {
+  cancelLongPress()
+  if (Date.now() - openedAt < 1500 && event.cancelable) event.preventDefault()
+}
+const onTouchStart = (event) => {
+  cancelLongPress()
+  const touch = event.touches[0]
+  if (!touch || event.touches.length > 1) return
+  pressTimer = setTimeout(() => {
+    if (Date.now() - openedAt < 800) return
+    if (openWordMenu(touch.clientX, touch.clientY)) {
+      window.getSelection()?.removeAllRanges()
+    }
+  }, 550)
+}
+const cancelLongPress = () => {
+  clearTimeout(pressTimer)
+  pressTimer = null
+}
+
 const handleKeyNavigation = (event) => {
   if (event.key === "Escape" && isReading.value) {
     isReading.value = false
     return
   }
-  if (!target.value.verseIndex) return
+  if (!target.value.verseIndex || isWordMenuOpen.value) return
   if (!["ArrowUp", "ArrowDown", "Enter"].includes(event.key)) return
 
   if (event.key === "Enter") {
@@ -250,16 +358,14 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener("keydown", handleKeyNavigation)
+  highlightWord(null)
 })
 
-const setTargetedVerse = (verse, index) => {
+const selectVerse = (verse, index) => {
   const verseNumberToQuran = dataStore.oneQuranFile.find(
     (verse) =>
-      verse.fileName === target.value.fileName &&
-      verse.verseIndex === parseInt(target.value.verseIndex),
-  ).verseNumberToQuran
-
-  const isSameVerse = target.value.verseIndex === index
+      verse.fileName === target.value.fileName && verse.verseIndex === index,
+  )?.verseNumberToQuran
 
   store.setTarget({
     ...store.getTarget,
@@ -267,11 +373,13 @@ const setTargetedVerse = (verse, index) => {
     verseText: verse,
     verseNumberToQuran,
   })
+}
 
-  if (isSameVerse) {
-    emit("verseSelected", props.versesBasics[index - 1])
-    return
-  }
+// A second click beside the words of the selected verse opens it.
+const setTargetedVerse = (verse, index) => {
+  const isSameVerse = target.value.verseIndex === index
+  selectVerse(verse, index)
+  if (isSameVerse) emit("verseSelected", props.versesBasics[index - 1])
 }
 
 // onMounted(async () => {
@@ -383,8 +491,19 @@ const setTargetedVerse = (verse, index) => {
   cursor: pointer;
 }
 
+/* No iOS callout on a long press: it opens the word summary instead. */
+.verse-container {
+  -webkit-touch-callout: none;
+}
+
 .verse-content {
   display: inline;
+}
+
+::highlight(chosen-word) {
+  background-color: rgba(128, 128, 128, 0.35);
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
 }
 
 .dimmed-verse {

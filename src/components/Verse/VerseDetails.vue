@@ -3,7 +3,7 @@
     <div class="d-flex align-center justify-space-between mb-2">
       <div class="d-flex align-center">
         <span class="text-h6">
-          {{ targetVerse.suraName }} - آية {{ targetVerse.verseIndex }}
+          {{ targetVerse.suraName }} - {{ t('آية') }} {{ targetVerse.verseIndex }}
         </span>
         <v-btn icon size="small" variant="text" @click="goPreviousVerse">
           <v-icon>mdi-chevron-up</v-icon>
@@ -34,7 +34,7 @@
         @update:currentWord="openMeaning"
       />
       <div class="text-caption text-medium-emphasis mt-3">
-        مصحف {{ mushafNumber }} · {{ wordCount }} كلمة · {{ letterCount }} حرف
+        {{ t('مصحف') }} {{ mushafNumber }} · {{ wordCount }} {{ t('كلمة') }} · {{ letterCount }} {{ t('حرف') }}
       </div>
     </v-card>
 
@@ -56,65 +56,21 @@
       <v-window-item value="more" />
     </v-window>
 
-    <v-navigation-drawer
-      v-if="isMeaningOpen"
+    <WordSummaryMenu
       v-model="isMeaningOpen"
-      location="left"
-      temporary
-      :width="meaningDrawerWidth"
-    >
-      <div class="d-flex align-center pa-3">
-        <v-icon
-          icon="mdi-book-open-page-variant-outline"
-          size="small"
-          class="ml-2"
-        />
-        <span>تحليل {{ currentWord }}</span>
-        <v-btn
-          v-if="plainWord"
-          class="bg-surface ms-3"
-          variant="outlined"
-          rounded="pill"
-          size="small"
-          @click="searchWord"
-        >
-          <v-icon icon="mdi-magnify" size="small" class="ml-2" />
-          رتل {{ plainWord }}
-        </v-btn>
-        <v-spacer />
-        <v-btn
-          icon="mdi-close"
-          size="small"
-          variant="text"
-          @click="isMeaningOpen = false"
-        />
-      </div>
-      <v-divider />
-      <div class="meaning-drawer-body pa-3">
-        <WordMeaning
-          v-if="isMeaningOpen"
-          :word="currentWord"
-          :isWordMeaningOpen="true"
-        />
-      </div>
-    </v-navigation-drawer>
+      :word="currentWord"
+      :target="wordElement"
+    />
   </div>
 </template>
 
 <script setup>
-import { useRouter } from "vue-router"
-import { useDisplay } from "vuetify"
+import { t } from "@/i18n"
 import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
-import { useTarteelStore } from "@/stores/TarteelStore"
 import { useCounting } from "@/mixins/counting"
-import { filterWords } from "@/utils/wordFilter"
-import { fetchWordRoot } from "@/utils/dictionaryUtils.js"
+import WordSummaryMenu from "@/components/Word/WordSummaryMenu.vue"
 import getChartOptions from "@/assets/frequecyOptions"
-
-const router = useRouter()
-const { width } = useDisplay()
-const tarteelStore = useTarteelStore()
 
 const emit = defineEmits(["go-back"])
 const store = useStore()
@@ -128,7 +84,7 @@ const props = defineProps({
 const activeTab = ref("letters")
 const tabs = [
   {
-    title: "حروف",
+    title: t("حروف"),
     name: "letters",
     icon: "mdi-chart-line",
     activeIcon: "mdi-chart-areaspline",
@@ -141,13 +97,8 @@ const tabs = [
   },
 ]
 const currentWord = ref("")
+const wordElement = ref(null)
 const isMeaningOpen = ref(false)
-const plainWord = computed(() =>
-  String(currentWord.value || "").replace(/[\u064B-\u0652]/g, ""),
-)
-const meaningDrawerWidth = computed(() =>
-  width.value < 600 ? width.value : 480,
-)
 const targetVerse = computed(() => store.target)
 const oneQuranFile = computed(() => dataStore.getOneQuranFile)
 const verseText = computed(() => targetVerse.value?.verseText || "")
@@ -187,34 +138,15 @@ const goBack = () => {
   emit("go-back")
 }
 
-// Like the main search: find the root first, then all its derivatives.
-const searchWord = async () => {
-  const word = plainWord.value.trim()
-  if (!word) return
-
-  const wordRoot = await fetchWordRoot(word)
-  const searched = filterWords(word, dataStore.getOneQuranFile, wordRoot)
-  const results = searched.results || []
-  if (!results.length) return
-  results.wordRoot = wordRoot
-
-  tarteelStore.setLiveLetter(null)
-  tarteelStore.setLiveTarteel({
-    inputText: word,
-    results,
-    wordRoot,
-  })
-  tarteelStore.commitDraft()
-  router.push({ name: "tarteel", query: { view: "list" } })
-}
-
-const openMeaning = (word) => {
+const openMeaning = (word, element) => {
   if (currentWord.value === word && isMeaningOpen.value) {
     isMeaningOpen.value = false
     return
   }
   currentWord.value = word
-  isMeaningOpen.value = true
+  wordElement.value = element
+  // After this click: the menu treats a click on its target as outside.
+  setTimeout(() => (isMeaningOpen.value = true))
 }
 
 watch(verseText, () => {
@@ -229,8 +161,4 @@ watch(verseText, () => {
   height: calc(95vh - 100px);
 }
 
-.meaning-drawer-body {
-  height: calc(100% - 57px);
-  overflow: auto;
-}
 </style>
