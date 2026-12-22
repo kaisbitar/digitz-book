@@ -23,6 +23,18 @@
     </v-container>
 
     <v-spacer></v-spacer>
+    <v-btn
+      v-if="sessions.active"
+      size="small"
+      variant="tonal"
+      color="primary"
+      :icon="isMobile"
+      :aria-label="`${t('الجلسات')}: ${sessions.active.title}`"
+      to="/sessions"
+    >
+      <v-icon :class="{ 'me-1': !isMobile }">mdi-record-circle-outline</v-icon>
+      <span v-if="!isMobile" class="session-title text-truncate">{{ sessions.active.title }}</span>
+    </v-btn>
     <AppToggleBtn
       class="mx-2 mx-sm-4"
       :btnText="t('السور')"
@@ -57,6 +69,7 @@ import { ref, computed, watch } from "vue"
 import { useRouter } from "vue-router"
 import { useDisplay } from "vuetify"
 import { useStore } from "@/stores/appStore"
+import { useSessionStore } from "@/stores/sessionStore"
 import SearchBar from "@/components/SearchBar.vue"
 
 const router = useRouter()
@@ -71,6 +84,7 @@ const handleNavigation = (route) => {
 }
 
 const store = useStore()
+const sessions = useSessionStore()
 
 const indexDrawerState = computed(() => store.getIndexDrawer)
 
@@ -109,6 +123,13 @@ const navigationItems = [
     label: t("ترتيل"),
   },
   {
+    name: "sessions",
+    route: "/sessions",
+    icon: "mdi-bookmark-multiple-outline",
+    activeIcon: "mdi-bookmark-multiple",
+    label: t("الجلسات"),
+  },
+  {
     name: "tafsiri",
     route: "/tafsiri",
     icon: "mdi-account-outline",
@@ -145,3 +166,9 @@ const navigationItems = [
   },
 ]
 </script>
+
+<style scoped>
+.session-title {
+  max-width: 140px;
+}
+</style>

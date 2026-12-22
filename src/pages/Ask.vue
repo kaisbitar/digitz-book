@@ -11,18 +11,21 @@ import { onMounted } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import AssistantPanel from "@/components/Assistant/AssistantPanel.vue"
 import { useAssistantStore } from "@/stores/assistantStore"
+import { useSessionStore } from "@/stores/sessionStore"
 
 const route = useRoute()
 const router = useRouter()
 const assistant = useAssistantStore()
+const sessions = useSessionStore()
 
 // A question from Home is asked once and taken out of the address, so a reload
-// does not ask it again. It starts a new conversation.
+// does not ask it again. Outside a session it starts a new conversation.
 onMounted(async () => {
   const question = String(route.query.q || "").trim()
   if (!question) return
   await router.replace({ query: {} })
-  assistant.load()
+  if (!sessions.loaded) await sessions.load()
+  if (!sessions.active) assistant.load()
   assistant.ask(question)
 })
 </script>
