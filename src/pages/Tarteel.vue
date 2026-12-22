@@ -1,5 +1,9 @@
 <template>
-  <v-container fluid class="main-column px-2">
+  <v-container
+    fluid
+    class="px-2"
+    :class="{ 'main-column': route.query.view !== 'list' }"
+  >
     <!-- Home: letters chart with the search history on top of it -->
     <div
       v-if="!hasView"
@@ -71,7 +75,9 @@ const VIEW_TYPES = {
 }
 
 // No ?view= → chart home. ?view=list|overview|detail → results view.
-const hasView = computed(() => !!route.query.view)
+const hasView = computed(
+  () => !!route.query.view && !!selectedTarteel.value,
+)
 
 const currentView = computed(() => {
   const view = route.query.view || VIEW_TYPES.LIST

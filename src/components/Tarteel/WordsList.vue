@@ -1,8 +1,8 @@
 <template>
   <div class="d-flex flex-column words-list-page">
-    <WordsListHeader :selectedTarteel="selectedTarteel" class="words-list-header mb-2 flex-grow-0" />
+    <WordsListHeader :selectedTarteel="selectedTarteel" class="words-list-header mb-1 flex-grow-0" />
 
-    <div class="tarteel-overview-overflow mt-1 flex-grow-1 d-flex flex-column">
+    <div class="tarteel-overview-overflow flex-grow-1 d-flex flex-column">
       <AutoWordList
         :items="listItems"
         :selected-word="tarteelStore.getSelectedRatl?.word"
@@ -121,6 +121,6 @@ onMounted(overviewScroll)
 
 .tarteel-overview-overflow {
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden;
 }
 </style>

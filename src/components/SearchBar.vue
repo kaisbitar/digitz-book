@@ -324,6 +324,18 @@ watch(
   },
 )
 
+// A results link opened with no saved search: run it once the text is loaded.
+watch(
+  () => dataStore.getOneQuranFile?.length,
+  (loaded) => {
+    const q = String(route.query.q || "").trim()
+    if (!loaded || route.name !== "tarteel" || !q) return
+    if (tarteelStore.getSelectedTarteel) return
+    pickSuggestion(q)
+  },
+  { immediate: true, flush: "post" },
+)
+
 // Leaving the search box only closes the dropdown; never force navigation on blur.
 const onFocusOut = (event) => {
   if (barRef.value?.contains(event.relatedTarget)) return
@@ -343,7 +355,8 @@ const onClear = () => {
 
 onMounted(() => {
   tarteelStore.setLiveLetter(null)
-  if (typeof route.query.q === "string" && route.query.q.trim()) {
+  // On the ask page ?q= is a question, not a search.
+  if (route.name !== "ask" && typeof route.query.q === "string" && route.query.q.trim()) {
     tarteel.value = route.query.q.trim()
   }
   if (!route.query.focus) return
