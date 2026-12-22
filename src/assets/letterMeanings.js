@@ -1,3 +1,5 @@
+import { LETTER_POSITIONS } from "@/assets/letterPositions"
+
 // Letter meanings used by the dictionary panels and the word summary.
 // `short` is the same meaning in a few words, for the word dropdown.
 export const letters = [
@@ -202,18 +204,37 @@ const toRootChar = (char) => {
   return char
 }
 
+const charsOf = (text) =>
+  [...String(text || "").replace(/[\u064B-\u0652\sـ]/g, "")]
+    .map(toRootChar)
+    .filter((key) => letterByChar[key])
+
 // The letters of a root (or of a word without one), once each, with meanings.
-export const lettersOf = (root) => {
-  const text = String(root || "").replace(/[\u064B-\u0652\sـ]/g, "")
-  const seen = new Set()
+export const lettersOf = (root) =>
+  [...new Set(charsOf(root))].map((key) => letterByChar[key])
+
+// The letters of a root in order, each read by its place: first, middle or last.
+// A letter that repeats next to itself (ربب) is one row with both places.
+export const lettersByPlace = (root) => {
+  const text = String(root || "")
+  // The root أمن opens with a hamza, which our letters keep apart from the alef.
+  const keys = charsOf(text.replace(/[أإؤئ]/g, "ء"))
   const rows = []
-  for (const char of text) {
-    const key = toRootChar(char)
-    if (seen.has(key)) continue
-    const item = letterByChar[key]
-    if (!item) continue
-    seen.add(key)
-    rows.push(item)
-  }
+  keys.forEach((key, i) => {
+    const place = i === 0 ? 0 : i === keys.length - 1 ? 2 : 1
+    const last = rows.at(-1)
+    if (last?.key === key) {
+      last.to = i + 1
+      last.text = LETTER_POSITIONS[key][place]
+      return
+    }
+    rows.push({
+      ...letterByChar[key],
+      key,
+      from: i + 1,
+      to: i + 1,
+      text: LETTER_POSITIONS[key][place],
+    })
+  })
   return rows
 }

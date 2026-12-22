@@ -18,6 +18,10 @@ export function fetchSuraDetails(appApi, fileName) {
 export function fetchWordMeaning(appApi, word) {
   return getData(appApi + `api/scrape/${word}`)
 }
+// Ibn Faris on a root, or null when he has no entry for it.
+export function fetchMaqayis(appApi, root) {
+  return getData(appApi + `api/maqayis/${encodeURIComponent(root)}`)
+}
 function getData(path) {
   return axios.get(path).then((response) => {
     return response.data

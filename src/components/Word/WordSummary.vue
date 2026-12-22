@@ -17,17 +17,19 @@
           <v-icon icon="mdi-book-open-page-variant-outline" size="16" />
           {{ t('المعنى') }}
         </h3>
-        <p v-if="loadingMeaning && !meaning" class="text-medium-emphasis">
+        <template v-if="ibnFaris">
+          <p>{{ ibnFaris.summary }}</p>
+          <div class="source">{{ ibnFaris.title }}، {{ ibnFaris.author }}</div>
+        </template>
+        <p v-if="meaning" :class="{ 'mt-2': ibnFaris }">
+          <strong>{{ meaning.headword }}:</strong>
+          {{ meaning.text }}
+          <span v-if="meaning.dictionary" class="source">({{ meaning.dictionary }})</span>
+        </p>
+        <p v-else-if="loadingMeaning" class="text-medium-emphasis">
           {{ t('جارٍ البحث في المعاجم…') }}
         </p>
-        <template v-else-if="meaning">
-          <p>
-            <strong>{{ meaning.headword }}:</strong>
-            {{ meaning.text }}
-          </p>
-          <div v-if="meaning.dictionary" class="source">{{ meaning.dictionary }}</div>
-        </template>
-        <p v-else class="text-medium-emphasis">
+        <p v-else-if="!ibnFaris" class="text-medium-emphasis">
           {{ t('لا تعريف موجزًا لهذه الكلمة في المعاجم.') }}
         </p>
       </section>
@@ -35,33 +37,43 @@
       <section v-if="letters.length" class="aspect">
         <h3 class="aspect-name">
           <v-icon icon="mdi-abjad-arabic" size="16" />
-          {{ root ? t('حروف الجذر') : t('الحروف') }}
+          {{ root ? t('حروف الجذر حسب موقعها') : t('حروف الكلمة حسب موقعها') }}
         </h3>
-        <ul class="letters">
-          <li v-for="item in letters" :key="item.letter">
+        <ol class="letters">
+          <li v-for="item in letters" :key="item.from">
             <span class="letter">{{ item.letter }}</span>
-            <span>{{ item.short }}</span>
+            <span>
+              {{ item.text }}<template v-if="item.to > item.from">، وتكراره يؤكّد المعنى</template>.
+              <span class="source">{{ item.name }}: {{ item.short }}</span>
+            </span>
           </li>
-        </ul>
+        </ol>
         <div class="source">{{ t('قراءة في معاني الحروف، وليست حكمًا معجميًا.') }}</div>
       </section>
 
-      <section v-if="derivatives.count > 1" class="aspect">
+      <section v-if="numbers.length" class="aspect">
         <h3 class="aspect-name">
-          <v-icon icon="mdi-family-tree" size="16" />
-          {{ counted(derivatives.count, DERIVATIVE) }} {{ t('من الجذر') }}
-        </h3>
-        <p>{{ derivatives.top.join("، ") }}…</p>
-      </section>
-
-      <section v-if="occurrences.count" class="aspect">
-        <h3 class="aspect-name">
-          <v-icon icon="mdi-format-list-numbered" size="16" />
+          <v-icon icon="mdi-chart-bar" size="16" />
           {{ t('في القرآن') }}
         </h3>
+        <dl class="numbers">
+          <div v-for="item in numbers" :key="item.label">
+            <dt>{{ item.label }}</dt>
+            <dd dir="auto">{{ item.value }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section v-if="forms.length > 1" class="aspect">
+        <h3 class="aspect-name">
+          <v-icon icon="mdi-family-tree" size="16" />
+          {{ counted(forms.length, FORM) }} {{ t('من الجذر') }}
+        </h3>
         <p>
-          {{ isEnglish ? "Appears" : "وردت" }} {{ counted(occurrences.count, TIME) }}
-          {{ isEnglish ? "in" : "في" }} {{ counted(occurrences.suras, SURA) }}
+          <span v-for="item in forms.slice(0, 6)" :key="item.word" class="form">
+            {{ item.word }} <span class="source">{{ item.count }}</span>
+          </span>
+          <template v-if="forms.length > 6">…</template>
         </p>
       </section>
     </div>
@@ -88,10 +100,15 @@ import { computed, ref, watch } from "vue"
 import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
 import { filterWords } from "@/utils/wordFilter"
-import { fetchWordData, fetchWordRootDataFromStore } from "@/utils/dictionaryUtils.js"
+import {
+  fetchIbnFaris,
+  fetchWordData,
+  fetchWordRootDataFromStore,
+} from "@/utils/dictionaryUtils.js"
 import { pickMeaning } from "@/utils/shortMeaning"
 import { ROOT_MEANINGS } from "@/assets/rootMeanings"
-import { lettersOf } from "@/assets/letterMeanings"
+import { lettersByPlace } from "@/assets/letterMeanings"
+import { calculateValue } from "@/mixins/counting"
 import { isSameWord, plainWord } from "@/hooks/useWordSearch"
 
 const props = defineProps({ word: { type: String, required: true } })
@@ -103,11 +120,13 @@ const dataStore = useDataStore()
 // Arabic counted nouns: one, two, 3–10 (plural), 11 and more (singular).
 const TIME = ["مرة واحدة", "مرتين", "مرات", "مرة"]
 const SURA = ["سورة واحدة", "سورتين", "سور", "سورة"]
-const DERIVATIVE = ["مشتق واحد", "مشتقان", "مشتقات", "مشتقًا"]
+const FORM = ["مشتق واحد", "مشتقان", "مشتقات", "مشتقًا"]
+const VERSE = ["آية واحدة", "آيتان", "آيات", "آية"]
 const ENGLISH = new Map([
   [TIME, ["time", "times"]],
   [SURA, ["sura", "suras"]],
-  [DERIVATIVE, ["form", "forms"]],
+  [FORM, ["form", "forms"]],
+  [VERSE, ["verse", "verses"]],
 ])
 const counted = (n, forms) => {
   if (isEnglish) return `${n} ${ENGLISH.get(forms)[n === 1 ? 0 : 1]}`
@@ -119,7 +138,7 @@ const counted = (n, forms) => {
 
 const plain = computed(() => plainWord(props.word))
 const root = computed(() => fetchWordRootDataFromStore(plain.value) || "")
-const letters = computed(() => lettersOf(root.value || plain.value))
+const letters = computed(() => lettersByPlace(root.value || plain.value))
 
 // The same search as the Tarteel page, so the numbers match what it shows.
 const results = computed(() => {
@@ -127,25 +146,75 @@ const results = computed(() => {
   return filterWords(plain.value, dataStore.getOneQuranFile, root.value || undefined)
     .results || []
 })
-const derivatives = computed(() => {
-  const words = results.value.filter((item) => item.group !== "other")
-  return {
-    count: words.length,
-    top: [...words].sort((a, b) => b.count - a.count).slice(0, 4).map((item) => item.word),
+// Every form of the root, the most frequent first.
+const forms = computed(() =>
+  results.value
+    .filter((item) => item.group !== "other")
+    .sort((a, b) => b.count - a.count),
+)
+const total = (items) => items.reduce((sum, item) => sum + item.count, 0)
+const timesInSuras = (items) => {
+  const suras = new Set(items.flatMap((item) => item.suras)).size
+  return `${counted(total(items), TIME)} ${t("في")} ${counted(suras, SURA)}`
+}
+const placeOf = ({ fileName, verseIndex }) =>
+  `${fileName.replace(/[0-9]/g, "")} ${verseIndex}`
+
+const numbers = computed(() => {
+  const exact = forms.value.filter((item) => isSameWord(item, plain.value))
+  if (!exact.length) return []
+  const rows = [{ label: t("هذه الكلمة"), value: timesInSuras(exact) }]
+  // One verse can hold several forms: count it once.
+  const verses = new Map(
+    forms.value.flatMap((item) => item.verses).map((verse) => [verse.verseNumberToQuran, verse]),
+  )
+  if (root.value) {
+    const share = (verses.size / dataStore.getOneQuranFile.length) * 100
+    rows.push(
+      { label: t("الجذر كله"), value: timesInSuras(forms.value) },
+      {
+        label: t("آيات الجذر"),
+        value: `${verses.size} (${share < 1 ? Math.max(share, 0.1).toFixed(1) : Math.round(share)}%)`,
+      },
+    )
   }
-})
-const occurrences = computed(() => {
-  const exact = results.value.filter((item) => isSameWord(item, plain.value))
-  return {
-    count: exact.reduce((sum, item) => sum + item.count, 0),
-    suras: new Set(exact.flatMap((item) => item.suras)).size,
+  const perSura = new Map()
+  for (const { fileName } of verses.values()) {
+    perSura.set(fileName, (perSura.get(fileName) || 0) + 1)
   }
+  const [topSura, topCount] = [...perSura].sort((a, b) => b[1] - a[1])[0]
+  if (topCount > 1) {
+    rows.push({
+      label: t("أكثر سورة"),
+      value: `${topSura.replace(/[0-9]/g, "")} (${counted(topCount, VERSE)})`,
+    })
+  }
+  const first = verses.get(Math.min(...verses.keys()))
+  rows.push(
+    { label: root.value ? t("أول موضع للجذر") : t("أول موضع"), value: placeOf(first) },
+    { label: t("قيمة الكلمة"), value: calculateValue(plain.value) },
+  )
+  if (root.value) rows.push({ label: t("قيمة الجذر"), value: calculateValue(root.value) })
+  return rows
 })
 
+// Ibn Faris explains the root, in his own words. A short line on the word itself
+// comes from the other dictionaries, which take longer to answer.
+const ibnFaris = ref(null)
+watch(
+  root,
+  async (value) => {
+    ibnFaris.value = null
+    const entry = await fetchIbnFaris(value)
+    if (value === root.value) ibnFaris.value = entry
+  },
+  { immediate: true },
+)
+
 const loadingMeaning = ref(false)
-// Our own short meaning of the root comes first; the dictionaries fill the rest.
 const meaning = computed(() => {
-  const own = ROOT_MEANINGS[root.value]
+  // Our own short draft is only for the roots he does not have.
+  const own = !ibnFaris.value && ROOT_MEANINGS[root.value]
   if (own) {
     return {
       headword: root.value,
@@ -181,7 +250,7 @@ defineExpose({
 
 <style scoped>
 .word-body {
-  max-height: min(46vh, 360px);
+  max-height: min(52vh, 440px);
   overflow-y: auto;
   font-size: 0.9rem;
   line-height: 1.7;
@@ -209,6 +278,29 @@ defineExpose({
   display: flex;
   align-items: baseline;
   gap: 10px;
+}
+
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px 14px;
+}
+
+.numbers dt {
+  font-size: 0.7rem;
+  opacity: 0.65;
+}
+
+/* English starts with a number, so it needs its own direction. */
+.numbers dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 700;
+}
+
+.form {
+  display: inline-block;
+  margin-inline-end: 12px;
 }
 
 .letter {

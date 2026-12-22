@@ -90,14 +90,32 @@ when a verse seems hard.
 - Keep Quranic terms in English too (Manzil, Tarteel, Tadabbur). Prefer Vuetify; add CSS only when Vuetify cannot do it.
 - Works in light and dark themes, and by touch as well as by mouse.
 - Word summary (`src/components/Word/`): a click on a word, in the verse view
-  or the sura text, opens a dropdown under it (a bottom sheet only below 600px)
-  with the meaning, root letters, derivatives and occurrences. Its one action,
-  **تفاصيل أكثر**, searches the word through the main search bar
-  (`tarteelStore.requestSearch`). The one-line meaning is chosen from the
-  dictionaries by `src/utils/shortMeaning.js`; it is automatic and can miss. For frequent roots `src/assets/rootMeanings.js` comes
-  first: an agent's draft, to be reviewed line by line.
+  or the sura text, opens a dropdown under it (a bottom sheet only below 600px).
+  Its one action, **تفاصيل أكثر**, searches the word through the main search bar
+  (`tarteelStore.requestSearch`). It shows, in this order:
+  1. The root in the words of Ibn Faris (see "Dictionaries"), then one line on
+     the word itself from the other dictionaries. `src/utils/shortMeaning.js`
+     picks that line; it is automatic and can miss.
+  2. Each root letter by its place: first, middle, last
+     (`src/assets/letterPositions.js`, an agent's draft to be reviewed).
+  3. Numbers: the word, the whole root, its verses, sura and first place, values.
+  4. The forms of the root, the most frequent first.
   The sura text finds the word under the pointer (`src/utils/wordAtPoint.js`)
   instead of wrapping each word in an element, so its layout never changes.
+
+## Dictionaries
+
+- **معجم مقاييس اللغة** by Ibn Faris (d. 395 AH) is the main one: it states the
+  core sense of each root. It lives in the API: `storage/resources/maqayis.json`,
+  served by `/api/maqayis/:root`, built by `scripts/build-maqayis.mjs`.
+- Its text is quoted, never rewritten. The summary is his own opening sentences.
+  For some roots `CONTINUE_AT` in `services/maqayisService.js` points to the
+  later sentence that has the sense the Quran uses (أرض, ذكر, عذب).
+- 1,569 of our 1,786 roots have an entry. The rest are particles, names and
+  roots the book lacks (رتل, سخط). For those, `src/assets/rootMeanings.js` (an
+  agent's draft) or the other dictionaries fill in.
+- The other dictionaries are read live from a website, so they can be slow or
+  missing.
 
 ## Search, ask and language
 
