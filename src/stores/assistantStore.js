@@ -15,7 +15,7 @@ let request = null
 
 export const useAssistantStore = defineStore("assistant", {
   state: () => ({
-    // { role, content, sources?, error?, stopped?, cut? }
+    // { role, content, at?, sources?, error?, stopped?, cut? }
     messages: [],
     loading: false,
     // The tool the model is using now.
@@ -36,7 +36,7 @@ export const useAssistantStore = defineStore("assistant", {
     async ask(question) {
       const content = String(question || "").trim()
       if (!content || this.loading) return
-      this.messages.push({ role: "user", content })
+      this.messages.push({ role: "user", content, at: Date.now() })
       await this.answer()
     },
 

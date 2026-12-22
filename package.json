@@ -6,6 +6,7 @@
     "build": "vite build --mode production",
     "preview": "vite preview",
     "check:quran": "node scripts/check-quran-text.mjs",
+    "test:sessions": "node scripts/test-sessions.mjs",
     "check:contexts": "node scripts/check-contexts.mjs",
     "lint": "eslint . --fix --ignore-path .gitignore"
   },

@@ -32,7 +32,7 @@ onMounted(async () => {
 
 <style scoped>
 .ask-page {
-  height: calc(100vh - 64px);
+  height: calc(100vh - 64px - var(--session-tabs, 0px));
   max-width: 860px;
 }
 </style>

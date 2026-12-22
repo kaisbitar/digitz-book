@@ -1,0 +1,101 @@
+// The rules of a study session, kept apart from the store so they can be tested.
+
+// A session is over after this long without activity: the usual web standard.
+export const IDLE_LIMIT = 30 * 60 * 1000
+export const MAX_TABS = 20
+
+export const lastActive = (session) => session.spans.at(-1)?.[1] ?? session.createdAt
+
+export const isOver = (session, now = Date.now()) => now - lastActive(session) >= IDLE_LIMIT
+
+// Sessions saved before tabs existed.
+export const complete = (session) => ({
+  searches: [],
+  opened: [],
+  chat: [],
+  ...session,
+  tabs: session.tabs || [],
+  lastTab: session.lastTab || null,
+  spans: session.spans?.length ? session.spans : [[session.createdAt, session.updatedAt]],
+})
+
+export const activeTime = (session) =>
+  session.spans.reduce((sum, [from, to]) => sum + Math.max(0, to - from), 0)
+
+// Each tab holds one word, one sura, or the conversation.
+export const tabKey = (tab) =>
+  tab.kind === "search" ? `search:${tab.word}` : tab.kind === "sura" ? `sura:${tab.sura}` : tab.kind
+
+// Changes the tab with this key, or adds it at the end. When there are too many,
+// the one left unused the longest goes; what was done in it stays in the session.
+export const putTab = (tabs, tab, now = Date.now()) => {
+  const key = tabKey(tab)
+  const next = tabs.some((old) => old.key === key)
+    ? tabs.map((old) => (old.key === key ? { ...old, ...tab, at: now } : old))
+    : [...tabs, { ...tab, key, at: now }]
+  if (next.length <= MAX_TABS) return next
+  const oldest = next.reduce((a, b) => (b.at < a.at ? b : a))
+  return next.filter((item) => item !== oldest)
+}
+
+const startOfDay = (time) => new Date(time).setHours(0, 0, 0, 0)
+
+// Midnight, `days` away. Not a multiple of 24 hours: clocks change twice a year.
+const shiftDays = (time, days) => {
+  const date = new Date(time)
+  date.setDate(date.getDate() + days)
+  return date.getTime()
+}
+
+// Everything the reader did in the `length` days that end `back` periods ago.
+export const overview = (sessions, { length = 7, back = 0, now = Date.now() } = {}) => {
+  const to = shiftDays(startOfDay(now), 1 - back * length)
+  const from = shiftDays(to, -length)
+  const inside = (time) => time >= from && time < to
+
+  const days = Array.from({ length }, (_, i) => ({ date: shiftDays(from, i), time: 0 }))
+  const words = new Map()
+  const suras = new Map()
+  let count = 0
+  let questions = 0
+
+  for (const session of sessions) {
+    let took = false
+    for (const [start, end] of session.spans) {
+      if (inside(start) || inside(end) || (start < from && end >= to)) took = true
+      for (const day of days) {
+        const next = shiftDays(day.date, 1)
+        day.time += Math.max(0, Math.min(end, next) - Math.max(start, day.date))
+      }
+    }
+    if (took) count += 1
+
+    for (const { word, at, n = 1 } of session.searches) {
+      if (!inside(at)) continue
+      const item = words.get(word) || { word, n: 0, at: 0 }
+      words.set(word, { word, n: item.n + n, at: Math.max(item.at, at) })
+    }
+    for (const { sura, name, verse, at } of session.opened) {
+      if (!inside(at)) continue
+      const item = suras.get(sura) || { sura, name, verses: new Set(), at: 0 }
+      item.verses.add(verse)
+      item.name ||= name
+      item.at = Math.max(item.at, at)
+      suras.set(sura, item)
+    }
+    questions += session.chat.filter((m) => m.role === "user" && inside(m.at)).length
+  }
+
+  return {
+    from,
+    to: to - 1,
+    days,
+    sessions: count,
+    questions,
+    time: days.reduce((sum, day) => sum + day.time, 0),
+    words: [...words.values()].sort((a, b) => b.n - a.n || b.at - a.at),
+    suras: [...suras.values()]
+      .map((item) => ({ ...item, verses: item.verses.size }))
+      .sort((a, b) => b.verses - a.verses || b.at - a.at),
+  }
+}

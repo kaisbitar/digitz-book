@@ -29,11 +29,11 @@
       variant="tonal"
       color="primary"
       :icon="isMobile"
-      :aria-label="`${t('الجلسات')}: ${sessions.active.title}`"
+      :aria-label="`${t('الجلسات')}: ${sessionTitle(sessions.active)}`"
       to="/sessions"
     >
       <v-icon :class="{ 'me-1': !isMobile }">mdi-record-circle-outline</v-icon>
-      <span v-if="!isMobile" class="session-title text-truncate">{{ sessions.active.title }}</span>
+      <span v-if="!isMobile" class="session-title text-truncate">{{ sessionTitle(sessions.active) }}</span>
     </v-btn>
     <AppToggleBtn
       class="mx-2 mx-sm-4"
@@ -47,6 +47,8 @@
     />
     <!-- <UserAvatar /> -->
   </v-app-bar>
+
+  <SessionTabs />
 
   <TableQuranIndex />
 
@@ -70,7 +72,9 @@ import { useRouter } from "vue-router"
 import { useDisplay } from "vuetify"
 import { useStore } from "@/stores/appStore"
 import { useSessionStore } from "@/stores/sessionStore"
+import { sessionTitle } from "@/stores/sessionStore"
 import SearchBar from "@/components/SearchBar.vue"
+import SessionTabs from "@/components/Sessions/SessionTabs.vue"
 
 const router = useRouter()
 const display = useDisplay()

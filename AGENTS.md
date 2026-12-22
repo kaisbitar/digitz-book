@@ -168,14 +168,32 @@ In the app: `src/components/Assistant/`, `src/stores/assistantStore.js`,
   day, timeout) are kept in memory and start again with the server.
 - Questions are not logged.
 
-## Study sessions (issue #64)
+## Study sessions and tabs (issues #64, #65)
 
-`src/stores/sessionStore.js` holds them, `src/sessions/useSessionRecorder.js`
-saves as the reader works, `src/pages/Sessions.vue` lists them. All storage goes
-through `src/sessions/storage.js` (today the browser's `localStorage`); a server
-replaces that file. A session keeps searches, opened verses, the assistant
-conversation and the place: never results or Quran text. Proposal for accounts:
-`docs/proposals/backend-sessions.md`.
+A session starts by itself with the first search, sura or question, and is over
+after 30 minutes without activity (`IDLE_LIMIT`). The reader can continue it,
+rename it, delete it, or turn sessions off. Everything stays in the browser.
+
+| Where | What |
+| --- | --- |
+| `src/sessions/rules.mjs` | The rules: idle limit, tabs, overview figures. Tested by `npm run test:sessions`. |
+| `src/stores/sessionStore.js` | The sessions, and which one is open. |
+| `src/sessions/useSessionRecorder.js` | Watches the app and writes down what happens. |
+| `src/sessions/useSessionTabs.js` | Opens and closes tabs, and continues a session. |
+| `src/sessions/storage.js` | The only file that touches `localStorage`; a server can replace it. |
+| `src/components/Sessions/` | The tab strip, the overview, and the note after a pause. |
+
+- One tab for each word, each sura, and the conversation. Opening it again goes
+  back to its tab: the verse, the scroll position, the chosen form of the word.
+- The address decides what a page shows. A search page names its word in `?q=`,
+  so Back, a shared link and a tab all work the same way.
+- A session keeps words, verse numbers, times and the conversation: never search
+  results or Quran text.
+- Time runs from the first to the last activity. A pause of 30 minutes or more is
+  not counted; a shorter one is.
+- The overview describes, it does not judge: no goals, streaks or scores.
+- What someone reads can show their faith. Send none of it anywhere without
+  their clear consent. Proposal for accounts: `docs/proposals/backend-sessions.md`.
 
 ## Sura contexts (السياقات)
 
@@ -353,7 +371,7 @@ are proposals: check the comments for decisions first.
 | #62 | Own database | Choice of database |
 | #63 | Login and accounts | #62 |
 | #64 | Save and reopen study sessions (browser version built) | #62, #63 to sync |
-| #65 | Tabs inside a session | #64 |
+| #65 | Tabs inside a session (built; reordering is left) | #64 |
 | #66 | English interface | |
 | #67 | Home: search or ask | AI provider |
 | #68 | Review the short root meanings | |
@@ -381,7 +399,8 @@ are the source of truth: look there for what is open or done.
 - Constraints per area live in `.cursor/rules/`. Read the matching file first.
 - Run: `npm run dev` here (http://localhost:8000/app/) and `npm start` in
   `../digitz-book-express` (port 3000).
-- Check before you finish: `npm run check:contexts` after content changes, and
+- Check before you finish: `npm run check:contexts` after content changes,
+  `npm run test:sessions` after changes to sessions, and
   `npx vite build --outDir <a temporary folder>` after code changes. ESLint does
   not run yet: `@vue/eslint-config-typescript` is missing.
 - Deploy only when the user says "push merge and deploy". Never print the

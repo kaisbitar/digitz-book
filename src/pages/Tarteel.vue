@@ -25,6 +25,13 @@
       </v-row>
     </div>
 
+    <v-progress-linear
+      v-else-if="tarteelStore.searching"
+      indeterminate
+      color="primary"
+      :aria-label="t('بحث')"
+    />
+
     <!-- ?view= is present: list / overview / verses of the searched word -->
     <template v-else>
       <component
@@ -52,6 +59,7 @@
 
 <script setup>
 import { ref, computed, onMounted, nextTick, watch } from "vue"
+import { t } from "@/i18n"
 import { useStore } from "@/stores/appStore"
 import { useRouter, useRoute } from "vue-router"
 import { useTarteelStore } from "@/stores/TarteelStore"
@@ -76,7 +84,7 @@ const VIEW_TYPES = {
 
 // No ?view= → chart home. ?view=list|overview|detail → results view.
 const hasView = computed(
-  () => !!route.query.view && !!selectedTarteel.value,
+  () => !!route.query.view && (!!selectedTarteel.value || tarteelStore.searching),
 )
 
 const currentView = computed(() => {
@@ -138,7 +146,7 @@ const openHistoryItem = (item) => {
   tarteelStore.setSelectedTarteelId(item.id)
   tarteelStore.setSelectedRatlIndex(0)
   tarteelStore.setSelectedRatl(item.results?.[0] ?? null)
-  router.push({ name: "tarteel", query: { view: "list" } })
+  router.push({ name: "tarteel", query: { view: "list", q: (item.inputText || "").trim() } })
 }
 
 const removeHistoryItem = (item) => {
@@ -203,7 +211,7 @@ const showDetail = () => {
 <style scoped>
 /* Fill the space under the app bar; the chart sits behind the history list */
 .chart-history-page {
-  height: calc(100vh - 92px);
+  height: calc(100vh - 92px - var(--session-tabs, 0px));
 }
 .chart-layer {
   top: 0;

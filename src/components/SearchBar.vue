@@ -255,11 +255,9 @@ const showLiveResults = (force = false) => {
     wordRoot: currentWordsList.value.wordRoot ?? null,
   })
 
-  if (
-    force &&
-    (route.name !== "tarteel" || route.query.view !== "list")
-  ) {
-    router.push({ name: "tarteel", query: { view: "list", q: value } })
+  const isShown = route.name === "tarteel" && route.query.view && route.query.q === value
+  if (force) {
+    if (!isShown) router.push({ name: "tarteel", query: { view: "list", q: value } })
     return
   }
 
@@ -270,6 +268,11 @@ const showLiveResults = (force = false) => {
     route.query.view !== "detail"
   ) {
     router.push({ name: "tarteel", query: { view: "list", q: value } })
+    return
+  }
+  // The address always names the word on screen, so Back finds it again.
+  if (route.name === "tarteel" && !isShown) {
+    router.replace({ query: { ...route.query, q: value } })
   }
 }
 
@@ -307,9 +310,7 @@ const commit = async () => {
   const matchIndex = results.findIndex(
     (item) => item.group === "exact" || item.word === value,
   )
-  const match = results[matchIndex] ?? results[0] ?? null
-  tarteelStore.setSelectedRatl(match)
-  tarteelStore.setSelectedRatlIndex(match ? matchIndex : 0)
+  tarteelStore.selectForm(results, matchIndex)
 
   tarteelStore.commitDraft()
 }
@@ -324,14 +325,24 @@ watch(
   },
 )
 
-// A results link opened with no saved search: run it once the text is loaded.
+// The address decides which search is shown: a shared link, Back and Forward, or
+// a tab. Its results are used if they are still stored, otherwise it runs again.
 watch(
-  () => dataStore.getOneQuranFile?.length,
-  (loaded) => {
-    const q = String(route.query.q || "").trim()
-    if (!loaded || route.name !== "tarteel" || !q) return
-    if (tarteelStore.getSelectedTarteel) return
-    pickSuggestion(q)
+  () => [route.name, route.query.view && route.query.q, dataStore.getOneQuranFile?.length],
+  async ([name, query, loaded]) => {
+    const q = String(query || "").trim()
+    if (name !== "tarteel" || !q) return
+    if ((tarteel.value || "").trim() !== q) tarteel.value = q
+    if ((tarteelStore.getSelectedTarteel?.inputText || "").trim() === q) return
+    if (tarteelStore.selectSearch(q) || !loaded) return
+    tarteelStore.searching = true
+    tarteelStore.restoring = true
+    try {
+      await pickSuggestion(q)
+    } finally {
+      tarteelStore.searching = false
+      tarteelStore.restoring = false
+    }
   },
   { immediate: true, flush: "post" },
 )

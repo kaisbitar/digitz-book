@@ -1,6 +1,7 @@
 <template>
   <v-app>
     <router-view />
+    <SessionEnded />
   </v-app>
 </template>
 
@@ -9,6 +10,7 @@ import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
 import { useAuthStore } from "@/stores/authStore"
 import { useDisplay, useTheme } from "vuetify"
+import SessionEnded from "@/components/Sessions/SessionEnded.vue"
 import { useSessionRecorder } from "@/sessions/useSessionRecorder"
 const display = useDisplay()
 const theme = useTheme()
