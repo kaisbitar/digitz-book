@@ -142,7 +142,7 @@ html {
   margin-top: -36px;
   position: relative;
   justify-content: flex-end;
-  margin-left: 56px;
+  margin-inline-end: 56px;
   align-items: center;
 }
 .v-application,

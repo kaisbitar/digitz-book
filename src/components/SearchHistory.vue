@@ -3,7 +3,7 @@
   <v-card variant="flat" class="border rounded-lg" @mousedown.prevent>
     <v-card-title class="d-flex align-center text-subtitle-1">
       <v-icon icon="mdi-history" size="20" class="ml-2" />
-      عمليات البحث
+      {{ t('عمليات البحث') }}
     </v-card-title>
     <v-divider />
     <v-list class="py-0 history-list overflow-y-auto">
@@ -32,6 +32,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 defineProps({
   items: {
     type: Array,

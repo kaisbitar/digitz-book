@@ -9,6 +9,7 @@
 </template>
 
 <script setup>
+import { isEnglish, t } from "@/i18n"
 import { useCounting } from "@/mixins/counting"
 
 const { calculateValue } = useCounting()
@@ -62,23 +63,23 @@ const numeralValue = computed(() =>
 const formattedCounts = computed(() => [
   {
     value: derivedCount.value,
-    label: isPhrase.value ? "نتيجة" : "مشتق",
+    label: isPhrase.value ? t("نتيجة") : t("مشتق"),
   },
   {
     value: totalVerses.value,
-    label: "آية",
+    label: isEnglish ? "Verses" : "آية",
   },
   {
     value: totalCount.value,
-    label: "مرة",
+    label: t("مرة"),
   },
   {
     value: totalSuras.value,
-    label: "سورة",
+    label: t("سورة"),
   },
   {
     value: numeralValue.value,
-    label: "مرقوم",
+    label: isEnglish ? "Value" : "مرقوم",
   },
 ])
 </script>

@@ -3,7 +3,7 @@
     ref="tableRef"
     :headers="tableHeaders"
     :items="filteredTableData"
-    loading-text="تنزيل الكتاب.."
+    :loading-text="t('تنزيل الكتاب..')"
     :fixed-header="true"
     :height="tableHeight"
     items-per-page="-1"
@@ -27,6 +27,7 @@
 </template>
 
 <script setup lang="ts">
+import { t } from "@/i18n"
 import { ref, watch, onMounted, nextTick, onUnmounted, computed } from "vue"
 import { useInputFiltering } from "@/mixins/inputFiltering"
 import { createArabicPattern } from "@/utils/arabicUtils"

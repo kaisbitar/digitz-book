@@ -10,17 +10,7 @@
 
         <div class="search-section">
           <div class="search-container">
-            <AppInputField
-              modelValue=""
-              fieldPlaceHolder="ابحث في القرآن الكريم..."
-              :autoFocus="false"
-              lang="ar"
-              readonly
-              rounded="lg"
-              variant="outlined"
-              base-color="count-key-item"
-              @focus="router.push({ name: 'tarteel', query: { focus: '1' } })"
-            />
+            <SearchBar :autoFocus="false" />
           </div>
         </div>
 
@@ -58,6 +48,7 @@
 <script setup>
 import { ref } from "vue"
 import { useRouter } from "vue-router"
+import SearchBar from "@/components/SearchBar.vue"
 
 const router = useRouter()
 const searchQuery = ref("")

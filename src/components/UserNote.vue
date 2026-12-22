@@ -2,7 +2,7 @@
   <v-dialog v-model="isOpen" fullscreen>
     <v-layout>
       <v-app-bar density="compact">
-        <v-app-bar-title>تدبري لـ ({{ word }})</v-app-bar-title>
+        <v-app-bar-title>{{ t('تدبري لـ ({word})', { word }) }}</v-app-bar-title>
         <template v-slot:append>
           <v-btn icon="mdi-close" @click="isOpen = false" />
         </template>
@@ -24,7 +24,7 @@
 
             <v-col cols="6" class="border-l bg-white">
               <v-card class="pa-4">
-                <v-card-subtitle>الملاحظات السابقة</v-card-subtitle>
+                <v-card-subtitle>{{ t('الملاحظات السابقة') }}</v-card-subtitle>
                 <v-card-item
                   v-for="note in previousNotes"
                   :key="note.id"
@@ -37,7 +37,7 @@
                 </v-card-item>
                 <v-textarea
                   v-model="noteText"
-                  label="أضف ملاحظتك"
+                  :label="t('أضف ملاحظتك')"
                   rows="4"
                   auto-grow
                   :loading="loading"
@@ -50,7 +50,7 @@
                     :loading="loading"
                     class="mb-2"
                   >
-                    {{ noteText ? "تحديث" : "حفظ" }}
+                    {{ noteText ? t('تحديث') : t('حفظ') }}
                   </v-btn>
                 </v-col>
               </v-card>
@@ -67,6 +67,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { ref, computed, onMounted, watch } from "vue"
 import { useNotesStore } from "@/stores/notesStore"
 import UserChat from "./UserChat.vue"

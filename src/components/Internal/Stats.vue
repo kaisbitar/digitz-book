@@ -4,14 +4,14 @@
       <v-col cols="12">
         <v-card>
           <v-card-title class="d-flex justify-space-between align-center">
-            <span>إحصائيات القرآن الكريم</span>
+            <span>{{ t('إحصائيات القرآن الكريم') }}</span>
             <v-btn
               color="primary"
               @click="downloadStats"
               :loading="isDownloading"
             >
               <v-icon start>mdi-download</v-icon>
-              تحميل الإحصائيات
+              {{ t('تحميل الإحصائيات') }}
             </v-btn>
           </v-card-title>
           <v-card-text>
@@ -36,7 +36,7 @@
 
       <v-col cols="12">
         <v-card>
-          <v-card-title>الكلمات المميزة في القرآن</v-card-title>
+          <v-card-title>{{ t('الكلمات المميزة في القرآن') }}</v-card-title>
           <v-card-text>
             <v-data-table
               :headers="wordTableHeaders"
@@ -49,7 +49,7 @@
               <template v-slot:top>
                 <v-text-field
                   v-model="search"
-                  label="بحث"
+                  :label="t('بحث')"
                   prepend-inner-icon="mdi-magnify"
                   class="mx-4"
                 ></v-text-field>
@@ -63,6 +63,7 @@
 </template>
 
 <script setup lang="ts">
+import { t } from "@/i18n"
 import { ref, computed, onMounted } from "vue"
 import { useDataStore } from "@/stores/dataStore"
 import { countDistinctWords } from "@/utils/wordFilter"
@@ -74,8 +75,8 @@ const isDownloading = ref(false)
 
 const distinctWords = ref<{ word: string; count: number }[]>([])
 const wordTableHeaders = [
-  { title: "الكلمة", key: "word", sortable: true },
-  { title: "عدد التكرار", key: "count", sortable: true },
+  { title: t("الكلمة"), key: "word", sortable: true },
+  { title: t("عدد التكرار"), key: "count", sortable: true },
 ]
 
 const generalStats = computed(() => {
@@ -94,10 +95,10 @@ const generalStats = computed(() => {
   const uniqueWords = distinctWords.value.length
 
   return [
-    { title: "عدد الآيات", value: totalVerses },
-    { title: "عدد الكلمات", value: totalWords },
-    { title: "عدد الحروف", value: totalLetters },
-    { title: "عدد الكلمات المميزة", value: uniqueWords },
+    { title: t("عدد الآيات"), value: totalVerses },
+    { title: t("عدد الكلمات"), value: totalWords },
+    { title: t("عدد الحروف"), value: totalLetters },
+    { title: t("عدد الكلمات المميزة"), value: uniqueWords },
   ]
 })
 

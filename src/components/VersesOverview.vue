@@ -23,6 +23,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { ref, computed, onMounted } from "vue"
 import { useStore } from "@/stores/appStore"
 import { useWindow } from "@/mixins/window"
@@ -78,33 +79,33 @@ const versesHeaders = ref([
     key: "index",
   },
   {
-    title: "السورة",
+    title: t("السورة"),
     key: "suraName",
     width: "20px",
   },
   {
-    title: "رقم",
+    title: t("رقم"),
     key: "verseIndex",
     width: "20px",
   },
-  { title: "الآية", key: "verseText", width: "1200px" },
+  { title: t("آية"), key: "verseText", width: "1200px" },
   {
-    title: "كلمات",
+    title: t("كلمات"),
     key: "numberOfWords",
     width: "20px",
   },
   {
-    title: "حروف",
+    title: t("حروف"),
     key: "numberOfLetters",
     width: "20px",
   },
   {
-    title: "مصحف",
+    title: t("مصحف"),
     key: "verseNumberToQuran",
     width: "20px",
   },
   {
-    title: "مرقوم",
+    title: t("مرقوم"),
     key: "verseValue",
     width: "20px",
   },

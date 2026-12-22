@@ -21,12 +21,14 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { ref, computed, watch, onMounted } from "vue"
 import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
 import { useRouter } from "vue-router"
 import { getMushafChartOptions } from "@/assets/mushafChartOptions"
 import { prepareSuraData, prepareMushafData } from "@/utils/suraUtils"
+import { processSuraNavigation } from "@/router/utils"
 
 const router = useRouter()
 const props = defineProps(["suraInputText"])
@@ -101,13 +103,13 @@ const isMobileView = computed(() => store.getVersesMobileView)
 
 const tabs = computed(() => [
   {
-    title: "نص",
+    title: t("نص"),
     name: "suraText",
     icon: "mdi-text-box-outline",
     activeIcon: "mdi-text-box",
   },
   {
-    title: "تفصيل",
+    title: t("تفصيل"),
     name: "versesTab",
     icon: "mdi-view-list-outline",
     activeIcon: "mdi-view-list",
@@ -119,19 +121,19 @@ const tabs = computed(() => [
   //   activeIcon: "mdi-table-outline",
   // },
   {
-    title: "الحروف",
+    title: t("الحروف"),
     name: "letters",
     icon: "mdi-alphabetical-variant",
     activeIcon: "mdi-alphabetical-variant",
   },
   {
-    title: "تواتر",
+    title: t("تواتر"),
     name: "frequency",
     icon: "mdi-chart-line",
     activeIcon: "mdi-chart-areaspline",
   },
   {
-    title: "همس",
+    title: t("همس"),
     name: "hums",
     icon: "mdi-music-circle-outline",
     activeIcon: "mdi-music-circle",
@@ -171,14 +173,28 @@ const prepareData = () => {
 
 watch(fileName, prepareData)
 
-// On mobile the Quran data arrives after mount (no localStorage cache),
-// so re-prepare the sura once it lands.
-watch(oneQuranFile, (file) => {
-  if (file?.length) prepareData()
+// The address decides which sura and verse is open. On a fresh load the Quran
+// data can land before or after this page mounts, so both paths apply it.
+const applyAddress = () => {
+  const route = router.currentRoute.value
+  if (route.name !== "sura" || !oneQuranFile.value?.length) return
+  processSuraNavigation(route)
+}
+
+watch(oneQuranFile, () => {
+  applyAddress()
+  prepareData()
 })
+
+// Back and forward between suras only change the params.
+watch(() => {
+  const { suraNumber, verseIndex } = router.currentRoute.value.params
+  return `${suraNumber}/${verseIndex}`
+}, applyAddress)
 
 onMounted(() => {
   store.setActiveRoute("sura")
+  applyAddress()
   prepareData()
 })
 </script>

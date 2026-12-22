@@ -8,10 +8,10 @@
               class="text-h4 font-weight-bold mb-2"
               style="font-family: 'Almarai', sans-serif"
             >
-              تحليل سورة {{ suraName }}
+              {{ t('تحليل سورة {name}', { name: suraName }) }}
             </h1>
             <p class="text-subtitle-1 text-medium-emphasis">
-              التحليل العددي الكامل للسورة
+              {{ t('التحليل العددي الكامل للسورة') }}
             </p>
           </div>
 
@@ -23,7 +23,7 @@
                 color="primary"
                 size="64"
               />
-              <p class="mt-4">جاري تحميل البيانات...</p>
+              <p class="mt-4">{{ t('جاري تحميل البيانات...') }}</p>
             </v-card-text>
           </v-card>
 
@@ -34,7 +34,7 @@
                 <v-card variant="tonal" color="primary" rounded="lg">
                   <v-card-text class="text-center pa-4">
                     <div class="text-h4 font-weight-bold">{{ suraNumber }}</div>
-                    <div class="text-caption">رقم السورة</div>
+                    <div class="text-caption">{{ t('رقم السورة') }}</div>
                   </v-card-text>
                 </v-card>
               </v-col>
@@ -44,7 +44,7 @@
                     <div class="text-h4 font-weight-bold">
                       {{ suraVerses.length }}
                     </div>
-                    <div class="text-caption">عدد الآيات</div>
+                    <div class="text-caption">{{ t('عدد الآيات') }}</div>
                   </v-card-text>
                 </v-card>
               </v-col>
@@ -54,7 +54,7 @@
                     <div class="text-h4 font-weight-bold">
                       {{ totalWords }}
                     </div>
-                    <div class="text-caption">عدد الكلمات</div>
+                    <div class="text-caption">{{ t('عدد الكلمات') }}</div>
                   </v-card-text>
                 </v-card>
               </v-col>
@@ -64,7 +64,7 @@
                     <div class="text-h4 font-weight-bold">
                       {{ totalLetters }}
                     </div>
-                    <div class="text-caption">عدد الحروف</div>
+                    <div class="text-caption">{{ t('عدد الحروف') }}</div>
                   </v-card-text>
                 </v-card>
               </v-col>
@@ -76,7 +76,7 @@
                 <div class="d-flex align-center justify-space-between">
                   <div>
                     <div class="text-overline text-medium-emphasis">
-                      القيمة العددية الإجمالية للسورة
+                      {{ t('القيمة العددية الإجمالية للسورة') }}
                     </div>
                     <div class="text-h3 font-weight-bold text-primary">
                       {{ totalSuraValue }}
@@ -93,19 +93,19 @@
             <v-tabs v-model="activeTab" centered color="primary" class="mb-4">
               <v-tab value="verses">
                 <v-icon start>mdi-format-list-numbered</v-icon>
-                الآيات
+                {{ t('الآيات') }}
               </v-tab>
               <v-tab value="words">
                 <v-icon start>mdi-alphabetical</v-icon>
-                الكلمات
+                {{ t('الكلمات') }}
               </v-tab>
               <v-tab value="letters">
                 <v-icon start>mdi-alpha-a-box</v-icon>
-                الحروف
+                {{ t('الحروف') }}
               </v-tab>
               <v-tab value="matching">
                 <v-icon start>mdi-equal</v-icon>
-                المتساويات
+                {{ t('المتساويات') }}
               </v-tab>
             </v-tabs>
 
@@ -115,7 +115,7 @@
                 <v-card elevation="2" rounded="lg">
                   <v-card-title class="pa-4">
                     <v-icon start color="primary">mdi-format-list-numbered</v-icon>
-                    تحليل الآيات
+                    {{ t('تحليل الآيات') }}
                   </v-card-title>
                   <v-divider />
                   <v-data-table
@@ -150,12 +150,12 @@
                 <v-card elevation="2" rounded="lg">
                   <v-card-title class="d-flex align-center pa-4">
                     <v-icon start color="primary">mdi-alphabetical</v-icon>
-                    تحليل الكلمات
+                    {{ t('تحليل الكلمات') }}
                     <v-spacer />
                     <v-text-field
                       v-model="wordSearch"
                       prepend-inner-icon="mdi-magnify"
-                      label="ابحث عن كلمة..."
+                      :label="t('ابحث عن كلمة...')"
                       variant="outlined"
                       density="compact"
                       hide-details
@@ -199,7 +199,7 @@
                 <v-card elevation="2" rounded="lg">
                   <v-card-title class="pa-4">
                     <v-icon start color="primary">mdi-alpha-a-box</v-icon>
-                    تحليل الحروف
+                    {{ t('تحليل الحروف') }}
                   </v-card-title>
                   <v-divider />
                   <v-card-text class="pa-4">
@@ -219,16 +219,16 @@
                             </div>
                             <v-divider class="mb-2" />
                             <div class="d-flex justify-space-between text-caption">
-                              <span>القيمة:</span>
+                              <span>{{ t('القيمة:') }}</span>
                               <span class="font-weight-bold">{{ item.value }}</span>
                             </div>
                             <div class="d-flex justify-space-between text-caption">
-                              <span>التكرار:</span>
+                              <span>{{ t('التكرار:') }}</span>
                               <span class="font-weight-bold">{{ item.count }}</span>
                             </div>
                             <v-divider class="my-2" />
                             <div class="d-flex justify-space-between">
-                              <span class="text-caption">المجموع:</span>
+                              <span class="text-caption">{{ t('المجموع:') }}</span>
                               <v-chip color="primary" variant="flat" size="x-small">
                                 {{ item.total }}
                               </v-chip>
@@ -246,7 +246,7 @@
                 <v-card elevation="2" rounded="lg">
                   <v-card-title class="pa-4">
                     <v-icon start color="primary">mdi-equal</v-icon>
-                    الكلمات والآيات المتساوية في القيمة
+                    {{ t('الكلمات والآيات المتساوية في القيمة') }}
                   </v-card-title>
                   <v-divider />
                   <v-card-text class="pa-4">
@@ -259,10 +259,10 @@
                           <v-expansion-panel-title>
                             <div class="d-flex align-center gap-3">
                               <v-chip color="primary" variant="flat">
-                                القيمة: {{ group.value }}
+                                {{ t('القيمة:') }} {{ group.value }}
                               </v-chip>
                               <span class="text-body-2">
-                                {{ group.items.length }} عناصر متساوية
+                                {{ t('{n} عناصر متساوية', { n: group.items.length }) }}
                               </span>
                             </div>
                           </v-expansion-panel-title>
@@ -279,14 +279,14 @@
                                     size="x-small"
                                     class="ml-2"
                                   >
-                                    {{ item.type === 'verse' ? 'آية' : 'كلمة' }}
+                                    {{ item.type === 'verse' ? t('آية') : t('كلمة') }}
                                   </v-chip>
                                 </template>
                                 <v-list-item-title>
                                   {{ item.text }}
                                 </v-list-item-title>
                                 <v-list-item-subtitle v-if="item.verseIndex">
-                                  آية {{ item.verseIndex }}
+                                  {{ t('آية') }} {{ item.verseIndex }}
                                 </v-list-item-subtitle>
                               </v-list-item>
                             </v-list>
@@ -297,7 +297,7 @@
                     <template v-else>
                       <div class="text-center pa-8 text-medium-emphasis">
                         <v-icon size="64" class="mb-4">mdi-information-outline</v-icon>
-                        <p>لا توجد عناصر متساوية في القيمة</p>
+                        <p>{{ t('لا توجد عناصر متساوية في القيمة') }}</p>
                       </div>
                     </template>
                   </v-card-text>
@@ -309,7 +309,7 @@
             <v-card class="mt-6" elevation="2" rounded="lg">
               <v-card-title class="pa-4">
                 <v-icon start color="primary">mdi-chart-box</v-icon>
-                ملخص القيم
+                {{ t('ملخص القيم') }}
               </v-card-title>
               <v-divider />
               <v-card-text class="pa-4">
@@ -319,7 +319,7 @@
                       <thead>
                         <tr>
                           <th colspan="2" class="text-center text-primary">
-                            قيم الآيات
+                            {{ t('قيم الآيات') }}
                           </th>
                         </tr>
                       </thead>
@@ -328,13 +328,13 @@
                           v-for="verse in versesAnalysis"
                           :key="verse.verseIndex"
                         >
-                          <td>آية {{ verse.verseIndex }}</td>
+                          <td>{{ t('آية') }} {{ verse.verseIndex }}</td>
                           <td class="text-left font-weight-bold">
                             {{ verse.value }}
                           </td>
                         </tr>
                         <tr class="bg-primary-lighten-5">
-                          <td class="font-weight-bold">المجموع</td>
+                          <td class="font-weight-bold">{{ t('المجموع') }}</td>
                           <td class="text-left font-weight-bold text-primary">
                             {{ totalSuraValue }}
                           </td>
@@ -347,31 +347,31 @@
                       <thead>
                         <tr>
                           <th colspan="2" class="text-center text-primary">
-                            إحصائيات عامة
+                            {{ t('إحصائيات عامة') }}
                           </th>
                         </tr>
                       </thead>
                       <tbody>
                         <tr>
-                          <td>عدد الكلمات الفريدة</td>
+                          <td>{{ t('عدد الكلمات الفريدة') }}</td>
                           <td class="text-left font-weight-bold">
                             {{ uniqueWordsCount }}
                           </td>
                         </tr>
                         <tr>
-                          <td>أعلى قيمة كلمة</td>
+                          <td>{{ t('أعلى قيمة كلمة') }}</td>
                           <td class="text-left font-weight-bold">
                             {{ highestWordValue?.word }} ({{ highestWordValue?.value }})
                           </td>
                         </tr>
                         <tr>
-                          <td>أدنى قيمة كلمة</td>
+                          <td>{{ t('أدنى قيمة كلمة') }}</td>
                           <td class="text-left font-weight-bold">
                             {{ lowestWordValue?.word }} ({{ lowestWordValue?.value }})
                           </td>
                         </tr>
                         <tr>
-                          <td>متوسط قيمة الكلمة</td>
+                          <td>{{ t('متوسط قيمة الكلمة') }}</td>
                           <td class="text-left font-weight-bold">
                             {{ averageWordValue }}
                           </td>
@@ -389,6 +389,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { ref, computed, onMounted, watch } from "vue"
 import { useRoute } from "vue-router"
 import { useDataStore } from "@/stores/dataStore"
@@ -452,19 +453,19 @@ const getBaseChar = (char) => calculationVariations[char] || char
 
 // Table headers
 const verseHeaders = [
-  { title: "رقم الآية", key: "verseIndex", width: "100px", align: "center" },
-  { title: "نص الآية", key: "verseText", sortable: false },
-  { title: "الكلمات", key: "wordCount", width: "100px", align: "center" },
-  { title: "الحروف", key: "letterCount", width: "100px", align: "center" },
-  { title: "القيمة", key: "value", width: "120px", align: "center" },
+  { title: t("رقم الآية"), key: "verseIndex", width: "100px", align: "center" },
+  { title: t("نص الآية"), key: "verseText", sortable: false },
+  { title: t("الكلمات"), key: "wordCount", width: "100px", align: "center" },
+  { title: t("الحروف"), key: "letterCount", width: "100px", align: "center" },
+  { title: t("القيمة"), key: "value", width: "120px", align: "center" },
 ]
 
 const wordHeaders = [
-  { title: "الآية", key: "verseIndex", width: "80px", align: "center" },
-  { title: "الكلمة", key: "word", width: "150px" },
-  { title: "الحروف", key: "letterCount", width: "80px", align: "center" },
-  { title: "القيمة", key: "value", width: "100px", align: "center" },
-  { title: "الموقع", key: "position", width: "80px", align: "center" },
+  { title: t("آية"), key: "verseIndex", width: "80px", align: "center" },
+  { title: t("الكلمة"), key: "word", width: "150px" },
+  { title: t("الحروف"), key: "letterCount", width: "80px", align: "center" },
+  { title: t("القيمة"), key: "value", width: "100px", align: "center" },
+  { title: t("الموقع"), key: "position", width: "80px", align: "center" },
 ]
 
 // Computed properties

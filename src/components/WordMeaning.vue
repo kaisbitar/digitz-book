@@ -10,7 +10,7 @@
       class="ms-auto"
       @click="nextWord"
     >
-      التالي
+      {{ t('التالي') }}
     </v-btn>
   </div>
   <v-card-item v-if="loading">
@@ -51,6 +51,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { ref, onMounted, computed, watch } from "vue"
 import { useStore } from "@/stores/appStore"
 import { fetchWordData, fetchWordRoot } from "@/utils/dictionaryUtils.js"

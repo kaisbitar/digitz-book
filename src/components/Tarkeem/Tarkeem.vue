@@ -24,6 +24,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { ref, computed, watch, onMounted } from "vue"
 import { useDataStore } from "@/stores/dataStore"
 import {
@@ -46,14 +47,14 @@ const showDivisibilityColumns = computed(() =>
 const getHeaders = computed(() => {
   const baseHeaders = [
     {
-      title: "رقم الآية",
+      title: t("رقم الآية"),
       align: "center",
       key: "verseIndex",
       sortable: true,
       width: "100px",
     },
     {
-      title: "النص",
+      title: t("النص"),
       align: "start",
       key: "verseText",
       sortable: false,
@@ -63,13 +64,13 @@ const getHeaders = computed(() => {
   if (showDivisibilityColumns.value) {
     baseHeaders.push(
       {
-        title: "مجموع الحروف",
+        title: t("مجموع الحروف"),
         align: "center",
         key: "totalCount",
         sortable: true,
       },
       {
-        title: analysisType.value === "nineteen" ? "عامل 19" : "القواسم",
+        title: analysisType.value === "nineteen" ? t("عامل 19") : t("القواسم"),
         align: "center",
         key: analysisType.value === "nineteen" ? "factor19" : "divisor",
         sortable: true,

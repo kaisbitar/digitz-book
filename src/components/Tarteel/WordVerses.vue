@@ -42,12 +42,13 @@
         }"
         @click="handleSelectedVerse(verse)"
       />
-      <div class="mt-5 mb-6 text-center">صدق الله العظيم</div>
+      <div class="mt-5 mb-6 text-center">{{ t('صدق الله العظيم') }}</div>
     </div>
   </div>
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { computed } from "vue"
 
 const props = defineProps({

@@ -10,7 +10,7 @@
       <v-card-subtitle class="">
         <v-badge :content="index + 1" offset-x="-10" offset-y="-8"> </v-badge>
         <span class="mr-10"
-          >{{ suraNumber }} {{ suraName }} - آية {{ item.verseIndex }}</span
+          >{{ suraNumber }} {{ suraName }} - {{ t('آية') }} {{ item.verseIndex }}</span
         >
       </v-card-subtitle>
       <v-btn
@@ -22,7 +22,7 @@
         <v-icon class="ml-1" size="small">
           {{ isCopied ? "mdi-check" : "mdi-content-copy" }}</v-icon
         >
-        {{ isCopied ? "تم النسخ" : "" }}
+        {{ isCopied ? t('تم النسخ') : "" }}
       </v-btn>
       <!-- <v-btn
         @click.stop.prevent="toggleTashkeel"
@@ -34,10 +34,12 @@
     </div>
     <v-card-text
       class="verse-card-item-text pa-1 mb-3"
+      dir="rtl"
+      lang="ar"
       v-html="highlight(displayText, textToHighlight, exact)"
     />
 
-    <div class="d-flex flex-row-reverse" :style="{ maxWidth: '1091px' }">
+    <div class="d-flex flex-row-reverse flex-wrap" dir="rtl" :style="{ maxWidth: '1091px' }">
       <AppMetaData :metaData="countData" class="d-flex" />
       <AppMetaData :metaData="indexData" class="d-flex mr-3" />
     </div>
@@ -45,6 +47,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { useInputFiltering } from "@/mixins/inputFiltering"
 import { useCounting } from "@/mixins/counting"
 

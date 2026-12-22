@@ -2,7 +2,7 @@
   <SuraHeader
     class="mb-2 mt-n3"
     :search="inputText"
-    :placeholderText="`سورة ${suraName}`"
+    :placeholderText="t('سورة {name}', { name: suraName })"
     :badgeContent="badgeContent"
     :inputIndex="inputIndex"
     @update:search="onInput"
@@ -65,6 +65,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { useWindow } from "@/mixins/window"
 import { useStore } from "@/stores/appStore"
 import { useRouter } from "vue-router"
@@ -83,7 +84,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(["verseSelected"])
-const searchBtnText = ref(`ترتيل ${props.suraName}`)
+const searchBtnText = ref(`${t("ترتيل")} ${props.suraName}`)
 const inputText = ref("")
 const isHeaderVisible = useHideOnScroll()
 
@@ -137,6 +138,9 @@ const scrollToActiveVerse = () => {
     VersesOverviewRef.value.tablesScroll()
   }
 }
+
+// Verses can render after mount, when the Quran data lands late.
+watch(() => props.versesBasics, scrollToActiveVerse, { flush: "post" })
 
 const updateActiveTab = (value) => {
   store.setActiveSuraTab(value)
@@ -195,7 +199,7 @@ const onEnter = (value) => {
 
 const onInput = (value) => {
   inputText.value = value
-  searchBtnText.value = value || `ترتيل ${props.suraName}`
+  searchBtnText.value = value || `${t("ترتيل")} ${props.suraName}`
   currentIndex.value = -1
   setTimeout(() => {
     setVerse("down")
@@ -207,7 +211,7 @@ watch(targetTarteel, (value) => {
   const next = value || ""
   if (next === inputText.value) return
   inputText.value = next
-  searchBtnText.value = next || `ترتيل ${props.suraName}`
+  searchBtnText.value = next || `${t("ترتيل")} ${props.suraName}`
 })
 
 const handleLanding = async () => {

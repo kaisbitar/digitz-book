@@ -12,7 +12,7 @@
           bg-color="surface"
           density="compact"
           :modelValue="search"
-          fieldPlaceHolder="ابحث عن سورة"
+          :fieldPlaceHolder="t('ابحث عن سورة')"
           :dataToShow="indexData.length - 1"
           type="QuranCount"
           @update:modelValue="updateSearchValue"
@@ -27,7 +27,7 @@
       :tableData="indexData"
       :tableInputText="search"
       :tableHeaders="indexHeaders"
-      :fieldPlaceHolder="'السور'"
+      :fieldPlaceHolder="t('السور')"
       :activeItemKey="targetedFileName"
       :dimFileNames="matchingSuras"
       :tableHeight="'calc(100vh - 64px - 48px - 8px)'"
@@ -37,6 +37,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { ref, computed, watch, onMounted } from "vue"
 import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
@@ -64,12 +65,12 @@ const updateDrawerState = (value) => {
 
 const indexData = computed(() => dataStore.getQuranIndex)
 const indexHeaders = ref([
-  { title: "رقم", key: "index" }, //Must be called index
-  { title: "السورة", key: "suraName" },
-  { title: "الآيات", key: "numberOfVerses" },
-  { title: "كلمات", key: "numberOfWords" },
-  { title: "حروف", key: "numberOfLetters" },
-  { title: "مصحف", key: "verseNumberToQuran" },
+  { title: t("رقم"), key: "index" }, //Must be called index
+  { title: t("السورة"), key: "suraName" },
+  { title: t("الآيات"), key: "numberOfVerses" },
+  { title: t("كلمات"), key: "numberOfWords" },
+  { title: t("حروف"), key: "numberOfLetters" },
+  { title: t("مصحف"), key: "verseNumberToQuran" },
 ])
 const QuranOneFile = computed(() => dataStore.getOneQuranFile)
 const activeRoute = computed(() => router.currentRoute.value.name)

@@ -8,10 +8,10 @@
             class="text-h4 font-weight-bold mb-2"
             style="font-family: 'Almarai', sans-serif"
           >
-            حساب قيمة الكلمات
+            {{ t('حساب قيمة الكلمات') }}
           </h1>
           <p class="text-subtitle-1 text-medium-emphasis">
-            احسب القيمة العددية للكلمات واستكشف كلمات القرآن
+            {{ t('احسب القيمة العددية للكلمات واستكشف كلمات القرآن') }}
           </p>
         </div>
 
@@ -19,11 +19,11 @@
         <v-tabs v-model="activeTab" centered color="primary" class="mb-6">
           <v-tab value="calculator">
             <v-icon start>mdi-calculator</v-icon>
-            حاسبة القيمة
+            {{ t('حاسبة القيمة') }}
           </v-tab>
           <v-tab value="quran-words">
             <v-icon start>mdi-book-open-variant</v-icon>
-            كلمات القرآن
+            {{ t('كلمات القرآن') }}
           </v-tab>
         </v-tabs>
 
@@ -37,8 +37,8 @@
                   <v-card-text class="pa-6">
                     <v-textarea
                       v-model="inputText"
-                      label="أدخل النص العربي"
-                      placeholder="اكتب كلمة أو جملة..."
+                      :label="t('أدخل النص العربي')"
+                      :placeholder="t('اكتب كلمة أو جملة...')"
                       variant="outlined"
                       rows="3"
                       auto-grow
@@ -57,7 +57,7 @@
                         :disabled="!inputText.trim()"
                       >
                         <v-icon start>mdi-calculator</v-icon>
-                        احسب القيمة
+                        {{ t('احسب القيمة') }}
                       </v-btn>
                       <v-btn
                         variant="outlined"
@@ -83,7 +83,7 @@
                       <!-- Total Value Display -->
                       <div class="text-center mb-6">
                         <div class="text-overline text-medium-emphasis mb-2">
-                          القيمة الإجمالية
+                          {{ t('القيمة الإجمالية') }}
                         </div>
                         <div class="text-h2 font-weight-bold text-primary">
                           {{ totalValue }}
@@ -95,7 +95,7 @@
                       <!-- Word Breakdown -->
                       <div v-if="wordBreakdown.length > 1" class="mb-6">
                         <div class="text-subtitle-2 text-medium-emphasis mb-3">
-                          تفصيل الكلمات
+                          {{ t('تفصيل الكلمات') }}
                         </div>
                         <v-chip-group>
                           <v-chip
@@ -119,15 +119,15 @@
                       <!-- Letter Breakdown -->
                       <div>
                         <div class="text-subtitle-2 text-medium-emphasis mb-3">
-                          تفصيل الحروف
+                          {{ t('تفصيل الحروف') }}
                         </div>
                         <v-table density="compact">
                           <thead>
                             <tr>
-                              <th class="text-right">الحرف</th>
-                              <th class="text-center">القيمة</th>
-                              <th class="text-center">التكرار</th>
-                              <th class="text-left">المجموع</th>
+                              <th class="text-right">{{ t('الحرف') }}</th>
+                              <th class="text-center">{{ t('القيمة') }}</th>
+                              <th class="text-center">{{ t('التكرار') }}</th>
+                              <th class="text-left">{{ t('المجموع') }}</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -156,7 +156,7 @@
                   <v-expansion-panel>
                     <v-expansion-panel-title>
                       <v-icon start>mdi-information-outline</v-icon>
-                      جدول قيم الحروف
+                      {{ t('جدول قيم الحروف') }}
                     </v-expansion-panel-title>
                     <v-expansion-panel-text>
                       <v-row dense>
@@ -196,7 +196,7 @@
                     <div class="text-h4 font-weight-bold">
                       {{ totalUniqueWords.toLocaleString() }}
                     </div>
-                    <div class="text-caption">كلمات فريدة</div>
+                    <div class="text-caption">{{ t('كلمات فريدة') }}</div>
                   </v-card-text>
                 </v-card>
               </v-col>
@@ -206,7 +206,7 @@
                     <div class="text-h4 font-weight-bold">
                       {{ uniqueValuesCount.toLocaleString() }}
                     </div>
-                    <div class="text-caption">قيم عددية مختلفة</div>
+                    <div class="text-caption">{{ t('قيم عددية مختلفة') }}</div>
                   </v-card-text>
                 </v-card>
               </v-col>
@@ -216,7 +216,7 @@
                     <div class="text-h4 font-weight-bold">
                       {{ matchingValuesCount.toLocaleString() }}
                     </div>
-                    <div class="text-caption">قيم متشابهة (أكثر من كلمة)</div>
+                    <div class="text-caption">{{ t('قيم متشابهة (أكثر من كلمة)') }}</div>
                   </v-card-text>
                 </v-card>
               </v-col>
@@ -228,10 +228,9 @@
                 <v-icon size="64" color="primary" class="mb-4"
                   >mdi-database-search</v-icon
                 >
-                <h3 class="text-h6 mb-2">تحليل كلمات القرآن الكريم</h3>
+                <h3 class="text-h6 mb-2">{{ t('تحليل كلمات القرآن الكريم') }}</h3>
                 <p class="text-body-2 text-medium-emphasis mb-4">
-                  سيتم استخراج جميع الكلمات وحساب قيمتها العددية وتجميع الكلمات
-                  المتساوية في القيمة
+                  {{ t('سيتم استخراج جميع الكلمات وحساب قيمتها العددية وتجميع الكلمات المتساوية في القيمة') }}
                 </p>
                 <v-btn
                   color="primary"
@@ -240,7 +239,7 @@
                   @click="processQuranWords"
                 >
                   <v-icon start>mdi-play</v-icon>
-                  ابدأ التحليل
+                  {{ t('ابدأ التحليل') }}
                 </v-btn>
               </v-card-text>
             </v-card>
@@ -265,7 +264,7 @@
                   rounded
                 />
                 <p class="text-center text-body-2 text-medium-emphasis mt-2">
-                  جاري معالجة الآيات...
+                  {{ t('جاري معالجة الآيات...') }}
                 </p>
               </v-card-text>
             </v-card>
@@ -276,7 +275,7 @@
                 <v-text-field
                   v-model="searchQuery"
                   prepend-inner-icon="mdi-magnify"
-                  label="ابحث عن كلمة أو قيمة..."
+                  :label="t('ابحث عن كلمة أو قيمة...')"
                   variant="outlined"
                   density="compact"
                   hide-details
@@ -292,11 +291,11 @@
                 >
                   <v-btn value="grouped" size="small">
                     <v-icon>mdi-group</v-icon>
-                    مجمّع
+                    {{ t('مجمّع') }}
                   </v-btn>
                   <v-btn value="flat" size="small">
                     <v-icon>mdi-format-list-bulleted</v-icon>
-                    قائمة
+                    {{ t('قائمة') }}
                   </v-btn>
                 </v-btn-toggle>
               </v-card-title>
@@ -340,7 +339,7 @@
                         class="ma-1"
                         @click="showAllWords(item)"
                       >
-                        +{{ item.words.length - 10 }} المزيد
+                        {{ t('+{n} المزيد', { n: item.words.length - 10 }) }}
                       </v-chip>
                     </div>
                   </template>
@@ -400,7 +399,7 @@
     <v-dialog v-model="showWordsDialog" max-width="600">
       <v-card>
         <v-card-title class="d-flex align-center">
-          <span>كلمات بقيمة {{ selectedValueGroup?.value }}</span>
+          <span>{{ t('كلمات بقيمة {n}', { n: selectedValueGroup?.value }) }}</span>
           <v-spacer />
           <v-btn icon variant="text" @click="showWordsDialog = false">
             <v-icon>mdi-close</v-icon>
@@ -426,6 +425,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { ref, computed, onMounted } from "vue"
 import { useDataStore } from "@/stores/dataStore"
 import { calculateValue } from "@/mixins/counting"
@@ -509,16 +509,16 @@ const matchingValuesCount = computed(
 
 // Table headers
 const groupedHeaders = [
-  { title: "القيمة", key: "value", width: "100px", align: "center" },
-  { title: "عدد الكلمات", key: "count", width: "120px", align: "center" },
-  { title: "الكلمات", key: "words", sortable: false },
+  { title: t("القيمة"), key: "value", width: "100px", align: "center" },
+  { title: t("عدد الكلمات"), key: "count", width: "120px", align: "center" },
+  { title: t("الكلمات"), key: "words", sortable: false },
 ]
 
 const flatHeaders = [
-  { title: "الكلمة", key: "word", width: "150px" },
-  { title: "القيمة", key: "value", width: "100px", align: "center" },
-  { title: "التكرار", key: "count", width: "100px", align: "center" },
-  { title: "كلمات مشابهة", key: "matchingWords", sortable: false },
+  { title: t("الكلمة"), key: "word", width: "150px" },
+  { title: t("القيمة"), key: "value", width: "100px", align: "center" },
+  { title: t("التكرار"), key: "count", width: "100px", align: "center" },
+  { title: t("كلمات مشابهة"), key: "matchingWords", sortable: false },
 ]
 
 // Filtered data computed

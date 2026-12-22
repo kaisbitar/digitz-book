@@ -6,7 +6,7 @@
         icon="mdi-tune"
         variant="text"
         size="small"
-        title="إعدادات التشغيل"
+        :title="t('إعدادات التشغيل')"
       />
     </template>
     <!-- A fixed width and height for the whole panel, so neither tab can resize
@@ -17,8 +17,8 @@
       class="pa-3 hums-settings"
     >
       <v-tabs v-model="tab" density="compact" align-tabs="center" class="mb-2">
-        <v-tab value="speed">سرعة</v-tab>
-        <v-tab value="sound">صوت</v-tab>
+        <v-tab value="speed">{{ t('سرعة') }}</v-tab>
+        <v-tab value="sound">{{ t('صوت') }}</v-tab>
       </v-tabs>
       <div class="hums-settings-body">
         <SuraHumsSpeedTab
@@ -34,6 +34,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { ref } from "vue"
 import SuraHumsSpeedTab from "./SuraHumsSpeedTab.vue"
 import SuraHumsSoundMenu from "./SuraHumsSoundMenu.vue"

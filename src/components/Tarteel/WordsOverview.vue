@@ -7,7 +7,7 @@
     <v-row style="max-height: 100vh">
       <v-col cols="6">
         <v-card style="height: 40vh" class="mb-3 pa-4 overflow-y-auto">
-          <v-card-title>المشتقات</v-card-title>
+          <v-card-title>{{ t('المشتقات') }}</v-card-title>
           <template
             v-for="result in selectedTarteel.results"
             :key="result.word"
@@ -17,7 +17,7 @@
         </v-card>
 
         <v-card style="height: 40vh" class="overflow-y-auto px-3">
-          <v-card-title>السور</v-card-title>
+          <v-card-title>{{ t('السور') }}</v-card-title>
           <v-card-text>
             <template v-for="result in distinctSuras" :key="result.word">
               <v-chip class="ma-1" color="secondary">{{ result }}</v-chip>
@@ -42,6 +42,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 const props = defineProps({
   selectedTarteel: {
     type: Object,

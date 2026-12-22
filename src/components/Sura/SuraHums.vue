@@ -48,9 +48,9 @@
         </div>
         <div class="text-caption text-medium-emphasis mt-1">
           <template v-if="currentWord && !verseMode">
-            آية {{ currentWord.verseIndex }}
+            {{ t('آية') }} {{ currentWord.verseIndex }}
             <template v-if="mode === 'letters'">
-              · {{ currentWord.notes.length }} حرف
+              · {{ currentWord.notes.length }} {{ t('حرف') }}
             </template>
           </template>
         </div>
@@ -85,6 +85,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue"
 import { useTheme } from "vuetify"
 import {
@@ -205,8 +206,8 @@ const letterHz = (letter) =>
 const multiplierWarning = computed(() => {
   const hz = Object.keys(letterCounts.value || {}).map(letterHz)
   if (!hz.length) return ""
-  if (Math.min(...hz) < AUDIBLE_MIN_HZ) return "أخفض من مدى السمع"
-  if (Math.max(...hz) > AUDIBLE_MAX_HZ) return "أعلى من مدى السمع"
+  if (Math.min(...hz) < AUDIBLE_MIN_HZ) return t("أخفض من مدى السمع")
+  if (Math.max(...hz) > AUDIBLE_MAX_HZ) return t("أعلى من مدى السمع")
   return ""
 })
 
@@ -291,7 +292,7 @@ const cym = useCymatics(
 // The physics values are owned by the canvas hook; the settings menu binds to
 // this same object, so a slider moves the sand directly.
 const grain = cym.tune
-// Which grain preset "افتراضي" restores, matching the active mode.
+// Which grain preset t("افتراضي") restores, matching the active mode.
 const grainDefaults = computed(() =>
   mode.value === "letters" ? CYMATICS_DEFAULTS : CYMATICS_WORD_DEFAULTS,
 )
@@ -401,9 +402,9 @@ const download = async () => {
     if (!blob) return
     const url = URL.createObjectURL(blob)
     const link = document.createElement("a")
-    const label = { letters: "حرف", words: "كلمة", verses: "آية" }[mode.value]
+    const label = { letters: t("حرف"), words: t("كلمة"), verses: t("آية") }[mode.value]
     link.href = url
-    link.download = `${store.getTarget?.suraName || "همس"}-${label}.wav`
+    link.download = `${store.getTarget?.suraName || t("همس")}-${label}.wav`
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1500)
   } catch {

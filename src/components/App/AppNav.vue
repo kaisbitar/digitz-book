@@ -1,25 +1,37 @@
 <template>
   <v-app-bar :elevation="0" density="comfortable" location="top">
-    <v-app-bar-nav-icon @click="drawer = !drawer" class="ml-2" />
-    <v-app-bar-title class="mr-16" style="max-width: 140px" v-if="!isMobile">
-      رُسُلْ
+    <v-app-bar-nav-icon
+      :aria-label="t('القائمة')"
+      @click="drawer = !drawer"
+      class="me-2"
+    />
+    <v-app-bar-title
+      class="me-6 brand-title"
+      style="max-width: 140px; cursor: pointer"
+      v-if="!isMobile"
+      @click="handleNavigation('/')"
+    >
+      {{ t('رُسُلْ') }}
     </v-app-bar-title>
-    <v-container class="pt-6 flex-grow-1" style="max-width: 480px" fluid>
-      <div class="mb-2">
-        <SearchBar :autoFocus="isMobile" />
-      </div>
+    <v-container
+      v-if="activeRoute !== 'home'"
+      class="py-0 flex-grow-1"
+      style="max-width: 480px"
+      fluid
+    >
+      <SearchBar :autoFocus="false" />
     </v-container>
 
     <v-spacer></v-spacer>
     <AppToggleBtn
       class="mx-2 mx-sm-4"
-      btnText="السور"
-      :btnVariant="getButtonVariant('index')"
+      :btnText="t('السور')"
+      :btnVariant="indexDrawerState ? 'tonal' : 'text'"
       :isActive="indexDrawerState"
       inActiveIcon="mdi-book-open-outline"
       activeIcon="mdi-book-open"
       size="default"
-      @toggle="toggleDrawer('index')"
+      @toggle="toggleIndexDrawer"
     />
     <!-- <UserAvatar /> -->
   </v-app-bar>
@@ -30,17 +42,17 @@
     v-model="drawer"
     :rail="!isMobile"
     :permanent="!isMobile"
-    :location="'right'"
+    :location="isEnglish ? 'left' : 'right'"
     :temporary="isMobile"
     :navigationItems="navigationItems"
     :activeRoute="activeRoute"
     :expand-on-hover="!isMobile"
     @navigateTo="handleNavigation"
-    @update:modelValue="updateDrawer"
   />
 </template>
 
 <script setup>
+import { isEnglish, t } from "@/i18n"
 import { ref, computed, watch } from "vue"
 import { useRouter } from "vue-router"
 import { useDisplay } from "vuetify"
@@ -55,27 +67,15 @@ const drawer = ref(false)
 
 const handleNavigation = (route) => {
   router.push(route)
-}
-
-const openDrawers = ref({
-  index: false,
-})
-
-const getButtonVariant = (drawerName) => {
-  return openDrawers.value[drawerName] ? "tonal" : "text"
+  if (isMobile.value) drawer.value = false
 }
 
 const store = useStore()
 
 const indexDrawerState = computed(() => store.getIndexDrawer)
 
-const toggleDrawer = (drawerName) => {
-  if (drawerName === "index") {
-    openDrawers.value.index = !indexDrawerState.value
-    console.log(indexDrawerState.value)
-    store.setIndexDrawer(!indexDrawerState.value)
-    return
-  }
+const toggleIndexDrawer = () => {
+  store.setIndexDrawer(!indexDrawerState.value)
 }
 
 const isMobile = computed(() => {
@@ -86,34 +86,62 @@ const isMobile = computed(() => {
 // Mobile: hidden until the hamburger opens it.
 watch(isMobile, (mobile) => (drawer.value = !mobile), { immediate: true })
 
-const updateDrawer = (value) => {
-  drawer.value = value
-}
-
 const navigationItems = [
   {
+    name: "home",
     route: "/",
     icon: "mdi-home-variant-outline",
     activeIcon: "mdi-home-variant",
-    label: "المنزل",
+    label: t("المنزل"),
   },
   {
-    route: "sura",
+    name: "sura",
+    route: "/sura",
     icon: "mdi-book-open-outline",
     activeIcon: "mdi-book-open",
-    label: "السور",
+    label: t("السور"),
   },
   {
-    route: "tarteel",
+    name: "tarteel",
+    route: "/tarteel",
     icon: "mdi-database-search-outline",
     activeIcon: "mdi-database-search",
-    label: "ترتيل",
+    label: t("ترتيل"),
   },
   {
+    name: "tafsiri",
     route: "/tafsiri",
     icon: "mdi-account-outline",
     activeIcon: "mdi-account",
-    label: "تدبري",
+    label: t("تدبري"),
+  },
+  {
+    name: "word-value",
+    route: "/word-value",
+    icon: "mdi-numeric",
+    activeIcon: "mdi-numeric",
+    label: t("قيمة الكلمات"),
+  },
+  {
+    name: "sura-analysis",
+    route: "/sura-analysis",
+    icon: "mdi-chart-box-outline",
+    activeIcon: "mdi-chart-box",
+    label: t("تحليل السورة"),
+  },
+  {
+    name: "quran-sound",
+    route: "/quran-sound",
+    icon: "mdi-music-note-outline",
+    activeIcon: "mdi-music-note",
+    label: t("صوت القرآن"),
+  },
+  {
+    name: "duality-test",
+    route: "/duality",
+    icon: "mdi-chart-timeline-variant",
+    activeIcon: "mdi-chart-timeline-variant",
+    label: t("الثنائية"),
   },
 ]
 </script>

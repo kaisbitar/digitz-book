@@ -8,10 +8,10 @@
             class="text-h4 font-weight-bold mb-2"
             style="font-family: 'Almarai', sans-serif"
           >
-            صوت القرآن العددي
+            {{ t('صوت القرآن العددي') }}
           </h1>
           <p class="text-subtitle-1 text-medium-emphasis">
-            استمع إلى القيم العددية للكلمات كأصوات موسيقية متناغمة
+            {{ t('استمع إلى القيم العددية للكلمات كأصوات موسيقية متناغمة') }}
           </p>
         </div>
 
@@ -26,7 +26,7 @@
                   :items="suraList"
                   item-title="name"
                   item-value="number"
-                  label="اختر السورة"
+                  :label="t('اختر السورة')"
                   variant="outlined"
                   prepend-inner-icon="mdi-book-open-page-variant"
                   dir="rtl"
@@ -40,7 +40,7 @@
                 <v-select
                   v-model="selectedVerse"
                   :items="verseOptions"
-                  label="اختر الآية"
+                  :label="t('اختر الآية')"
                   variant="outlined"
                   prepend-inner-icon="mdi-format-list-numbered"
                   dir="rtl"
@@ -54,7 +54,7 @@
               <v-expansion-panel>
                 <v-expansion-panel-title>
                   <v-icon start>mdi-tune</v-icon>
-                  إعدادات الصوت
+                  {{ t('إعدادات الصوت') }}
                 </v-expansion-panel-title>
                 <v-expansion-panel-text>
                   <v-row>
@@ -62,7 +62,7 @@
                       <v-select
                         v-model="waveType"
                         :items="waveTypes"
-                        label="نوع الموجة"
+                        :label="t('نوع الموجة')"
                         variant="outlined"
                         density="compact"
                       />
@@ -71,7 +71,7 @@
                       <v-select
                         v-model="scaleType"
                         :items="scaleTypes"
-                        label="السلم الموسيقي"
+                        :label="t('السلم الموسيقي')"
                         variant="outlined"
                         density="compact"
                       />
@@ -82,7 +82,7 @@
                         :min="0.2"
                         :max="2"
                         :step="0.1"
-                        label="السرعة"
+                        :label="t('السرعة')"
                         thumb-label
                         color="primary"
                       >
@@ -97,7 +97,7 @@
                         :min="0"
                         :max="1"
                         :step="0.1"
-                        label="مستوى الصوت"
+                        :label="t('مستوى الصوت')"
                         thumb-label
                         color="primary"
                       >
@@ -112,7 +112,7 @@
                         :min="100"
                         :max="500"
                         :step="10"
-                        label="التردد الأساسي (Hz)"
+                        :label="t('التردد الأساسي (Hz)')"
                         thumb-label
                         color="primary"
                       />
@@ -123,7 +123,7 @@
                         :min="2"
                         :max="6"
                         :step="1"
-                        label="كلمات في كل نبضة"
+                        :label="t('كلمات في كل نبضة')"
                         thumb-label
                         color="primary"
                       >
@@ -138,7 +138,7 @@
                         :min="0.1"
                         :max="1"
                         :step="0.1"
-                        label="وقفة بين النبضات (ث)"
+                        :label="t('وقفة بين النبضات (ث)')"
                         thumb-label
                         color="primary"
                       />
@@ -149,7 +149,7 @@
                         :min="0.5"
                         :max="2"
                         :step="0.1"
-                        label="وقفة بين الآيات (ث)"
+                        :label="t('وقفة بين الآيات (ث)')"
                         thumb-label
                         color="primary"
                       />
@@ -168,7 +168,7 @@
                 @click="togglePlay"
               >
                 <v-icon start>{{ isPlaying ? 'mdi-stop' : 'mdi-play' }}</v-icon>
-                {{ isPlaying ? 'إيقاف' : 'تشغيل' }}
+                {{ isPlaying ? t('إيقاف') : t('تشغيل') }}
               </v-btn>
               <v-btn
                 variant="outlined"
@@ -177,7 +177,7 @@
                 @click="playAll"
               >
                 <v-icon start>mdi-playlist-play</v-icon>
-                تشغيل الكل
+                {{ t('تشغيل الكل') }}
               </v-btn>
             </div>
           </v-card-text>
@@ -187,7 +187,7 @@
         <v-card v-if="currentVerseText" class="mb-6" elevation="2" rounded="lg">
           <v-card-title class="pa-4">
             <v-icon start color="primary">mdi-text-box</v-icon>
-            نص الآية
+            {{ t('نص الآية') }}
           </v-card-title>
           <v-divider />
           <v-card-text class="pa-6">
@@ -214,7 +214,7 @@
         <v-card v-if="currentWords.length" class="mb-6" elevation="2" rounded="lg">
           <v-card-title class="pa-4">
             <v-icon start color="primary">mdi-chart-line</v-icon>
-            التصور البصري
+            {{ t('التصور البصري') }}
           </v-card-title>
           <v-divider />
           <v-card-text class="pa-4">
@@ -245,11 +245,11 @@
               <thead>
                 <tr>
                   <th class="text-center">#</th>
-                  <th class="text-center">آية</th>
-                  <th class="text-right">الكلمة</th>
-                  <th class="text-center">القيمة</th>
-                  <th class="text-center">التردد (Hz)</th>
-                  <th class="text-center">تشغيل</th>
+                  <th class="text-center">{{ t('آية') }}</th>
+                  <th class="text-right">{{ t('الكلمة') }}</th>
+                  <th class="text-center">{{ t('القيمة') }}</th>
+                  <th class="text-center">{{ t('التردد (Hz)') }}</th>
+                  <th class="text-center">{{ t('تشغيل') }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -305,12 +305,10 @@
               <v-icon class="ml-3 mt-1">mdi-information</v-icon>
               <div>
                 <p class="text-body-2 mb-2">
-                  <strong>كيف يعمل:</strong> كل كلمة لها قيمة عددية محسوبة من حروفها.
-                  هذه القيمة تُحوَّل إلى تردد صوتي (Hz) لإنتاج نغمة موسيقية.
+                  <strong>{{ t('كيف يعمل:') }}</strong> {{ t('كل كلمة لها قيمة عددية محسوبة من حروفها. هذه القيمة تُحوَّل إلى تردد صوتي (Hz) لإنتاج نغمة موسيقية.') }}
                 </p>
                 <p class="text-body-2 mb-0">
-                  <strong>تلميح:</strong> جرّب السلالم الموسيقية المختلفة لتجربة أصوات متنوعة.
-                  انقر على أي كلمة لسماع صوتها منفردة.
+                  <strong>{{ t('تلميح:') }}</strong> {{ t('جرّب السلالم الموسيقية المختلفة لتجربة أصوات متنوعة. انقر على أي كلمة لسماع صوتها منفردة.') }}
                 </p>
               </div>
             </div>
@@ -322,6 +320,7 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { ref, computed, onMounted, onUnmounted, watch } from "vue"
 import { useDataStore } from "@/stores/dataStore"
 import { calculateValue } from "@/mixins/counting"
@@ -354,18 +353,18 @@ let playbackTimeout = null
 
 // Options
 const waveTypes = [
-  { title: "موجة جيبية (ناعمة)", value: "sine" },
-  { title: "موجة مربعة (حادة)", value: "square" },
-  { title: "موجة مثلثية (دافئة)", value: "triangle" },
-  { title: "موجة منشارية (غنية)", value: "sawtooth" },
+  { title: t("موجة جيبية (ناعمة)"), value: "sine" },
+  { title: t("موجة مربعة (حادة)"), value: "square" },
+  { title: t("موجة مثلثية (دافئة)"), value: "triangle" },
+  { title: t("موجة منشارية (غنية)"), value: "sawtooth" },
 ]
 
 const scaleTypes = [
-  { title: "خماسي (Pentatonic)", value: "pentatonic" },
-  { title: "كبير (Major)", value: "major" },
-  { title: "صغير (Minor)", value: "minor" },
-  { title: "عربي (Hijaz)", value: "hijaz" },
-  { title: "خطي (Linear)", value: "linear" },
+  { title: t("خماسي (Pentatonic)"), value: "pentatonic" },
+  { title: t("كبير (Major)"), value: "major" },
+  { title: t("صغير (Minor)"), value: "minor" },
+  { title: t("عربي (Hijaz)"), value: "hijaz" },
+  { title: t("خطي (Linear)"), value: "linear" },
 ]
 
 // Musical scales (ratios from base frequency)
@@ -389,9 +388,9 @@ const suraList = computed(() => {
 
 const verseOptions = computed(() => {
   if (!suraVerses.value.length) return []
-  const options = [{ title: "جميع الآيات", value: "all" }]
+  const options = [{ title: t("جميع الآيات"), value: "all" }]
   suraVerses.value.forEach((v, idx) => {
-    options.push({ title: `آية ${idx + 1}`, value: idx })
+    options.push({ title: `${t("آية")} ${idx + 1}`, value: idx })
   })
   return options
 })

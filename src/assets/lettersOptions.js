@@ -1,3 +1,4 @@
+import { t } from "@/i18n"
 export const lettersPercentLabel = (val, opts) => {
   const total = (opts?.w?.globals?.series?.[0] || []).reduce((a, b) => a + b, 0)
   if (!total) return ""
@@ -24,7 +25,7 @@ export const lettersOptions = () => {
         return `
           <div class="custom-tooltip d-flex">
             <div class="text-h2  text-h4 pa-1">${dataPointIndex + 1}</div>
-            <div class="text-h2 font-weight-bold  text-sm-h3 text-h4 pa-5">${category} <span class="text-caption">${value} مرة</span></div>
+            <div class="text-h2 font-weight-bold  text-sm-h3 text-h4 pa-5">${category} <span class="text-caption">${value} ${t("مرة")}</span></div>
           </div>
         `
       },
@@ -99,7 +100,7 @@ export const lettersOptions = () => {
       tickPlacement: "between",
       title: {
         show: true,
-        text: " حروف الكتاب",
+        text: t("حروف الكتاب"),
         offsetY: 0,
         style: {
           fontSize: "18px",
