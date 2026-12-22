@@ -17,7 +17,7 @@
         @click="isReading = false"
       />
     </div>
-    <div class="reading-row">
+    <div class="reading-row" dir="rtl">
       <div v-if="!isReading" class="reading-tools">
         <v-btn
           class="reading-toggle"
@@ -33,12 +33,27 @@
           :shown="showContextColors"
           @update:shown="store.setShowContextColors($event)"
           @go-to-verse="goToVerse"
+          @follow="followThread"
+          @quran="isQuranOpen = true"
         />
       </div>
       <div class="reading-column">
+        <SuraContextMargin
+          v-if="showContextColors && store.getShowContextMarks"
+          :passages="passages"
+          :thread="thread"
+          :container="verseContainer"
+          @follow="followThread"
+        />
         <div class="mt-4 mb-7 text-center">بسم الله الرحمن الرحيم</div>
 
-        <div class="verse-container">
+        <div
+          ref="verseContainer"
+          dir="rtl"
+          lang="ar"
+          class="verse-container"
+          :style="strengthStyle"
+        >
           <span
             v-for="(verse, index) in versesBasics"
             :key="index"
@@ -82,23 +97,42 @@
           </span>
         </div>
 
-        <div class="mt-7 text-center">صدق الله العظيم</div>
+        <div class="mt-7 text-center">{{ t('صدق الله العظيم') }}</div>
       </div>
     </div>
+    <SuraThreadBar
+      v-if="thread && showContextColors && passages.length"
+      :passages="passages"
+      :thread="thread"
+      @go-to-verse="goToVerse"
+      @quran="isQuranOpen = true"
+      @close="store.setContextThread(null)"
+    />
+    <SuraContextsQuran v-model="isQuranOpen" />
   </div>
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { ref, shallowRef, computed, watch, onMounted, nextTick, onUnmounted } from "vue"
 import { useStore } from "@/stores/appStore"
 import { useInputFiltering } from "@/mixins/inputFiltering"
 import { useWindow } from "@/mixins/window"
 import { useDataStore } from "@/stores/dataStore"
-import { loadContextRows, buildPassages } from "@/assets/suraContexts"
+import {
+  loadContextRows,
+  buildPassages,
+  STRENGTH,
+} from "@/assets/suraContexts"
+import { loadMentions, threadMentions } from "@/assets/contextMentions"
+import SuraContextMargin from "@/components/Sura/SuraContextMargin.vue"
+import SuraContextsQuran from "@/components/Sura/SuraContextsQuran.vue"
+import SuraThreadBar from "@/components/Sura/SuraThreadBar.vue"
 import { useDisplay } from "vuetify"
 
 const { scrollToActiveItem } = useWindow()
 const { search, highlight } = useInputFiltering()
+const { platform } = useDisplay()
 const store = useStore()
 const dataStore = useDataStore()
 
@@ -112,20 +146,22 @@ const isTargetedVerse = computed(
 
 // Contexts (السياقات): the text keeps its original flow; a passage only adds a
 // background colour. Content and rules: suraContexts.js and AGENTS.md.
-const { platform } = useDisplay()
 const openTip = ref(null)
 const showContextColors = computed(() => store.getShowContextColors)
 const suraNumber = computed(() => parseInt(target.value?.suraNumber))
 const contextRows = shallowRef([])
+const mentions = shallowRef([])
 const passages = computed(() =>
-  buildPassages(contextRows.value, props.versesBasics.length),
+  buildPassages(contextRows.value, props.versesBasics.length, mentions.value),
 )
 watch(
   suraNumber,
   async (number) => {
     contextRows.value = []
-    const rows = await loadContextRows(number)
-    if (number === suraNumber.value) contextRows.value = rows
+    const [rows, allMentions] = await Promise.all([loadContextRows(number), loadMentions()])
+    if (number !== suraNumber.value) return
+    mentions.value = allMentions[number] || []
+    contextRows.value = rows
   },
   { immediate: true },
 )
@@ -138,13 +174,31 @@ const passageByVerse = computed(() => {
   }
   return map
 })
-const passageFor = (index) => {
-  if (!showContextColors.value) return null
-  return passageByVerse.value.get(index + 1) || null
+const passageFor = (index) =>
+  showContextColors.value ? passageByVerse.value.get(index + 1) || null : null
+
+// Threads: following a prophet or an addressee through the sura. The colours
+// stay; the margin and the bar show where the thread runs.
+const thread = computed(() => store.getContextThread)
+const verseContainer = ref(null)
+const isQuranOpen = ref(false)
+const followThread = (next) => {
+  store.setContextThread(next)
+  const [first] = passages.value.flatMap((passage) => threadMentions(passage, next))
+  if (first) goToVerse(first.from)
 }
 const passageStyle = (index) => {
   const passage = passageFor(index)
-  return passage ? { "--context-rgb": passage.rgb } : null
+  if (!passage) return null
+  return {
+    "--context-rgb": passage.rgb,
+    "--context-max-light": passage.ceiling.light,
+    "--context-max-dark": passage.ceiling.dark,
+  }
+}
+const strengthStyle = {
+  "--context-light": STRENGTH.light,
+  "--context-dark": STRENGTH.dark,
 }
 const isOpenPassage = (index) => {
   if (openTip.value === null) return false
@@ -253,6 +307,7 @@ const setTargetedVerse = (verse, index) => {
 .reading-column {
   order: 1;
   flex: 1;
+  position: relative;
 }
 
 .reading-tools {
@@ -287,6 +342,9 @@ const setTargetedVerse = (verse, index) => {
 
   .context-tools {
     float: left;
+    /* Above the positioned text column, so the buttons stay clickable. */
+    position: relative;
+    z-index: 2;
     flex-direction: row !important;
     margin-inline-end: 8px;
   }
@@ -342,32 +400,32 @@ const setTargetedVerse = (verse, index) => {
 }
 
 /* Background only. No inline padding, so lines wrap exactly as without colour.
-   The block padding fills the line height without overlapping the next line. */
+   The block padding fills the line height without overlapping the next line.
+   One strength, the strongest; each colour has a ceiling
+   that keeps the text readable (suraContexts.js). */
 .verse-context {
-  --context-alpha: 0.24;
-  background-color: rgba(var(--context-rgb), var(--context-alpha)) !important;
+  --context-boost: 0;
+  background-color: rgba(
+    var(--context-rgb),
+    min(calc(var(--context-light) + var(--context-boost)), var(--context-max-light))
+  ) !important;
   border-radius: 0;
   padding-block: var(--context-fill);
   transition: background-color 0.15s ease;
 }
 
 .v-theme--dark .verse-context {
-  --context-alpha: 0.32;
+  background-color: rgba(
+    var(--context-rgb),
+    min(calc(var(--context-dark) + var(--context-boost)), var(--context-max-dark))
+  ) !important;
 }
 
 .verse-context-open {
-  --context-alpha: 0.36;
-}
-
-.v-theme--dark .verse-context-open {
-  --context-alpha: 0.45;
+  --context-boost: 0.1;
 }
 
 .active-verse-text.verse-context {
-  --context-alpha: 0.5;
-}
-
-.v-theme--dark .active-verse-text.verse-context {
-  --context-alpha: 0.6;
+  --context-boost: 0.22;
 }
 </style>

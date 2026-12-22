@@ -20,6 +20,9 @@ export const useStore = defineStore("Quran", {
     wordMeanings: {},
     indexDrawer: false,
     showContextColors: true,
+    showContextMarks: true,
+    // The prophet or addressee being followed: { type, key }. Not saved.
+    contextThread: null,
     userPreferences: {
       theme: "light",
       fontSize: "medium",
@@ -35,6 +38,7 @@ export const useStore = defineStore("Quran", {
       "activeRoute",
       "chartFreqType",
       "showContextColors",
+      "showContextMarks",
       "userPreferences",
     ],
   },
@@ -48,6 +52,8 @@ export const useStore = defineStore("Quran", {
     getCurrentTheme: (state) => state.userPreferences.theme,
     getIndexDrawer: (state) => state.indexDrawer,
     getShowContextColors: (state) => state.showContextColors,
+    getShowContextMarks: (state) => state.showContextMarks,
+    getContextThread: (state) => state.contextThread,
   },
   actions: {
     setVersesMobileView(state) {
@@ -58,6 +64,12 @@ export const useStore = defineStore("Quran", {
     },
     setShowContextColors(show) {
       this.showContextColors = show
+    },
+    setShowContextMarks(show) {
+      this.showContextMarks = show
+    },
+    setContextThread(thread) {
+      this.contextThread = thread
     },
     setActiveSuraTab(activeTab) {
       this.activeSuraTab = activeTab
