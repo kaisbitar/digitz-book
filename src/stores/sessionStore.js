@@ -8,6 +8,10 @@ import { locale, t } from "@/i18n"
 
 const MAX_ITEMS = 100
 
+// The conversation as this tab last read or saved it. Only a change made here is
+// written, so a second tab does not overwrite the first with what it still shows.
+let seenChat = "[]"
+
 const today = () => new Date().toLocaleDateString(locale === "en" ? "en-GB" : "ar")
 
 // The newest first, each thing once.
@@ -33,12 +37,20 @@ export const useSessionStore = defineStore("sessions", {
       this.sessions = await storage.list()
       this.activeId = await storage.getActive()
       this.loaded = true
-      if (this.active) useAssistantStore().load(this.active.chat)
+      if (this.active) this.showChat(this.active.chat)
+    },
+
+    // Puts a session's conversation on screen.
+    showChat(chat = []) {
+      seenChat = JSON.stringify(chat)
+      useAssistantStore().load(chat)
     },
 
     // Another tab changed the list.
     async refresh() {
       this.sessions = await storage.list()
+      const chat = this.active && JSON.stringify(this.active.chat)
+      if (chat && chat !== seenChat && !useAssistantStore().loading) this.showChat(this.active.chat)
     },
 
     async write(session) {
@@ -61,9 +73,12 @@ export const useSessionStore = defineStore("sessions", {
 
     async saveChat() {
       if (!this.active) return
-      const chat = useAssistantStore().messages.filter((m) => m.content || m.error)
-      if (JSON.stringify(chat) === JSON.stringify(this.active.chat)) return
-      await this.update(this.activeId, { chat: JSON.parse(JSON.stringify(chat)) })
+      const chat = JSON.stringify(
+        useAssistantStore().messages.filter((m) => m.content || m.error || m.stopped),
+      )
+      if (chat === seenChat) return
+      seenChat = chat
+      await this.update(this.activeId, { chat: JSON.parse(chat) })
     },
 
     async setActive(id) {
@@ -87,22 +102,26 @@ export const useSessionStore = defineStore("sessions", {
       this.sessions.push(session)
       await this.write(session)
       await this.setActive(session.id)
+      seenChat = "[]"
       await this.saveChat()
     },
 
     // Stops recording. The session stays and can be reopened.
     async pause() {
+      useAssistantStore().stop()
       await this.saveChat()
       await this.setActive(null)
-      useAssistantStore().load()
+      this.showChat()
     },
 
     async open(id) {
       const session = this.sessions.find((s) => s.id === id)
-      if (!session) return null
+      // The session already open keeps its conversation, also while it answers.
+      if (!session || id === this.activeId) return session || null
+      useAssistantStore().stop()
       await this.saveChat()
       await this.setActive(id)
-      useAssistantStore().load(session.chat)
+      this.showChat(session.chat)
       return session
     },
 
@@ -113,7 +132,7 @@ export const useSessionStore = defineStore("sessions", {
     async remove(id) {
       if (this.activeId === id) {
         await this.setActive(null)
-        useAssistantStore().load()
+        this.showChat()
       }
       this.sessions = this.sessions.filter((s) => s.id !== id)
       await storage.remove(id)
