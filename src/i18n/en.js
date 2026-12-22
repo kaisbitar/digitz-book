@@ -164,7 +164,7 @@ export default {
   "الملائكة": "The angels",
   "إبليس": "Iblis",
   "مريم": "Maryam",
-  "الله": "God",
+  "الله": "Allah",
   "الحواريون": "The disciples",
   "قومه": "His people",
   "فرعون": "Pharaoh",
