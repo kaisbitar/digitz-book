@@ -4,6 +4,22 @@ Rusul is an open-source, non-profit Quran app: "تجربتك المباشرة م
 Site: https://rusul.net (source of the philosophy below). App: https://rusul.net/app/.
 The code and older docs also call it Tarteel or digitz-book.
 
+## RED LINE: the Quran text is never changed
+
+This is the one rule with no exception. It binds every person and every agent.
+
+- Never edit, correct, normalise, reformat, translate, shorten or "clean" the
+  Quran text: not in the data files, not in a database, not in a migration, not
+  in code that writes it back.
+- Everything we build goes **around** the text: colour, margins, panels, search,
+  notes, translations of the interface.
+- Code may make a temporary copy to search or count (for example without
+  vowels). That copy is never saved as the text and never shown as the text.
+- Show the text right to left and in full, also when the interface is in English.
+- The text files are fingerprinted in `digitz-book/quran-text.lock.json`.
+  `npm run check:quran` fails if any of them changes. Never update the lock to
+  make a failing check pass: stop and tell the user.
+
 ## Philosophy
 
 Read this before writing any Arabic content, label or feature about meaning.
@@ -33,7 +49,7 @@ Read this before writing any Arabic content, label or feature about meaning.
   symbolic reading is welcome, but it is a reading, not a dictionary claim.
 - Speak to the reader, plainly and warmly. No preaching, no sectarian terms.
 - Do not soften or skip difficult verses; describe what they say.
-- Never alter Quran text. It comes from the API data only.
+- Never alter Quran text (see the red line above). It comes from the API data only.
 - Content written by an agent is a draft until a person on the team reviews it.
   Say so in the file and in your summary.
 

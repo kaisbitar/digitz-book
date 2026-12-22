@@ -1,3 +1,19 @@
+## RED LINE: the Quran text is never changed
+
+This is the one rule with no exception. It binds every person and every agent.
+
+- Never edit, correct, normalise, reformat, translate, shorten or "clean" the
+  Quran text: not in the data files, not in a database, not in a migration, not
+  in code that writes it back.
+- Everything we build goes **around** the text: colour, margins, panels, search,
+  notes, translations of the interface.
+- Code may make a temporary copy to search or count (for example without
+  vowels). That copy is never saved as the text and never shown as the text.
+- Show the text right to left and in full, also when the interface is in English.
+- The text files are fingerprinted in `digitz-book/quran-text.lock.json`.
+  `npm run check:quran` fails if any of them changes. Never update the lock to
+  make a failing check pass: stop and tell the user.
+
 # Tarteel Project Context
 
 ## Project Overview
