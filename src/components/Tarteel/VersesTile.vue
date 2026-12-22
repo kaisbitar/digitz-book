@@ -1,11 +1,13 @@
 <template>
   <v-card variant="outlined" class="pill-group verses-tile d-flex flex-column">
     <v-card-title class="text-grey-darken-1 text-subtitle-1">
-      آيات {{ word }} ({{ verseCount }})
+      {{ t("آيات {word} ({n})", { word, n: verseCount }) }}
     </v-card-title>
     <div
       ref="overflow"
       class="pill-group-overflow flex-grow-1 px-sm-4"
+      dir="rtl"
+      lang="ar"
       @scroll="onScroll"
     >
       <VFadeTransition group hide-on-leave>
@@ -24,12 +26,13 @@
           @click="emit('verseSelected', verse)"
         />
       </VFadeTransition>
-      <div class="mt-5 mb-6 text-center">صدق الله العظيم</div>
+      <div class="mt-5 mb-6 text-center">{{ t('صدق الله العظيم') }}</div>
     </div>
   </v-card>
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import VerseCardItem from "@/components/Verse/VerseCardItem.vue"
 
 const props = defineProps({
@@ -124,16 +127,20 @@ onMounted(scrollToActive)
   overflow: hidden;
 }
 
-/* Verses tile spans two grid columns so it is wider than the pill tiles */
-@media (min-width: 601px) {
-  .verses-tile {
-    grid-column: span 2;
-  }
-}
-
-.verses-tile > .pill-group-overflow {
+.verses-tile .pill-group-overflow {
   min-height: 0;
   overflow-y: auto;
 }
+
+/* The text is the main thing: larger, with room to breathe. */
+.verses-tile :deep(.verse-card-item) {
+  max-width: 900px !important;
+}
+.verses-tile :deep(.verse-card-item-text) {
+  font-size: 1.5rem !important;
+  line-height: 2.3;
+  opacity: 1;
+}
+
 
 </style>

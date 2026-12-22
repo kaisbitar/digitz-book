@@ -99,8 +99,14 @@ when a verse seems hard.
   The sura text finds the word under the pointer (`src/utils/wordAtPoint.js`)
   instead of wrapping each word in an element, so its layout never changes.
 
-## Language
+## Search, ask and language
 
+- Home offers two ways in: **ابحث** (the word search and its algorithms) and
+  **اسأل** (a question for an assistant). The assistant
+  (`src/components/Assistant/`) is a placeholder: it must never show a made-up
+  answer.
+- Search results are a workspace (`AutoWordList.vue`): words, verses in the
+  middle, tools. The verses are the main thing.
 - The interface is Arabic with English as an option (`src/i18n`). The language
   switch reloads the page. Quran text, dictionaries, letter meanings, sura
   names and passage titles stay in Arabic.

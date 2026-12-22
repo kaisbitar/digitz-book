@@ -1,156 +1,231 @@
+<!--
+  The results workspace, laid out like a code editor: the words on the start
+  side, the verses in the middle (the main thing), and the tools on the end
+  side. On narrow screens one panel shows at a time.
+-->
 <template>
-  <div class="d-flex flex-column flex-grow-1">
-    <div class="pill-groups-grid">
-      <WordPillGroup
-        v-if="wordItems.length"
-        :title="wordsTitle"
-        :items="wordItems"
-        :selected-word="selectedWord"
-        @select="(item) => emit('select', item)"
-        @remove="removeItem"
-      />
+  <div class="workspace d-flex flex-column">
+    <div class="toolbar d-flex align-center ga-2 mb-1">
+      <v-tabs
+        v-if="compact"
+        v-model="mobilePanel"
+        density="compact"
+        grow
+        class="flex-grow-1"
+      >
+        <v-tab value="verses">{{ t("الآيات") }}</v-tab>
+        <v-tab value="words">{{ t("الكلمات") }}</v-tab>
+        <v-tab value="tools">{{ t("الأدوات") }}</v-tab>
+      </v-tabs>
+      <template v-else>
+        <v-btn
+          size="small"
+          :variant="showWords ? 'tonal' : 'text'"
+          prepend-icon="mdi-format-list-bulleted"
+          :aria-pressed="showWords"
+          @click="showWords = !showWords"
+        >
+          {{ t("الكلمات") }}
+        </v-btn>
+        <v-spacer />
+        <v-btn
+          size="small"
+          :variant="showTools ? 'tonal' : 'text'"
+          prepend-icon="mdi-book-alphabet"
+          :aria-pressed="showTools"
+          @click="showTools = !showTools"
+        >
+          {{ t("الأدوات") }}
+        </v-btn>
+      </template>
+    </div>
 
-      <VersesTile
-        :word="selectedWord || word"
-        :verses="paginatedItems"
-        :verse-count="verseCount"
-        :text-to-highlight="selectedWord || word"
-        :exact="exact"
-        :targeted-verse-index="targetedVerseIndex"
-        :handle-infinite-scroll="handleInfiniteScroll"
-        @verse-selected="(verse) => emit('verseSelected', verse)"
-      />
-
-      <v-card variant="outlined" class="pill-group d-flex flex-column">
-        <v-card-title class="d-flex align-center text-grey-darken-1 text-subtitle-1">
-          <span>المعاجم</span>
-          <span v-if="meaningHeader.label" class="ms-3">{{ meaningHeader.label }}</span>
-          <v-btn
-            v-if="meaningHeader.hasNext"
-            size="x-small"
-            variant="tonal"
-            class="ms-auto"
-            @click="meaning.nextWord()"
+    <div class="panes flex-grow-1" :style="{ gridTemplateColumns: columns }">
+      <aside v-show="visible.words" class="pane overflow-y-auto">
+        <div class="pane-title">{{ wordsTitle }} ({{ wordItems.length }})</div>
+        <v-list density="compact" class="py-0">
+          <v-list-item
+            v-for="item in wordItems"
+            :key="item.word"
+            :active="item.word === selectedWord"
+            color="primary"
+            @click="pick(item)"
           >
-            التالي
-          </v-btn>
-        </v-card-title>
-        <div class="pill-group-overflow flex-grow-1">
-          <WordMeaning
-            ref="meaning"
-            :word="word"
-            :isWordMeaningOpen="true"
-            :show-header="false"
-            @header="meaningHeader = $event"
-          />
-        </div>
-      </v-card>
+            <v-list-item-title class="arabic">
+              {{ item.word }}
+              <span v-if="item.group === 'exact'" class="text-caption">
+                {{ t("(مطابقة)") }}
+              </span>
+            </v-list-item-title>
+            <template #append>
+              <span class="text-caption text-medium-emphasis ms-4">
+                {{ item.verses.length }}
+              </span>
+              <v-btn
+                icon="mdi-close"
+                size="x-small"
+                variant="text"
+                class="remove"
+                :aria-label="t('إخفاء الكلمة')"
+                @click.stop="removeItem(item)"
+              />
+            </template>
+          </v-list-item>
+        </v-list>
 
-      <v-card variant="outlined" class="pill-group d-flex flex-column">
-        <v-card-title class="text-grey-darken-1 text-subtitle-1">
-          الحروف
-        </v-card-title>
-        <div class="pill-group-overflow flex-grow-1 px-2">
-          <LetterMeanings :root="root || word" />
-        </div>
-      </v-card>
-
-      <v-card variant="outlined" class="pill-group d-flex flex-column">
-        <v-card-title class="text-grey-darken-1 text-subtitle-1">
-          السور ({{ suras.length }})
-        </v-card-title>
-        <div class="pill-group-overflow flex-grow-1">
-          <div class="d-flex flex-wrap align-content-start ga-3 pa-3">
+        <details class="group">
+          <summary class="pane-title">
+            {{ t("تشابه صوتي") }} ({{ soundAlikes.length }})
+          </summary>
+          <div class="d-flex flex-wrap ga-1 px-3 pb-2">
             <v-chip
-              v-for="sura in suras"
-              :key="sura"
-              color="secondary"
-              size="large"
+              v-for="item in visibleSoundAlikes"
+              :key="item.word"
+              size="small"
+              variant="tonal"
+              class="arabic"
+              @click="pick(item)"
             >
+              {{ item.word }} ({{ item.verses.length }})
+            </v-chip>
+            <span v-if="!soundAlikes.length" class="text-caption text-medium-emphasis">
+              {{ t("لا توجد كلمات مشابهة صوتيًا") }}
+            </span>
+          </div>
+          <v-btn
+            v-if="hiddenSoundAlikes"
+            variant="text"
+            size="small"
+            block
+            @click="showAllSoundAlikes = true"
+          >
+            {{ t("عرض الباقي ({n})", { n: hiddenSoundAlikes }) }}
+          </v-btn>
+        </details>
+
+        <details class="group">
+          <summary class="pane-title">{{ t("السور") }} ({{ suras.length }})</summary>
+          <div class="d-flex flex-wrap ga-1 px-3 pb-3">
+            <v-chip v-for="sura in suras" :key="sura" size="small" color="secondary">
               {{ sura }}
             </v-chip>
           </div>
-        </div>
-      </v-card>
+        </details>
+      </aside>
 
-      <WordPillGroup
-        v-for="groupType in trailingGroups"
-        :key="groupType"
-        :title="getGroupTitle(groupType)"
-        :items="visibleItems(groupType)"
-        :selected-word="selectedWord"
-        @select="(item) => emit('select', item)"
-        @remove="removeItem"
-      >
-        <template v-if="!getGroupItems(groupType).length" #empty>
-          <span class="text-caption text-grey">لا توجد كلمات مشابهة صوتيًا</span>
-        </template>
-      </WordPillGroup>
+      <main v-show="visible.verses" class="pane verses column">
+        <VersesTile
+          class="flex-grow-1"
+          :word="selectedWord || word"
+          :verses="paginatedItems"
+          :verse-count="verseCount"
+          :text-to-highlight="selectedWord || word"
+          :exact="exact"
+          :targeted-verse-index="targetedVerseIndex"
+          :handle-infinite-scroll="handleInfiniteScroll"
+          @verse-selected="(verse) => emit('verseSelected', verse)"
+        />
+      </main>
+
+      <aside v-show="visible.tools" class="pane column">
+        <v-tabs v-model="tool" density="compact" grow class="flex-grow-0">
+          <v-tab value="meaning">{{ t("المعاجم") }}</v-tab>
+          <v-tab value="letters">{{ t("الحروف") }}</v-tab>
+          <v-tab value="assistant">{{ t("المساعد") }}</v-tab>
+        </v-tabs>
+        <v-divider />
+        <div v-show="tool === 'meaning'" class="tool-body">
+          <div v-if="meaningHeader.label" class="d-flex align-center px-3 pt-2">
+            <span class="arabic text-subtitle-1">{{ meaningHeader.label }}</span>
+            <v-btn
+              v-if="meaningHeader.hasNext"
+              size="x-small"
+              variant="tonal"
+              class="ms-auto"
+              @click="meaning.nextWord()"
+            >
+              {{ t("التالي") }}
+            </v-btn>
+          </div>
+          <div dir="rtl" lang="ar">
+            <WordMeaning
+              ref="meaning"
+              :word="word"
+              :isWordMeaningOpen="true"
+              :show-header="false"
+              @header="meaningHeader = $event"
+            />
+          </div>
+        </div>
+        <div v-show="tool === 'letters'" class="tool-body pa-2" dir="rtl" lang="ar">
+          <LetterMeanings :root="root || word" />
+        </div>
+        <div v-show="tool === 'assistant'" class="tool-body">
+          <AssistantPanel />
+        </div>
+      </aside>
     </div>
-    <v-btn
-      v-if="hiddenSoundAlikes"
-      variant="text"
-      block
-      @click="showAllSoundAlikes = true"
-    >
-      عرض الباقي ({{ hiddenSoundAlikes }})
-    </v-btn>
   </div>
 </template>
 
 <script setup>
 import { computed, ref, watch } from "vue"
-import WordPillGroup from "@/components/Tarteel/WordPillGroup.vue"
+import { useDisplay } from "vuetify"
+import { t } from "@/i18n"
 import WordMeaning from "@/components/WordMeaning.vue"
 import LetterMeanings from "@/components/Tarteel/LetterMeanings.vue"
 import VersesTile from "@/components/Tarteel/VersesTile.vue"
+import AssistantPanel from "@/components/Assistant/AssistantPanel.vue"
 
 const SOUND_ALIKE_LIMIT = 100
 
 const props = defineProps({
-  items: {
-    type: Array,
-    required: true,
-  },
-  selectedWord: {
-    type: String,
-    default: "",
-  },
-  word: {
-    type: String,
-    default: "",
-  },
-  root: {
-    type: String,
-    default: "",
-  },
-  paginatedItems: {
-    type: Array,
-    default: () => [],
-  },
-  verseCount: {
-    type: Number,
-    default: 0,
-  },
-  exact: {
-    type: Boolean,
-    default: false,
-  },
-  targetedVerseIndex: {
-    type: [String, Number],
-    default: 0,
-  },
-  handleInfiniteScroll: {
-    type: Function,
-    default: () => {},
-  },
+  items: { type: Array, required: true },
+  selectedWord: { type: String, default: "" },
+  word: { type: String, default: "" },
+  root: { type: String, default: "" },
+  paginatedItems: { type: Array, default: () => [] },
+  verseCount: { type: Number, default: 0 },
+  exact: { type: Boolean, default: false },
+  targetedVerseIndex: { type: [String, Number], default: 0 },
+  handleInfiniteScroll: { type: Function, default: () => {} },
 })
 
-const emit = defineEmits([
-  "select",
-  "update:currentWordsList",
-  "verseSelected",
-])
+const emit = defineEmits(["select", "update:currentWordsList", "verseSelected"])
+
+const { smAndDown } = useDisplay()
+const compact = computed(() => smAndDown.value)
+const mobilePanel = ref("verses")
+const showWords = ref(true)
+const showTools = ref(true)
+const tool = ref("meaning")
+
+const visible = computed(() =>
+  compact.value
+    ? {
+        words: mobilePanel.value === "words",
+        verses: mobilePanel.value === "verses",
+        tools: mobilePanel.value === "tools",
+      }
+    : { words: showWords.value, verses: true, tools: showTools.value },
+)
+const columns = computed(() => {
+  if (compact.value) return "minmax(0, 1fr)"
+  return [
+    showWords.value && "minmax(180px, 250px)",
+    "minmax(0, 1fr)",
+    showTools.value && "minmax(250px, 340px)",
+  ]
+    .filter(Boolean)
+    .join(" ")
+})
+
+// On a narrow screen a picked word takes you straight to its verses.
+const pick = (item) => {
+  mobilePanel.value = "verses"
+  emit("select", item)
+}
+
 const showAllSoundAlikes = ref(false)
 const meaning = ref(null)
 const meaningHeader = ref({ label: "", hasNext: false })
@@ -162,100 +237,89 @@ watch(
   },
 )
 
-const getGroupTitle = (group) => {
-  const root = props.items.wordRoot
-  const titles = {
-    exact: "مطابقة تامة",
-    root: root ? `مشتقات الجذر ${root}` : "مشتقات",
-    attached: "صيغ متصلة",
-    other: "تشابه صوتي",
-  }
-  return titles[group] || group
-}
-
 const removeItem = (item) => {
-  const newFilteredWords = props.items.filter((word) => word.word !== item.word)
-  newFilteredWords.wordRoot = props.items.wordRoot
-  newFilteredWords.word = props.items.word
-  emit("update:currentWordsList", newFilteredWords)
+  const next = props.items.filter((word) => word.word !== item.word)
+  next.wordRoot = props.items.wordRoot
+  next.word = props.items.word
+  emit("update:currentWordsList", next)
 }
 
-const getGroupItems = (groupType) => {
-  return props.items.filter((item) => (item.group || "exact") === groupType)
-}
+const groupItems = (group) =>
+  props.items.filter((item) => (item.group || "exact") === group)
 
-const visibleItems = (groupType) => {
-  const items = getGroupItems(groupType)
-  if (groupType !== "other" || showAllSoundAlikes.value) return items
-  return items.slice(0, SOUND_ALIKE_LIMIT)
-}
-
-const hiddenSoundAlikes = computed(() => {
-  if (showAllSoundAlikes.value) return 0
-  const other = getGroupItems("other")
-  if (other.length === 0) return 0
-  return Math.max(0, other.length - SOUND_ALIKE_LIMIT)
-})
-
-// Exact matches first, then root derivatives, in one tile
-const wordItems = computed(() =>
-  ["exact", "root", "attached"].flatMap((groupType) =>
-    visibleItems(groupType),
-  ),
+// Exact matches first, then root derivatives.
+const wordItems = computed(() => ["exact", "root", "attached"].flatMap(groupItems))
+const soundAlikes = computed(() => groupItems("other"))
+const visibleSoundAlikes = computed(() =>
+  showAllSoundAlikes.value
+    ? soundAlikes.value
+    : soundAlikes.value.slice(0, SOUND_ALIKE_LIMIT),
+)
+const hiddenSoundAlikes = computed(
+  () => soundAlikes.value.length - visibleSoundAlikes.value.length,
 )
 
 const wordsTitle = computed(() => {
   const root = props.items.wordRoot
-  return root ? `مشتقات الجذر ${root}` : "الكلمات"
+  return root ? t("مشتقات الجذر {root}", { root }) : t("الكلمات")
 })
 
 // Suras that contain any of the derived words
 const suras = computed(() =>
-  [
-    ...new Set(props.items.flatMap((item) => item.suras || [])),
-  ].sort(),
+  [...new Set(props.items.flatMap((item) => item.suras || []))].sort(),
 )
-
-const trailingGroups = computed(() => ["other"])
 </script>
 
 <style scoped>
-/* Square-style tiles: 2 per row on desktop, 1 on mobile */
-.pill-groups-grid {
+.workspace {
+  height: 100%;
+  min-height: 0;
+}
+.panes {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
   gap: 8px;
-  align-items: start;
+  min-height: 0;
 }
-
-.pill-groups-grid > * {
-  max-height: 40vh;
+.pane {
+  min-height: 0;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
+  border-radius: 6px;
 }
-
-/* The analysis tiles reuse WordPillGroup's class names, but scoped styles
-   only apply to this component's own elements. Constrain them here. */
-.pill-groups-grid > .pill-group {
-  overflow: hidden;
+.column {
+  display: flex;
+  flex-direction: column;
 }
-
-.pill-groups-grid > .pill-group > .pill-group-overflow {
+.verses {
+  border: 0;
+}
+.pane-title {
+  padding: 8px 12px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  opacity: 0.7;
+}
+.group {
+  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.1);
+}
+summary {
+  cursor: pointer;
+}
+.tool-body {
+  flex: 1;
   min-height: 0;
   overflow-y: auto;
 }
-
-@media (min-width: 1100px) {
-  .pill-groups-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+/* The words come from the Quran: keep them right to left in both languages. */
+.arabic {
+  direction: rtl;
+  unicode-bidi: isolate;
 }
-
-@media (max-width: 600px) {
-  .pill-groups-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .pill-groups-grid > * {
-    max-height: 34vh;
-  }
+.remove {
+  opacity: 0.45;
+}
+.remove:hover,
+.remove:focus-visible {
+  opacity: 1;
 }
 </style>
