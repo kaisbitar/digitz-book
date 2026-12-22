@@ -109,6 +109,7 @@ import { useDataStore } from "@/stores/dataStore"
 import { useTarteelStore } from "@/stores/TarteelStore"
 import { useCounting } from "@/mixins/counting"
 import { filterWords } from "@/utils/wordFilter"
+import { fetchWordRoot } from "@/utils/dictionaryUtils.js"
 import getChartOptions from "@/assets/frequecyOptions"
 
 const router = useRouter()
@@ -186,18 +187,22 @@ const goBack = () => {
   emit("go-back")
 }
 
-const searchWord = () => {
+// Like the main search: find the root first, then all its derivatives.
+const searchWord = async () => {
   const word = plainWord.value.trim()
   if (!word) return
 
-  const searched = filterWords(word, dataStore.getOneQuranFile)
+  const wordRoot = await fetchWordRoot(word)
+  const searched = filterWords(word, dataStore.getOneQuranFile, wordRoot)
   const results = searched.results || []
   if (!results.length) return
+  results.wordRoot = wordRoot
 
   tarteelStore.setLiveLetter(null)
   tarteelStore.setLiveTarteel({
     inputText: word,
     results,
+    wordRoot,
   })
   tarteelStore.commitDraft()
   router.push({ name: "tarteel", query: { view: "list" } })

@@ -138,6 +138,9 @@ const scrollToActiveVerse = () => {
   }
 }
 
+// Verses can render after mount, when the Quran data lands late.
+watch(() => props.versesBasics, scrollToActiveVerse, { flush: "post" })
+
 const updateActiveTab = (value) => {
   store.setActiveSuraTab(value)
 }
