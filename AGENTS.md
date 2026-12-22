@@ -77,6 +77,15 @@ when a verse seems hard.
   be the buried feminine in us, and it stays an injustice done to real girls.
 - **Keep it open.** Offer a reading the reader can disagree with.
 
+### Sources
+
+The rule on tafsir above is for **what we write ourselves** (passage titles, meanings, labels).
+The assistant may also look up a source when the reader asks for one, or when a
+comparison helps them: modern and enlightenment thinkers, and classical ones
+such as Ibn Kathir. It then names the author and work, links the page, and
+presents it as one human voice beside the text, never as "the" meaning and never
+as the hidden basis of its own answer.
+
 ## Design
 
 - The mushaf text comes first. A feature on the text page must not change its
@@ -120,14 +129,53 @@ when a verse seems hard.
 ## Search, ask and language
 
 - Home offers two ways in: **ابحث** (the word search and its algorithms) and
-  **اسأل** (a question for an assistant). The assistant
-  (`src/components/Assistant/`) is a placeholder: it must never show a made-up
-  answer.
+  **اسأل** (a question for an assistant, see "The assistant"). It must never
+  show a made-up answer.
 - Search results are a workspace (`AutoWordList.vue`): words, verses in the
   middle, tools. The verses are the main thing.
 - The interface is Arabic with English as an option (`src/i18n`). The language
   switch reloads the page. Quran text, dictionaries, letter meanings, sura
   names and passage titles stay in Arabic.
+
+## The assistant (issue #61)
+
+**To connect it:** in `../digitz-book-express`, copy `.env.example` to `.env`,
+paste the key after `AI_API_KEY=`, and restart the API. `AI_BASE_URL` and
+`AI_MODEL` in the same file change the provider and model; the defaults are in
+`services/assistant/config.js`. The key never goes into the app (no `VITE_`
+variable) or into git.
+
+| Where (API repo) | What |
+| --- | --- |
+| `services/assistant/system-prompt.ar.md` | What the model is told. `.en.md` beside it is for review. **A draft until Husam and Kais review it.** |
+| `services/assistant/answer.js` | The loop: ask, run tools, send the answer. |
+| `services/assistant/tools.js`, `webSearch.js` | Verses, roots, Ibn Faris, web search. |
+| `services/assistant/guard.js` | Checks the model's words (below). |
+| `scripts/test-assistant.mjs` | Tests with a fake provider, no key needed. |
+| `scripts/ask-test-questions.mjs` | Ten questions for a person to judge, once there is a key. |
+| `docs/MODEL-ADVICE.md` | Why these two models. |
+
+In the app: `src/components/Assistant/`, `src/stores/assistantStore.js`,
+`src/api/assistant.js`.
+
+- The model only points to verses (`[[2:255]]`); the app shows their text from
+  its own data. The server removes references that do not exist, turns Quran
+  text the model writes out into a reference, and removes words it presents as a
+  verse that are not one. Keep the tests when you change `guard.js`.
+- The check finds Arabic quotations. It cannot catch every invented wording, for
+  example a made-up "verse" without any quotation marks, or in English.
+- Limits (question length, history, answer length, requests per reader and per
+  day, timeout) are kept in memory and start again with the server.
+- Questions are not logged.
+
+## Study sessions (issue #64)
+
+`src/stores/sessionStore.js` holds them, `src/sessions/useSessionRecorder.js`
+saves as the reader works, `src/pages/Sessions.vue` lists them. All storage goes
+through `src/sessions/storage.js` (today the browser's `localStorage`); a server
+replaces that file. A session keeps searches, opened verses, the assistant
+conversation and the place: never results or Quran text. Proposal for accounts:
+`docs/proposals/backend-sessions.md`.
 
 ## Sura contexts (السياقات)
 
@@ -304,7 +352,7 @@ are proposals: check the comments for decisions first.
 | #61 | AI assistant beside the text | AI provider, #60 |
 | #62 | Own database | Choice of database |
 | #63 | Login and accounts | #62 |
-| #64 | Save and reopen study sessions | #62, #63 |
+| #64 | Save and reopen study sessions (browser version built) | #62, #63 to sync |
 | #65 | Tabs inside a session | #64 |
 | #66 | English interface | |
 | #67 | Home: search or ask | AI provider |
