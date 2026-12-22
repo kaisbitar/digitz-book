@@ -52,6 +52,18 @@
         </div>
       </template>
 
+      <!-- A question left without an answer, for example by a reload. -->
+      <v-btn
+        v-if="!store.loading && store.messages.at(-1)?.role === 'user'"
+        size="small"
+        variant="text"
+        class="align-self-start"
+        prepend-icon="mdi-refresh"
+        @click="store.retry()"
+      >
+        {{ t("أعد المحاولة") }}
+      </v-btn>
+
       <div
         class="d-flex align-center ga-2 text-body-2 text-medium-emphasis"
         role="status"

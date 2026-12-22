@@ -5,6 +5,11 @@ import { defineStore } from "pinia"
 import { askAssistant, fetchAssistantStatus } from "@/api/assistant"
 import { locale } from "@/i18n"
 
+// The server reads no more than this of the conversation, and refuses a body
+// that grows without end.
+const HISTORY_MESSAGES = 8
+const HISTORY_CHARS = 6000
+
 // Kept outside the state: it cannot be saved.
 let request = null
 
@@ -45,7 +50,8 @@ export const useAssistantStore = defineStore("assistant", {
     async answer() {
       const history = this.messages
         .filter((m) => m.content && !m.error)
-        .map(({ role, content }) => ({ role, content }))
+        .slice(-HISTORY_MESSAGES)
+        .map(({ role, content }) => ({ role, content: content.slice(0, HISTORY_CHARS) }))
       this.messages.push({ role: "assistant", content: "" })
       const reply = this.messages.at(-1)
 
@@ -72,8 +78,7 @@ export const useAssistantStore = defineStore("assistant", {
           },
         })
       } catch (error) {
-        if (controller.signal.aborted) reply.stopped = true
-        else reply.error = error.message
+        if (!controller.signal.aborted) reply.error = error.message
         if (reply.error === "not_connected") this.connected = false
       } finally {
         if (request === controller) {
@@ -85,7 +90,11 @@ export const useAssistantStore = defineStore("assistant", {
     },
 
     stop() {
-      request?.abort()
+      if (!request) return
+      // Marked at once, so a session saved now does not call the answer complete.
+      const reply = this.messages.at(-1)
+      if (reply?.role === "assistant") reply.stopped = true
+      request.abort()
     },
 
     // Replaces the conversation, for example when a session is reopened.
