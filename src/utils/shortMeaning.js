@@ -52,7 +52,10 @@ const WORD_DICTIONARIES = [
   "مقاييس اللغة",
 ]
 
-const PROPHET_NAMES = new Set(Object.values(PROPHETS).map(withoutArticle))
+// إبراهيم is written إبرٰهيم and, in sura 2, إبرٰهم.
+const PROPHET_NAMES = new Set(
+  [...Object.values(PROPHETS), "إبرهيم", "إبرهم"].map(withoutArticle),
+)
 
 // When only the root is listed, لسان العرب and الوسيط open with its basic
 // sense (جنّ: ستر); modern dictionaries often open with a late, rare verb.

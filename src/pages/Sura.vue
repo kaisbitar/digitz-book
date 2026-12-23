@@ -2,18 +2,19 @@
   <v-container fluid class="main-column sura-page px-2">
     <div class="sura-stage">
       <SuraBoard
+        ref="board"
         :tabs="tabs"
         :suraName="suraName"
         :suraWithTashkeel="suraWithTashkeel"
         :versesBasics="versesBasics"
         :chartFreqSeries="chartFreqSeries"
-        @verseSelected="handleVerseSelectedOnTable"
+        @verseSelected="openVerse"
       />
       <transition name="verses-slide">
         <VerseDetails
-          v-if="showVerseDetails"
+          v-if="isVerseOpen"
           :inputText="targetTarteel"
-          @go-back="handleGoBack"
+          @go-back="closeVerse"
         />
       </transition>
     </div>
@@ -25,12 +26,10 @@ import { t } from "@/i18n"
 import { ref, computed, watch, onMounted } from "vue"
 import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
-import { useRouter } from "vue-router"
 import { getMushafChartOptions } from "@/assets/mushafChartOptions"
 import { prepareSuraData, prepareMushafData } from "@/utils/suraUtils"
-import { processSuraNavigation } from "@/router/utils"
+import { useSuraAddress } from "@/hooks/useSuraAddress"
 
-const router = useRouter()
 const props = defineProps(["suraInputText"])
 const store = useStore()
 const dataStore = useDataStore()
@@ -76,28 +75,10 @@ const fetchSuraDetails = async () => {
   // suraDetails.value = await store.getSuraDetails()
 }
 
-const showVerseDetails = computed(() => router.currentRoute.value.query.detail)
-
-const handleVerseSelectedOnTable = (verse) => {
-  const query = { ...router.currentRoute.value.query }
-  if (query.tarteel) {
-    verse.tarteel = query.tarteel
-  }
-
-  store.setTarget({
-    ...verse,
-  })
-
-  router.replace({
-    query: { ...router.currentRoute.value.query, detail: "true" },
-  })
-}
-
-const handleGoBack = () => {
-  const query = { ...router.currentRoute.value.query }
-  delete query.detail
-  router.replace({ query })
-}
+const board = ref(null)
+const { isVerseOpen, openVerse, closeVerse } = useSuraAddress({
+  onArrive: () => board.value?.scrollToActiveVerse(),
+})
 
 const isMobileView = computed(() => store.getVersesMobileView)
 
@@ -109,7 +90,7 @@ const tabs = computed(() => [
     activeIcon: "mdi-text-box",
   },
   {
-    title: t("تفصيل"),
+    title: t("الآيات"),
     name: "versesTab",
     icon: "mdi-view-list-outline",
     activeIcon: "mdi-view-list",
@@ -141,6 +122,8 @@ const tabs = computed(() => [
 ])
 
 const prepareData = () => {
+  // Runs again when the data has landed.
+  if (!oneQuranFile.value?.length || !tableQuranIndex.value?.length) return
   setSuraBasics()
   fetchSuraDetails()
   if (fileName.value === "000المصحف") {
@@ -173,28 +156,10 @@ const prepareData = () => {
 
 watch(fileName, prepareData)
 
-// The address decides which sura and verse is open. On a fresh load the Quran
-// data can land before or after this page mounts, so both paths apply it.
-const applyAddress = () => {
-  const route = router.currentRoute.value
-  if (route.name !== "sura" || !oneQuranFile.value?.length) return
-  processSuraNavigation(route)
-}
-
-watch(oneQuranFile, () => {
-  applyAddress()
-  prepareData()
-})
-
-// Back and forward between suras only change the params.
-watch(() => {
-  const { suraNumber, verseIndex } = router.currentRoute.value.params
-  return `${suraNumber}/${verseIndex}`
-}, applyAddress)
+watch(oneQuranFile, prepareData)
 
 onMounted(() => {
   store.setActiveRoute("sura")
-  applyAddress()
   prepareData()
 })
 </script>
@@ -221,12 +186,15 @@ onMounted(() => {
   height: 100%;
 }
 
-/* Covers the sura. Stays out of the flow so the sura keeps its full height. */
+/* Covers the sura and its tab bar. Stays out of the flow so the sura keeps its
+   full height. */
 .sura-stage > .verse-details-container {
   position: absolute;
-  inset: 0;
+  /* Over the page's side padding too: the tab bar reaches into it. */
+  inset: 0 -8px;
+  padding-inline: 8px;
   height: auto;
-  z-index: 2;
+  z-index: 5;
   background-color: rgb(var(--v-theme-background));
 }
 

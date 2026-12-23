@@ -14,7 +14,7 @@ export const useStore = defineStore("Quran", {
     },
     suras: {},
     versesMobileView: false,
-    activeSuraTab: "numberOfVerses",
+    activeSuraTab: "suraText",
     activeRoute: "search",
     chartFreqType: "words",
     wordMeanings: {},

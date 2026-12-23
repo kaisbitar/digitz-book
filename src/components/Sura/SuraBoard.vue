@@ -68,11 +68,11 @@
 import { t } from "@/i18n"
 import { useWindow } from "@/mixins/window"
 import { useStore } from "@/stores/appStore"
-import { useRouter } from "vue-router"
+import { useRoute } from "vue-router"
 import { useHideOnScroll } from "@/hooks/useHideOnScroll"
 import { createArabicPattern } from "@/utils/arabicUtils"
 
-const router = useRouter()
+const route = useRoute()
 const store = useStore()
 const props = defineProps({
   tabs: Array,
@@ -116,7 +116,6 @@ const targetNumberToQuran = computed(() => {
 })
 
 const onVerseSelected = (verse) => {
-  setTargetVerse(verse)
   emit("verseSelected", verse)
 }
 
@@ -139,8 +138,12 @@ const scrollToActiveVerse = () => {
   }
 }
 
+defineExpose({ scrollToActiveVerse })
+
 // Verses can render after mount, when the Quran data lands late.
 watch(() => props.versesBasics, scrollToActiveVerse, { flush: "post" })
+// The sura behind the verse view follows along, ready for when it closes.
+watch(targetNumberToQuran, () => route.query.detail && scrollToActiveVerse(), { flush: "post" })
 
 const updateActiveTab = (value) => {
   store.setActiveSuraTab(value)
@@ -149,20 +152,9 @@ const updateActiveTab = (value) => {
 const currentIndex = ref(0)
 const handleClickUp = () => {
   setVerse("up")
-  setRoute()
 }
 const handleClickDown = () => {
   setVerse("down")
-  setRoute()
-}
-const setRoute = () => {
-  const query = { ...router.currentRoute.value.query }
-  const verse = filteredVerses.value[currentIndex.value]
-  if (!verse) return
-  router.push({
-    path: `/sura/${verse.suraNumber}/${verse.verseIndex}`,
-    query,
-  })
 }
 const setVerse = (direction) => {
   scrollToActiveVerse()
@@ -194,7 +186,6 @@ const onEnter = (value) => {
     return
   }
   setVerse("down")
-  setRoute()
 }
 
 const onInput = (value) => {
@@ -202,8 +193,9 @@ const onInput = (value) => {
   searchBtnText.value = value || `${t("ترتيل")} ${props.suraName}`
   currentIndex.value = -1
   setTimeout(() => {
-    setVerse("down")
-    setRoute()
+    // Without a match the verse stays, and the word is still the one searched.
+    if (filteredVerses.value.length) setVerse("down")
+    else store.setTarget({ ...store.getTarget, tarteel: inputText.value })
   }, 100)
 }
 

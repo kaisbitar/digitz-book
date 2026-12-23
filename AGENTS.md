@@ -112,6 +112,17 @@ as the hidden basis of its own answer.
   The sura text finds the word under the pointer (`src/utils/wordAtPoint.js`)
   instead of wrapping each word in an element, so its layout never changes.
 
+## Reading a sura and a verse
+
+- The address always names the verse on screen (`src/hooks/useSuraAddress.js`).
+  Change the verse with `store.setTarget`; the address follows. To go to another
+  sura or page, use the router; the verse follows. Never do both.
+- The verse view is the same address with `?detail=true`. It covers the sura and
+  its tab bar, has one way back (also Back and Escape), and returns to the verse
+  the reader went on to.
+- Two gestures in the text: a click opens the word summary; a double click, the
+  verse number or Enter opens the verse view.
+
 ## Dictionaries
 
 - **معجم مقاييس اللغة** by Ibn Faris (d. 395 AH) is the main one: it states the

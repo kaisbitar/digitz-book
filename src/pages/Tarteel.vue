@@ -167,11 +167,6 @@ const { paginatedItems, handleInfiniteScroll, isLoading } =
   )
 
 const handleSelectedVerse = (verse, tarteel) => {
-  const query = {
-    ...router.currentRoute.value.query,
-    tarteel,
-  }
-  delete query.view
   store.setActiveSuraTab("suraText")
   store.setTarget({
     ...verse,
@@ -181,7 +176,7 @@ const handleSelectedVerse = (verse, tarteel) => {
     path: `/sura/${verse.fileName.replace(/[ء-٩]/g, "").replace(/\s/g, "")}/${
       verse.verseIndex
     }`,
-    query,
+    query: tarteel ? { tarteel } : {},
   })
 }
 

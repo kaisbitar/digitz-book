@@ -79,7 +79,6 @@ import { useRouter } from "vue-router"
 import { useDisplay } from "vuetify"
 import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
-import { processSuraNavigation } from "@/router/utils"
 import { buildPassages, loadAllContextRows, THEMES } from "@/assets/suraContexts"
 import { ADDRESSEES, loadMentions, PROPHETS, threadMentions } from "@/assets/contextMentions"
 
@@ -196,8 +195,8 @@ const total = computed(() => {
 
 const goTo = async (suraNumber, verseIndex) => {
   emit("update:modelValue", false)
-  const to = { params: { suraNumber, verseIndex }, query: {} }
-  await processSuraNavigation(to)
+  const { tarteel } = store.getTarget
+  const to = { params: { suraNumber, verseIndex }, query: tarteel ? { tarteel } : {} }
   store.setActiveSuraTab("suraText")
   await router.push({ name: "sura", ...to })
   // The text tab may already be open, so nothing else scrolls to the verse.

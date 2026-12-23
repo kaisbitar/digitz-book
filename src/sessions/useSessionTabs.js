@@ -26,8 +26,6 @@ export function useSessionTabs() {
   const show = async (tab) => {
     if (tab.kind === "sura") {
       app.setActiveSuraTab(tab.view)
-      // The searched word stays marked in its own tab only.
-      app.$patch({ target: { tarteel: tab.word } })
       if (tab.view === "suraText" && tab.scroll != null) restoreScroll(SURA_SCROLLER, tab.scroll)
       const query = {}
       if (tab.word) query.tarteel = tab.word

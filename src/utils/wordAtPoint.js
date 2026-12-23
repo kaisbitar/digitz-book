@@ -9,6 +9,8 @@ const caretAt = (x, y) => {
   return range && { node: range.startContainer, offset: range.startOffset }
 }
 
+const GAP = 12
+
 // A range over characters of an element, across highlighted parts.
 const rangeOf = (element, start, end) => {
   const range = document.createRange()
@@ -49,10 +51,11 @@ export const wordAtPoint = (x, y, selector = ".verse-content") => {
   const range = word && rangeOf(verse, start, end)
   if (!range) return null
 
-  // The caret snaps to the nearest text: the point must be on the word itself.
+  // The caret snaps to the nearest text, however far: the point must be on the
+  // word, or in the gap beside it, which is wide in a justified line.
   const rect = [...range.getClientRects()].find(
     (box) =>
-      x >= box.left - 3 && x <= box.right + 3 && y >= box.top - 6 && y <= box.bottom + 6,
+      x >= box.left - GAP && x <= box.right + GAP && y >= box.top - 8 && y <= box.bottom + 8,
   )
   return rect ? { word, verse, range, rect } : null
 }
