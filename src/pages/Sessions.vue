@@ -1,6 +1,6 @@
 <!-- Study sessions: start, reopen, rename, delete and search by title. -->
 <template>
-  <div class="sessions-page overflow-y-auto h-100">
+  <div class="sessions-page overflow-y-auto">
     <v-container style="max-width: 760px">
       <div class="d-flex flex-wrap align-center ga-2 mb-1">
         <h1 class="text-h5">{{ t("الجلسات") }}</h1>
@@ -222,3 +222,12 @@ const remove = async () => {
   deleting.value = null
 }
 </script>
+
+<style scoped>
+/* The window never scrolls (App.vue), so this page scrolls inside itself.
+   dvh, not vh: on a phone 100vh reaches behind the browser toolbar. */
+.sessions-page {
+  height: calc(100vh - var(--v-layout-top));
+  height: calc(100dvh - var(--v-layout-top));
+}
+</style>
