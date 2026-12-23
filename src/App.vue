@@ -8,7 +8,6 @@
 <script setup>
 import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
-import { useAuthStore } from "@/stores/authStore"
 import { useDisplay, useTheme } from "vuetify"
 import SessionEnded from "@/components/Sessions/SessionEnded.vue"
 import { useSessionRecorder } from "@/sessions/useSessionRecorder"
@@ -16,17 +15,11 @@ const display = useDisplay()
 const theme = useTheme()
 
 const store = useStore()
-const authStore = useAuthStore()
 const dataStore = useDataStore()
 useSessionRecorder()
 
 // The saved theme applies from the first paint, on every page. The theme menu
 // only changes the setting.
-watch(
-  () => authStore.isAuthenticated && authStore.userSettings?.preferences?.theme,
-  (saved) => saved && store.setTheme(saved),
-  { immediate: true },
-)
 watch(
   () => store.getCurrentTheme,
   (name) => (theme.global.name.value = name in theme.themes.value ? name : "light"),

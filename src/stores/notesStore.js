@@ -1,147 +1,52 @@
+// The reader's notes on words, one per word. They are kept in this browser, for
+// each account apart, and shown only after login.
 import { defineStore } from "pinia"
-import { supabase } from "@/config/supabase"
 import { useAuthStore } from "@/stores/authStore"
 
 export const useNotesStore = defineStore("notes", {
   state: () => ({
+    // { email: [{ id, word, note, created_at, updated_at }] }
+    byAccount: {},
+    // Notes saved before accounts were kept apart.
     notes: [],
-    loading: false,
-    error: null,
   }),
 
   persist: {
     key: "NotesStore",
     storage: localStorage,
-    pick: ["notes"],
   },
 
   getters: {
-    getNoteByWord: (state) => (word) => {
-      return state.notes.find((note) => note.word === word)
-    },
-    hasNotes: (state) => state.notes.length > 0,
-    getNotesHistoryForWord: (state) => (word) => {
-      return state.notes
-        .filter((note) => note.word === word)
-        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+    mine: (state) => state.byAccount[useAuthStore().email] || [],
+    getNoteByWord() {
+      return (word) => this.mine.find((note) => note.word === word)
     },
   },
 
   actions: {
-    async addNote(word, note) {
-      const authStore = useAuthStore()
-      if (!authStore.user) throw new Error("User must be logged in")
-
-      try {
-        const { data, error } = await supabase
-          .from("user_notes")
-          .insert([
-            {
-              word,
-              note,
-              user_id: authStore.user.id,
-            },
-          ])
-          .select()
-          .single()
-
-        if (error) throw error
-        this.notes.push(data)
-        return data
-      } catch (error) {
-        console.error("Error adding note:", error)
-        throw error
-      }
+    // The first account to log in on this browser takes over the older notes.
+    adopt() {
+      const { email } = useAuthStore()
+      if (!email || !this.notes.length) return
+      const known = new Set(this.mine.map((note) => note.word))
+      this.byAccount[email] = [...this.mine, ...this.notes.filter((n) => !known.has(n.word))]
+      this.notes = []
     },
 
-    async loadUserNotes() {
-      const authStore = useAuthStore()
-      if (!authStore.user) return
-
-      try {
-        const { data, error } = await supabase
-          .from("user_notes")
-          .select()
-          .eq("user_id", authStore.user.id)
-
-        if (error) throw error
-        this.notes = data
-      } catch (error) {
-        console.error("Error loading notes:", error)
-        throw error
-      }
+    save(word, text) {
+      const { email } = useAuthStore()
+      if (!email) return
+      const now = new Date().toISOString()
+      const old = this.getNoteByWord(word)
+      const note = old
+        ? { ...old, note: text, updated_at: now }
+        : { id: `${Date.now()}`, word, note: text, created_at: now, updated_at: now }
+      this.byAccount[email] = [note, ...this.mine.filter((item) => item.word !== word)]
     },
 
-    async getNoteForWord(word) {
-      const localNote = this.getNoteByWord(word)
-      if (localNote) return localNote
-
-      const authStore = useAuthStore()
-      if (!authStore.user) return null
-      try {
-        const { data, error } = await supabase
-          .from("user_notes")
-          .select("*")
-          .eq("user_id", authStore.user.id)
-          .eq("word", word)
-          .maybeSingle()
-
-        if (error) throw error
-        if (data) this.notes.push(data)
-        return data
-      } catch (error) {
-        console.error("Error fetching note:", error)
-        return null
-      }
-    },
-
-    async updateNote(word, note) {
-      const authStore = useAuthStore()
-      if (!authStore.user) throw new Error("User must be logged in")
-
-      try {
-        const { data, error } = await supabase
-          .from("user_notes")
-          .update({ note })
-          .eq("word", word)
-          .eq("user_id", authStore.user.id)
-          .select()
-          .single()
-
-        if (error) throw error
-
-        // Update local store
-        const index = this.notes.findIndex((n) => n.word === word)
-        if (index !== -1) {
-          this.notes[index] = data
-        }
-
-        return data
-      } catch (error) {
-        console.error("Error updating note:", error)
-        throw error
-      }
-    },
-
-    async deleteNote(word) {
-      const authStore = useAuthStore()
-      if (!authStore.user) throw new Error("User must be logged in")
-
-      try {
-        const { error } = await supabase
-          .from("user_notes")
-          .delete()
-          .eq("word", word)
-          .eq("user_id", authStore.user.id)
-
-        if (error) throw error
-
-        // Update local store
-        this.notes = this.notes.filter((note) => note.word !== word)
-      } catch (error) {
-        console.error("Error deleting note:", error)
-        throw error
-      }
+    remove(word) {
+      const { email } = useAuthStore()
+      if (email) this.byAccount[email] = this.mine.filter((note) => note.word !== word)
     },
   },
 })

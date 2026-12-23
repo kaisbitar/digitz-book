@@ -4,6 +4,12 @@ Draft for Kais, 22 December 2026 (issues #61, #62, #63, #64). Written by an AI
 agent from reading the code. Nothing was changed in the live Supabase project,
 and login was not tried with a real account.
 
+> **Update, 23 December 2026:** the Supabase address in our settings does not
+> exist any more, so login and cloud notes had stopped working. Login now lives in
+> our API (accounts made on the server, no sign-up), and notes and sessions are kept
+> in the browser for each account. The problems 1 to 6 below are about the old
+> Supabase login, which was removed. Syncing between devices is still open.
+
 ## What we have
 
 - **API:** Express. It serves the Quran and dictionaries from files. No database,

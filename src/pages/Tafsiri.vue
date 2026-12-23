@@ -6,16 +6,16 @@
           <v-card-title class="text-h4">
             {{ t('تدبري') }}
             <v-chip class="mr-2" color="primary" size="small">
-              {{ notesStore.notes.length }}
+              {{ notesStore.mine.length }}
             </v-chip>
           </v-card-title>
 
-          <v-card-text v-if="loading">
-            <v-progress-linear indeterminate></v-progress-linear>
+          <v-card-text v-if="!auth.isAuthenticated">
+            <LoginNotice>{{ t("ملاحظاتك متاحة بعد تسجيل الدخول.") }}</LoginNotice>
           </v-card-text>
 
           <v-card-text
-            v-else-if="!notesStore.hasNotes"
+            v-else-if="!notesStore.mine.length"
             class="text-center pa-8"
           >
             <v-icon size="64" color="grey">mdi-note-outline</v-icon>
@@ -30,7 +30,7 @@
           <template v-else>
             <v-list class="tafsiri-board-overflow">
               <v-list-item
-                v-for="note in notesStore.notes"
+                v-for="note in notesStore.mine"
                 :key="note.id"
                 @click="editNote(note)"
                 :ripple="true"
@@ -73,23 +73,16 @@
 
 <script setup>
 import { t } from "@/i18n"
-import { ref, onMounted, watch } from "vue"
+import { ref, watch } from "vue"
+import { useAuthStore } from "@/stores/authStore"
 import { useNotesStore } from "@/stores/notesStore"
+import LoginNotice from "@/components/Auth/LoginNotice.vue"
 import UserNote from "@/components/UserNote.vue"
 
+const auth = useAuthStore()
 const notesStore = useNotesStore()
-const loading = ref(false)
 const editDialog = ref(false)
 const selectedNote = ref(null)
-
-onMounted(async () => {
-  loading.value = true
-  try {
-    await notesStore.loadUserNotes()
-  } finally {
-    loading.value = false
-  }
-})
 
 const truncateText = (text, length) => {
   if (text.length <= length) return text
@@ -101,14 +94,8 @@ const editNote = (note) => {
   editDialog.value = true
 }
 
-const confirmDelete = async (note) => {
-  if (confirm(t("هل أنت متأكد من حذف هذه الملاحظة؟"))) {
-    try {
-      await notesStore.deleteNote(note.word)
-    } catch (error) {
-      console.error("Error deleting note:", error)
-    }
-  }
+const confirmDelete = (note) => {
+  if (confirm(t("هل أنت متأكد من حذف هذه الملاحظة؟"))) notesStore.remove(note.word)
 }
 
 watch(editDialog, (isOpen) => {

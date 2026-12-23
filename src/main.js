@@ -16,7 +16,8 @@ import { createApp } from 'vue'
 
 // Remove legacy keys from the old persist config. The full Quran is no
 // longer cached in localStorage (it broke the mobile quota; it refetches).
-for (const key of ['data', 'Quran', 'quran-data-store']) {
+// 'auth-store' is the login from before our own API had one.
+for (const key of ['data', 'Quran', 'quran-data-store', 'auth-store']) {
   localStorage.removeItem(key)
 }
 

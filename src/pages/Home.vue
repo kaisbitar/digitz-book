@@ -2,6 +2,7 @@
   <div class="home">
     <div class="lang">
       <LanguageSwitch />
+      <AccountMenu />
     </div>
 
     <div class="content">
@@ -85,6 +86,7 @@ import { ref } from "vue"
 import { useRouter } from "vue-router"
 import { t } from "@/i18n"
 import SearchBar from "@/components/SearchBar.vue"
+import AccountMenu from "@/components/Auth/AccountMenu.vue"
 import LanguageSwitch from "@/components/App/LanguageSwitch.vue"
 
 const router = useRouter()
@@ -133,6 +135,7 @@ const tools = [
 }
 .lang {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
 }
 .content {

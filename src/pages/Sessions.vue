@@ -10,9 +10,14 @@
         </v-btn>
       </div>
       <p class="text-body-2 text-medium-emphasis mb-2">
-        {{ t("تبدأ الجلسة وحدها حين تبحث أو تفتح سورة أو تسأل، وتنتهي بعد 30 دقيقة دون نشاط. تُحفظ في هذا المتصفح وحده، ويراها كل من يستخدمه.") }}
+        {{ t("تبدأ الجلسة وحدها حين تبحث أو تفتح سورة أو تسأل، وتنتهي بعد 30 دقيقة دون نشاط.") }}
+        <template v-if="auth.isAuthenticated">{{ t("تُحفظ في هذا المتصفح وحده.") }}</template>
       </p>
+      <LoginNotice v-if="!auth.isAuthenticated" class="mb-2">
+        {{ t("لا يُحفظ شيء الآن: تبقى جلستك حتى تغلق الصفحة. سجّل الدخول لحفظها.") }}
+      </LoginNotice>
       <v-switch
+        v-else
         :model-value="store.enabled"
         :label="t('احفظ جلساتي')"
         color="primary"
@@ -163,16 +168,19 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 import { useRouter } from "vue-router"
+import LoginNotice from "@/components/Auth/LoginNotice.vue"
 import SessionsOverview from "@/components/Sessions/SessionsOverview.vue"
 import { comma, t } from "@/i18n"
 import { dateTime, duration, number } from "@/sessions/format"
 import { activeTime } from "@/sessions/rules.mjs"
 import { useSessionTabs } from "@/sessions/useSessionTabs"
+import { useAuthStore } from "@/stores/authStore"
 import { sessionTitle, useSessionStore } from "@/stores/sessionStore"
 
 const PAGE = 20
 
 const router = useRouter()
+const auth = useAuthStore()
 const store = useSessionStore()
 const { resume } = useSessionTabs()
 

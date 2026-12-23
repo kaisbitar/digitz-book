@@ -1,5 +1,4 @@
 import { defineStore } from "pinia"
-import { useAuthStore } from "@/stores/authStore"
 
 export const useStore = defineStore("Quran", {
   state: () => ({
@@ -129,25 +128,10 @@ export const useStore = defineStore("Quran", {
     setIndexDrawer(value) {
       this.indexDrawer = value
     },
-    // Applies a theme without writing it back to the account.
-    setTheme(theme) {
-      this.userPreferences = { ...this.userPreferences, theme }
-    },
-    async updatePreferences(preferences) {
+    updatePreferences(preferences) {
       this.userPreferences = {
         ...this.userPreferences,
         ...preferences,
-      }
-
-      const authStore = useAuthStore()
-      if (authStore.isAuthenticated) {
-        try {
-          await authStore.updateUserSettings({
-            preferences: this.userPreferences,
-          })
-        } catch (error) {
-          console.error("Failed to sync preferences with database:", error)
-        }
       }
     },
   },

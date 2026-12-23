@@ -8,57 +8,38 @@
         </template>
       </v-app-bar>
 
-      <v-main>
+      <v-main class="bg-background">
         <v-container fluid class="fill-height pa-0">
           <v-row no-gutters style="height: 100%">
-            <v-col cols="6" class="border-r bg-white">
-              <v-card flat>
-                <WordMeaning
-                  :word="word"
-                  class="px-4 chat-meaning-overflow"
-                  :isWordMeaningOpen="true"
-                  @meaningItemClick="handleMeaningItemClick"
-                />
-              </v-card>
+            <v-col cols="12" md="6" class="border-e">
+              <WordMeaning
+                :word="word"
+                class="px-4 chat-meaning-overflow"
+                :isWordMeaningOpen="true"
+                @meaningItemClick="handleMeaningItemClick"
+              />
             </v-col>
 
-            <v-col cols="6" class="border-l bg-white">
-              <v-card class="pa-4">
-                <v-card-subtitle>{{ t('الملاحظات السابقة') }}</v-card-subtitle>
-                <v-card-item
-                  v-for="note in previousNotes"
-                  :key="note.id"
-                  :subtitle="note.note"
-                  :prepend-icon="'mdi-note-text'"
-                >
-                  <template v-slot:title>
-                    {{ formatDate(note.created_at) }}
-                  </template>
-                </v-card-item>
+            <v-col cols="12" md="6" class="pa-4" order="first" order-md="last">
+              <LoginNotice v-if="!auth.isAuthenticated">
+                {{ t("ملاحظاتك متاحة بعد تسجيل الدخول.") }}
+              </LoginNotice>
+              <template v-else>
                 <v-textarea
                   v-model="noteText"
                   :label="t('أضف ملاحظتك')"
                   rows="4"
+                  max-rows="16"
                   auto-grow
-                  :loading="loading"
-                ></v-textarea>
-                <v-col cols="4">
-                  <v-btn
-                    color="primary"
-                    block
-                    @click="saveNote"
-                    :loading="loading"
-                    class="mb-2"
-                  >
-                    {{ noteText ? t('تحديث') : t('حفظ') }}
-                  </v-btn>
-                </v-col>
-              </v-card>
+                />
+                <v-btn color="primary" :disabled="!noteText.trim()" @click="saveNote">
+                  {{ currentNote ? t('تحديث') : t('حفظ') }}
+                </v-btn>
+                <span v-if="currentNote" class="text-caption text-medium-emphasis ms-3">
+                  {{ day(currentNote.updated_at || currentNote.created_at) }}
+                </span>
+              </template>
             </v-col>
-
-            <!-- <v-col cols="3">
-              <UserChat :word="word" />
-            </v-col> -->
           </v-row>
         </v-container>
       </v-main>
@@ -67,10 +48,11 @@
 </template>
 
 <script setup>
-import { t } from "@/i18n"
-import { ref, computed, onMounted, watch } from "vue"
+import { locale, t } from "@/i18n"
+import { ref, computed, watch } from "vue"
+import { useAuthStore } from "@/stores/authStore"
 import { useNotesStore } from "@/stores/notesStore"
-import UserChat from "./UserChat.vue"
+import LoginNotice from "@/components/Auth/LoginNotice.vue"
 
 const props = defineProps({
   word: {
@@ -81,75 +63,32 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-  verses: {
-    type: Array,
-    default: [],
-  },
 })
 
 const emit = defineEmits(["update:modelValue"])
 
-const isWordMeaningOpen = ref(false)
 const isOpen = computed({
   get: () => props.modelValue,
   set: (value) => emit("update:modelValue", value),
 })
 
+const auth = useAuthStore()
 const notesStore = useNotesStore()
-const loading = ref(false)
-
 const currentNote = computed(() => notesStore.getNoteByWord(props.word))
-
 const noteText = ref("")
 
 watch(
-  currentNote,
-  (newNote) => {
-    if (newNote) {
-      noteText.value = newNote.note
-    } else {
-      noteText.value = ""
-    }
-  },
-  { immediate: true }
+  () => [props.word, currentNote.value],
+  () => (noteText.value = currentNote.value?.note || ""),
+  { immediate: true },
 )
 
-const saveNote = async () => {
-  if (!noteText.value.trim()) return
-
-  loading.value = true
-  try {
-    if (currentNote.value) {
-      await notesStore.updateNote(props.word, noteText.value.trim())
-    } else {
-      await notesStore.addNote(props.word, noteText.value.trim())
-    }
-    isOpen.value = false
-  } catch (error) {
-    console.error("Failed to save note:", error)
-  } finally {
-    loading.value = false
-  }
+const saveNote = () => {
+  notesStore.save(props.word, noteText.value.trim())
+  isOpen.value = false
 }
 
-onMounted(async () => {
-  loading.value = true
-  try {
-    await notesStore.getNoteForWord(props.word)
-  } catch (error) {
-    console.error("Failed to load note:", error)
-  } finally {
-    loading.value = false
-  }
-})
-
-const previousNotes = computed(() =>
-  notesStore.getNotesHistoryForWord(props.word)
-)
-
-const formatDate = (date) => {
-  return new Date(date).toLocaleDateString("EN")
-}
+const day = (date) => new Date(date).toLocaleDateString(locale === "en" ? "en-GB" : "ar")
 
 const handleMeaningItemClick = (item) => {
   const meaningText = `${item.word}: ${item.meaning} (${item.dictionary})`

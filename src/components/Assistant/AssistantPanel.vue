@@ -3,7 +3,10 @@
   API. Without a key there, it says so and shows no answer.
 -->
 <template>
-  <div class="assistant d-flex flex-column h-100">
+  <div v-if="!auth.isAuthenticated" class="pa-3">
+    <LoginNotice>{{ t("المساعد متاح بعد تسجيل الدخول.") }}</LoginNotice>
+  </div>
+  <div v-else class="assistant d-flex flex-column h-100">
     <div ref="scroller" class="flex-grow-1 overflow-y-auto pa-3 d-flex flex-column ga-3">
       <v-alert
         v-if="store.connected === false"
@@ -139,6 +142,8 @@
 import { computed, nextTick, onMounted, ref, watch } from "vue"
 import { t } from "@/i18n"
 import { useAssistantStore } from "@/stores/assistantStore"
+import { useAuthStore } from "@/stores/authStore"
+import LoginNotice from "@/components/Auth/LoginNotice.vue"
 import AssistantAnswer from "@/components/Assistant/AssistantAnswer.vue"
 
 // The server's default limit (AI_MAX_QUESTION_CHARS).
@@ -148,6 +153,7 @@ const MAX_QUESTION = 1000
 const props = defineProps({ word: { type: String, default: "" } })
 
 const store = useAssistantStore()
+const auth = useAuthStore()
 const draft = ref("")
 const scroller = ref(null)
 
