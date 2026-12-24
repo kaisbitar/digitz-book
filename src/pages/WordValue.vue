@@ -1,5 +1,5 @@
 <template>
-  <v-container class="word-value-page py-4 pb-16" fluid>
+  <v-container class="word-value-page page-scroll py-4 pb-16" fluid>
     <v-row justify="center">
       <v-col cols="12" lg="10" xl="8">
         <!-- Header -->
@@ -48,11 +48,11 @@
                       @input="calculateAll"
                     />
 
-                    <div class="d-flex gap-2">
+                    <div class="d-flex ga-2">
                       <v-btn
                         color="primary"
                         size="large"
-                        block
+                        class="flex-grow-1"
                         @click="calculateAll"
                         :disabled="!inputText.trim()"
                       >
@@ -64,6 +64,7 @@
                         size="large"
                         @click="clearInput"
                         :disabled="!inputText"
+                        :aria-label="t('امسح')"
                       >
                         <v-icon>mdi-close</v-icon>
                       </v-btn>
@@ -319,7 +320,7 @@
                     </v-chip>
                   </template>
                   <template v-slot:item.words="{ item }">
-                    <div class="d-flex flex-wrap gap-2 py-2 pills-container">
+                    <div class="d-flex flex-wrap ga-2 py-2 pills-container">
                       <v-chip
                         v-for="(word, idx) in item.words.slice(0, 10)"
                         :key="idx"
@@ -369,7 +370,7 @@
                     <span class="text-h6">{{ item.word }}</span>
                   </template>
                   <template v-slot:item.matchingWords="{ item }">
-                    <div class="d-flex flex-wrap gap-1">
+                    <div class="d-flex flex-wrap ga-1">
                       <v-chip
                         v-for="(match, idx) in item.matchingWords.slice(0, 5)"
                         :key="idx"
@@ -425,6 +426,7 @@
 </template>
 
 <script setup>
+import { holds } from "@/utils/looseText"
 import { t } from "@/i18n"
 import { ref, computed, onMounted } from "vue"
 import { useDataStore } from "@/stores/dataStore"
@@ -536,9 +538,10 @@ const filteredGroupedData = computed(() => {
   const query = searchQuery.value.trim()
   const numQuery = parseInt(query)
 
+  const isWanted = holds(query)
   return data.filter((item) => {
-    if (!isNaN(numQuery) && item.value === numQuery) return true
-    return item.words.some((w) => w.text.includes(query))
+    if (!isNaN(numQuery)) return item.value === numQuery
+    return item.words.some((w) => isWanted(w.text))
   })
 })
 
@@ -557,9 +560,10 @@ const filteredFlatData = computed(() => {
   const query = searchQuery.value.trim()
   const numQuery = parseInt(query)
 
+  const isWanted = holds(query)
   return data.filter((item) => {
-    if (!isNaN(numQuery) && item.value === numQuery) return true
-    return item.word.includes(query)
+    if (!isNaN(numQuery)) return item.value === numQuery
+    return isWanted(item.word)
   })
 })
 
@@ -689,12 +693,6 @@ onMounted(() => {
 </script>
 
 <style>
-.word-value-page {
-  height: calc(100vh - 64px);
-  overflow-y: auto !important;
-  overflow-x: hidden;
-}
-
 .word-value-table .v-data-table__td {
   font-family: "Almarai", sans-serif;
 }

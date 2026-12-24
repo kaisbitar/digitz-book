@@ -5,7 +5,6 @@
         ref="board"
         :tabs="tabs"
         :suraName="suraName"
-        :suraWithTashkeel="suraWithTashkeel"
         :versesBasics="versesBasics"
         :chartFreqSeries="chartFreqSeries"
         @verseSelected="openVerse"
@@ -24,6 +23,7 @@
 <script setup>
 import { t } from "@/i18n"
 import { ref, computed, watch, onMounted } from "vue"
+import { useRoute } from "vue-router"
 import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
 import { getMushafChartOptions } from "@/assets/mushafChartOptions"
@@ -31,10 +31,10 @@ import { prepareSuraData, prepareMushafData } from "@/utils/suraUtils"
 import { useSuraAddress } from "@/hooks/useSuraAddress"
 
 const props = defineProps(["suraInputText"])
+const route = useRoute()
 const store = useStore()
 const dataStore = useDataStore()
 
-const suraWithTashkeel = ref([])
 const startIndex = ref(null)
 const endIndex = ref(null)
 const suraTextArray = ref([])
@@ -64,7 +64,6 @@ const chartFreqSeries = computed(() =>
 )
 
 const oneQuranFile = computed(() => dataStore.getOneQuranFile)
-const allVersesWithTashkeel = computed(() => dataStore.getAllVersesWithTashkeel)
 
 const setSuraBasics = () => {
   startIndex.value = suraKeyValues.value.verseNumberToQuran - 1
@@ -136,7 +135,6 @@ const prepareData = () => {
       wordsSeries,
       tableQuranIndex,
     })
-    suraWithTashkeel.value = allVersesWithTashkeel.value
     return
   }
   prepareSuraData({
@@ -148,13 +146,18 @@ const prepareData = () => {
     letterSeries,
     wordsSeries,
   })
-  suraWithTashkeel.value = allVersesWithTashkeel.value.slice(
-    startIndex.value,
-    endIndex.value,
-  )
 }
 
 watch(fileName, prepareData)
+
+// For "continue reading" on the start page.
+watch(
+  () => [route.name, suraNumber.value, targetVerseIndex.value],
+  ([page, sura, verse]) => {
+    if (page === "sura" && sura) store.setLastRead({ sura, name: suraName.value, verse: Number(verse) || 1 })
+  },
+  { immediate: true },
+)
 
 watch(oneQuranFile, prepareData)
 
@@ -182,6 +185,8 @@ onMounted(() => {
 }
 
 .sura-stage {
+  /* Keeps the title's negative margin inside, so the stage ends at the screen. */
+  display: flow-root;
   position: relative;
   height: 100%;
 }
@@ -191,7 +196,7 @@ onMounted(() => {
 .sura-stage > .verse-details-container {
   position: absolute;
   /* Over the page's side padding too: the tab bar reaches into it. */
-  inset: 0 -8px;
+  inset: -12px -8px 0;
   padding-inline: 8px;
   height: auto;
   z-index: 5;

@@ -2,14 +2,22 @@
   <v-app>
     <router-view />
     <SessionEnded />
+    <v-snackbar :model-value="dataStore.loadFailed || dataStore.pageFailed" :timeout="-1" location="top" color="error">
+      {{ dataStore.pageFailed ? t("تعذّر تحميل الصفحة. تحقّق من اتصالك.") : t("تعذّر تحميل النص. تحقّق من اتصالك.") }}
+      <template #actions>
+        <v-btn variant="text" @click="tryAgain">{{ t("أعد المحاولة") }}</v-btn>
+      </template>
+    </v-snackbar>
   </v-app>
 </template>
 
 <script setup>
+import { t } from "@/i18n"
 import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
 import { useDisplay, useTheme } from "vuetify"
 import SessionEnded from "@/components/Sessions/SessionEnded.vue"
+import { usePageTitle } from "@/hooks/usePageTitle"
 import { useSessionRecorder } from "@/sessions/useSessionRecorder"
 const display = useDisplay()
 const theme = useTheme()
@@ -17,6 +25,7 @@ const theme = useTheme()
 const store = useStore()
 const dataStore = useDataStore()
 useSessionRecorder()
+usePageTitle()
 
 // The saved theme applies from the first paint, on every page. The theme menu
 // only changes the setting.
@@ -29,6 +38,9 @@ watch(
 const getTheData = async () => {
   await dataStore.getQuranData()
 }
+
+// A page that is missing needs the whole app again.
+const tryAgain = () => (dataStore.pageFailed ? location.reload() : getTheData())
 
 const isMobile = computed(() => {
   return display.xs.value
@@ -53,6 +65,15 @@ html {
   position: relative;
 }
 
+/* The window never scrolls, so a page scrolls inside itself. dvh, not vh: on a
+   phone 100vh reaches behind the browser toolbar. */
+.page-scroll {
+  height: calc(100vh - var(--v-layout-top, 0px));
+  height: calc(100dvh - var(--v-layout-top, 0px));
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
 .sura-chart-overflow {
   height: calc(100vh - 100px);
   overflow: auto;
@@ -72,8 +93,27 @@ html {
 .text-sm-h5,
 .text-sm-h3,
 .text-h4,
-.text-subtitle-1 {
+.text-subtitle-1,
+.text-subtitle-2,
+.text-body-1,
+.text-body-2,
+.text-overline {
   font-family: $body-font-family !important;
+}
+
+input::placeholder {
+  text-overflow: ellipsis;
+}
+
+/* English buttons in normal letters, as in the rest of the app. */
+.v-btn {
+  text-transform: none !important;
+}
+
+/* The charts bring one dark grey for both themes. */
+.apexcharts-xaxis-label,
+.apexcharts-xaxis-title-text {
+  fill: rgba(var(--v-theme-on-surface), 0.75) !important;
 }
 
 .v-table--density-default {
@@ -90,7 +130,7 @@ html {
 }
 
 .highlight-match {
-  color: rgb(var(--v-theme-on-highlight));
+  color: rgb(var(--v-theme-on-match));
   background: rgb(var(--v-theme-match)) !important;
 }
 
@@ -98,6 +138,7 @@ html {
 .active-verse-table .highlight-match,
 .active-word-card-item .highlight-match,
 .selected-verse .highlight-match {
+  color: rgb(var(--v-theme-on-highlight));
   background: rgb(var(--v-theme-highlight)) !important;
 }
 

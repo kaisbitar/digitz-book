@@ -2,11 +2,11 @@
   <v-navigation-drawer
     :model-value="drawerState"
     @update:model-value="updateDrawerState"
-    :width="550"
+    :width="display.xs.value ? 340 : 550"
     :location="'left'"
   >
     <v-toolbar dark>
-      <div class="sura-index-search mr-3">
+      <div class="sura-index-search ms-3">
         <AppInputField
           variant="outlined"
           bg-color="surface"
@@ -30,7 +30,7 @@
       :fieldPlaceHolder="t('السور')"
       :activeItemKey="targetedFileName"
       :dimFileNames="matchingSuras"
-      :tableHeight="'calc(100vh - 64px - 48px - 8px)'"
+      :tableHeight="'calc(100dvh - var(--v-layout-top, 56px) - 64px - 8px)'"
       @rowClicked="handleSelectedSura"
     />
   </v-navigation-drawer>
@@ -63,14 +63,16 @@ const updateDrawerState = (value) => {
 }
 
 const indexData = computed(() => dataStore.getQuranIndex)
-const indexHeaders = ref([
+// A phone has room for the name and the first counts.
+const indexHeaders = computed(() => (display.xs.value ? allHeaders.slice(0, 4) : allHeaders))
+const allHeaders = [
   { title: t("رقم"), key: "index" }, //Must be called index
   { title: t("السورة"), key: "suraName" },
   { title: t("الآيات"), key: "numberOfVerses" },
   { title: t("كلمات"), key: "numberOfWords" },
   { title: t("حروف"), key: "numberOfLetters" },
   { title: t("مصحف"), key: "verseNumberToQuran" },
-])
+]
 const QuranOneFile = computed(() => dataStore.getOneQuranFile)
 const activeRoute = computed(() => router.currentRoute.value.name)
 const targetedFileName = computed(() => {
@@ -119,6 +121,7 @@ const verseForSura = (fileName) => {
 
 const handleSelectedSura = async (sura) => {
   if (isMobile.value) store.setIndexDrawer(false)
+  updateSearchValue("")
   if (sura.fileName === "000المصحف") {
     store.setTarget({ fileName: "000المصحف" })
     if (activeRoute.value !== "sura") router.push({ name: "sura" })
@@ -135,7 +138,7 @@ const handleSelectedSura = async (sura) => {
   await router.push({
     name: "sura",
     params: {
-      suraNumber: String(verse.fileName).replace(/[ء-٩]/g, "").replace(/\s/g, ""),
+      suraNumber: parseInt(verse.fileName, 10),
       verseIndex: verse.verseIndex,
     },
     query,
@@ -156,6 +159,11 @@ onMounted(() => {
 <style>
 .index-container .v-table__wrapper {
   overflow-x: hidden !important;
+}
+
+.index-container .v-table__wrapper td,
+.index-container .v-table__wrapper th {
+  padding-inline: 10px !important;
 }
 
 .sura-index-search {

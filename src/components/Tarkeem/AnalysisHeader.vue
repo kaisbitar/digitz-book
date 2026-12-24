@@ -1,22 +1,18 @@
 <template>
-  <v-card-title class="d-flex align-center justify-space-between">
-    <div class="d-flex align-center">
-      {{
-        analysisType === "exact"
-          ? t('تحليل الثنائيات الحرفية المتساوية')
-          : analysisType === "duality"
-          ? t('تحليل الثنائيات الحرفية المتتابعة')
-          : analysisType === "nineteen"
-          ? t('تحليل القسمة على 19')
-          : t('تحليل القسمة على الأعداد')
-      }}
+  <v-card-title class="d-flex align-center justify-space-between flex-wrap ga-2 text-wrap">
+    <div>
+      <h1 class="text-h6">{{ TYPES[analysisType].title }}</h1>
+      <p class="text-body-2 text-medium-emphasis mb-0">{{ TYPES[analysisType].about }}</p>
     </div>
     <div class="d-flex align-center">
       <v-btn-toggle
         :model-value="analysisType"
         @update:model-value="$emit('update:type', $event)"
         mandatory
-        class="me-2"
+        density="comfortable"
+        color="primary"
+        variant="outlined"
+        divided
       >
         <v-btn value="exact" size="small">{{ t('متساوية') }}</v-btn>
         <v-btn value="duality" size="small">{{ t('متتابعة') }}</v-btn>
@@ -29,6 +25,26 @@
 
 <script setup>
 import { t } from "@/i18n"
+// What each analysis shows, and for which verses: two of them stop after fifty.
+const TYPES = {
+  exact: {
+    title: t("تحليل الثنائيات الحرفية المتساوية"),
+    about: t("آيات تنقسم جزأين عدد حروفهما متساوٍ. في القرآن كله."),
+  },
+  duality: {
+    title: t("تحليل الثنائيات الحرفية المتتابعة"),
+    about: t("مقطعان متتاليان في الآية عدد حروفهما متساوٍ. في أول خمسين آية فقط."),
+  },
+  nineteen: {
+    title: t("تحليل القسمة على 19"),
+    about: t("آيات عدد حروفها من مضاعفات 19. في القرآن كله."),
+  },
+  divisibility: {
+    title: t("تحليل القسمة على الأعداد"),
+    about: t("الأعداد التي تقسم عدد حروف الآية. في أول خمسين آية فقط."),
+  },
+}
+
 defineProps({
   analysisType: {
     type: String,

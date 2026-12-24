@@ -12,6 +12,7 @@
       <SuraHeader class="flex-grow-1" hideControls />
       <v-btn
         icon="mdi-fullscreen-exit"
+        :aria-label="t('إنهاء ملء الشاشة')"
         variant="tonal"
         size="small"
         @click="isReading = false"
@@ -22,6 +23,7 @@
         <v-btn
           class="reading-toggle"
           icon="mdi-fullscreen"
+          :aria-label="t('ملء الشاشة')"
           variant="tonal"
           size="small"
           @click="isReading = true"
@@ -60,50 +62,64 @@
           @touchend="onTouchEnd"
           @touchcancel="cancelLongPress"
         >
-          <span
-            v-for="(verse, index) in versesBasics"
-            :key="index"
-            class="verse-hit"
-            :class="{
-              'active-verse-text': isTargetedVerse(index),
-              'dimmed-verse': !isTargetedVerse(index),
-              'verse-context': passageFor(index),
-              'verse-context-open': isOpenPassage(index),
-            }"
-            :style="passageStyle(index)"
-            @click="onVerseClick($event, verse, index)"
-          >
-            <v-badge
-              :content="`${index + 1}`"
-              color="count-key-item"
-              offset-x="5"
-              offset-y="0"
-              inline
-            ></v-badge>
-            <span :id="`v${index + 1}`" class="verse-content">
-              <span
-                v-if="inputText"
-                v-html="highlight(verse.verseText, inputText)"
-              />
-              <span v-else>{{ verse.verseText }}</span>
-            </span>
-            <v-tooltip
-              v-if="passageFor(index)"
-              activator="parent"
-              location="top"
-              max-width="360"
-              scroll-strategy="close"
-              :open-delay="250"
-              :disabled="isWordMenuOpen || isVerseOpen"
-              :model-value="openTip === index"
-              @update:model-value="setOpenTip(index, $event)"
+          <div v-for="block in shownBlocks" :key="block.name">
+            <div v-if="store.isWholeQuran" class="sura-name">{{ suraTitle(block.name) }}</div>
+            <span
+              v-for="{ verse, index } in block.verses"
+              :key="index"
+              v-memo="[
+                verse,
+                inputText,
+                isTargetedVerse(index),
+                passageFor(index),
+                isOpenPassage(index),
+                openTip === index,
+                !!passageFor(index) && (isWordMenuOpen || isVerseOpen),
+              ]"
+              class="verse-hit"
+              :class="{
+                'active-verse-text': isTargetedVerse(index),
+                'dimmed-verse': !isTargetedVerse(index),
+                'verse-context': passageFor(index),
+                'verse-context-open': isOpenPassage(index),
+              }"
+              :style="passageStyle(index)"
+              @click="onVerseClick($event, verse, index)"
             >
-              <span class="font-weight-bold">{{ passageFor(index).title }}</span>
-            </v-tooltip>
-          </span>
+              <v-badge
+                :content="`${index + 1}`"
+                color="count-key-item"
+                offset-x="5"
+                offset-y="0"
+                inline
+              ></v-badge>
+              <span :id="`v${index + 1}`" class="verse-content">
+                <span
+                  v-if="inputText"
+                  v-html="highlight(verse.verseText, inputText)"
+                />
+                <span v-else>{{ verse.verseText }}</span>
+              </span>
+              <v-tooltip
+                v-if="passageFor(index)"
+                activator="parent"
+                location="top"
+                max-width="360"
+                scroll-strategy="close"
+                :open-delay="250"
+                :open-on-hover="canHover"
+                :disabled="isWordMenuOpen || isVerseOpen"
+                :model-value="openTip === index"
+                @update:model-value="setOpenTip(index, $event)"
+              >
+                <span class="font-weight-bold">{{ passageFor(index).title }}</span>
+              </v-tooltip>
+            </span>
+          </div>
         </div>
 
-        <div class="mt-7 text-center">{{ t('صدق الله العظيم') }}</div>
+        <div v-if="versesBasics.length && shownCount >= blocks.length" class="mt-7 text-center">{{ t('صدق الله العظيم') }}</div>
+        <v-progress-linear v-else-if="!dataStore.loadFailed" indeterminate color="primary" :aria-label="t('تنزيل الكتاب..')" />
         <WordSummaryMenu
           v-model="isWordMenuOpen"
           :word="menuWord"
@@ -119,10 +135,11 @@
               {{ t('فتح الآية') }}
             </v-btn>
           </template>
-          <template v-if="menuPassage" #context>
-            <div class="px-4 pb-2 text-caption text-medium-emphasis">
+          <template v-if="menuPassage || menuGate" #context>
+            <div v-if="menuPassage" class="px-4 pb-2 text-caption text-medium-emphasis">
               {{ t('الآية {n}', { n: target.verseIndex }) }} · {{ menuPassage.title }}
             </div>
+            <div v-if="menuGate" class="px-4 pb-2"><GateChip :gate="menuGate" /></div>
           </template>
         </WordSummaryMenu>
       </div>
@@ -156,6 +173,9 @@ import SuraContextMargin from "@/components/Sura/SuraContextMargin.vue"
 import SuraContextsQuran from "@/components/Sura/SuraContextsQuran.vue"
 import SuraThreadBar from "@/components/Sura/SuraThreadBar.vue"
 import WordSummaryMenu from "@/components/Word/WordSummaryMenu.vue"
+import GateChip from "@/components/Verse/GateChip.vue"
+import { gateOfVerse, isInEnding } from "@/utils/gates"
+import { suraTitle } from "@/utils/suraUtils"
 import { highlightWord, wordAtPoint } from "@/utils/wordAtPoint"
 
 const { scrollToActiveItem } = useWindow()
@@ -166,6 +186,40 @@ const dataStore = useDataStore()
 const props = defineProps(["inputText", "versesBasics"])
 const emit = defineEmits(["verseSelected"])
 
+// One block for a sura. The whole Quran has one for each, and they arrive a few at
+// a time: Safari needs seconds to lay out 6236 verses, and stands still meanwhile.
+const blocks = computed(() => {
+  const all = []
+  props.versesBasics.forEach((verse, index) => {
+    if (all.at(-1)?.name !== verse.suraName) all.push({ name: verse.suraName, verses: [] })
+    all.at(-1).verses.push({ verse, index })
+  })
+  return all
+})
+
+const VERSES_AT_ONCE = 120
+const shownCount = ref(1)
+const shownBlocks = computed(() => blocks.value.slice(0, shownCount.value))
+let blockTimer = null
+const showMore = () => {
+  let verses = 0
+  while (shownCount.value < blocks.value.length && verses < VERSES_AT_ONCE) {
+    verses += blocks.value[shownCount.value].verses.length
+    shownCount.value++
+  }
+  if (shownCount.value < blocks.value.length) blockTimer = setTimeout(showMore, 60)
+}
+watch(
+  blocks,
+  () => {
+    clearTimeout(blockTimer)
+    shownCount.value = 1
+    if (blocks.value.length > 1) blockTimer = setTimeout(showMore, 60)
+  },
+  { immediate: true },
+)
+onUnmounted(() => clearTimeout(blockTimer))
+
 const target = computed(() => store.getTarget)
 const isTargetedVerse = computed(
   () => (index) => index + 1 === parseInt(target.value.verseIndex),
@@ -174,6 +228,9 @@ const isTargetedVerse = computed(
 // Contexts (السياقات): the text keeps its original flow; a passage only adds a
 // background colour. Content and rules: suraContexts.js and AGENTS.md.
 const openTip = ref(null)
+// A tap also counts as hovering, and the title would cover the text. On a touch
+// screen it stands in the word summary.
+const canHover = window.matchMedia("(hover: hover)").matches
 const showContextColors = computed(() => store.getShowContextColors)
 const suraNumber = computed(() => parseInt(target.value?.suraNumber))
 const contextRows = shallowRef([])
@@ -248,6 +305,7 @@ const goToVerse = (verse) => {
 const route = useRoute()
 const isVerseOpen = computed(() => !!route.query.detail)
 const isReading = ref(false)
+defineExpose({ startReading: () => (isReading.value = true) })
 // Fullscreen gives way to the verse view and comes back after it.
 const isReadingShown = computed(() => isReading.value && !isVerseOpen.value)
 
@@ -284,6 +342,12 @@ const menuPassage = computed(() =>
     ? passageByVerse.value.get(parseInt(target.value.verseIndex))
     : null,
 )
+// The word is one of the two names the verse ends with.
+const menuGate = computed(() => {
+  // From the list, so that a verse of the whole Quran knows its sura.
+  const gate = isWordMenuOpen.value && gateOfVerse(props.versesBasics[target.value.verseIndex - 1])
+  return gate && isInEnding(target.value, menuWord.value) ? gate : null
+})
 const openVerse = () => {
   isWordMenuOpen.value = false
   openTip.value = null
@@ -441,16 +505,14 @@ const selectVerse = (verse, index) => {
     display: block;
   }
 
-  /* Both tools share the basmala line. Only fullscreen follows the scroll. */
+  /* The context tools share the basmala line. */
   .reading-tools {
     display: contents;
   }
 
+  /* It would cover words here: the title has the button instead. */
   .reading-toggle {
-    float: left;
-    position: sticky;
-    top: 8px;
-    z-index: 2;
+    display: none;
   }
 
   .context-tools {
@@ -482,6 +544,7 @@ const selectVerse = (verse, index) => {
   z-index: 1900;
   max-width: none;
   height: 100vh !important;
+  height: 100dvh !important;
   margin: 0;
   padding-left: 24px !important;
   padding-right: 24px !important;
@@ -495,6 +558,13 @@ const selectVerse = (verse, index) => {
 
 .verse-hit {
   cursor: pointer;
+}
+
+.sura-name {
+  padding-block: 28px 8px;
+  text-align: center;
+  font-weight: 700;
+  color: rgb(var(--v-theme-count-key-item));
 }
 
 /* No iOS callout on a long press: it opens the word summary instead. */

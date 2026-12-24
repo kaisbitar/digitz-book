@@ -43,6 +43,7 @@ export const analyzeDuality = (quranFile) => {
 
     return {
       verseIndex: verse.verseIndex,
+      fileName: verse.fileName,
       verseText: verse.verseText,
       patterns: patterns.sort((a, b) => b.letterCount - a.letterCount),
     }
@@ -90,6 +91,7 @@ export const analyzeExactSequences = (quranFile) => {
 
       return {
         verseIndex: verse.verseIndex,
+        fileName: verse.fileName,
         verseText: verse.verseText,
         patterns: patterns.sort((a, b) => b.letterCount - a.letterCount),
       }
@@ -130,6 +132,7 @@ export const analyzeGoldenRatio = (quranFile) => {
 
       return {
         verseIndex: verse.verseIndex,
+        fileName: verse.fileName,
         verseText: verse.verseText,
         patterns: patterns.sort((a, b) => b.totalCount - a.totalCount),
       }
@@ -173,6 +176,7 @@ export const analyzeNumberDivisibility = (quranFile) => {
 
       return {
         verseIndex: verse.verseIndex,
+        fileName: verse.fileName,
         verseText: verse.verseText,
         patterns: patterns.sort((a, b) => a.divisor - b.divisor),
       }

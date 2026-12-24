@@ -1,4 +1,5 @@
 import { useTarteelStore } from "@/stores/TarteelStore"
+import { rootOf } from "@/utils/roots"
 
 // Strip vowels only. Keep the dagger alef so the word stays the Quran spelling.
 export const plainWord = (word) =>
@@ -14,7 +15,10 @@ export function useWordSearch() {
   const tarteelStore = useTarteelStore()
   const searchWord = (rawWord) => {
     const word = plainWord(rawWord)
-    if (word) tarteelStore.requestSearch(word)
+    if (!word) return
+    // Without its vowels قَلَّ would find قُلْ: then its root says it better.
+    const root = rootOf(rawWord)
+    tarteelStore.requestSearch(root && root !== rootOf(word) ? root : word)
   }
   return { searchWord }
 }

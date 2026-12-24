@@ -2,6 +2,7 @@
   <v-btn
     v-if="!auth.isAuthenticated"
     icon="mdi-login"
+    variant="text"
     size="small"
     :aria-label="t('تسجيل الدخول')"
     :title="t('تسجيل الدخول')"
@@ -12,6 +13,7 @@
       <v-btn
         v-bind="activator"
         icon="mdi-account-circle"
+        variant="text"
         size="small"
         color="primary"
         :aria-label="t('حسابك')"

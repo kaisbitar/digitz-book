@@ -11,6 +11,17 @@ import Vuetify, { transformAssetUrls } from "vite-plugin-vuetify"
 import { defineConfig } from "vite"
 import { fileURLToPath, URL } from "node:url"
 
+// The fonts plugin preloads the icon font in all four formats, about 3 MB more
+// than a browser needs. Every browser we support reads woff2.
+const onlyWoff2Preload = {
+  name: "only-woff2-preload",
+  enforce: "post",
+  transformIndexHtml: {
+    order: "post",
+    handler: (html) => html.replace(/\s*<link rel="preload" as="font" type="font\/(?!woff2")[^>]*>/g, ""),
+  },
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
   base: "/app/",
@@ -32,8 +43,9 @@ export default defineConfig({
       google: {
         families: [
           {
-            name: "Roboto",
-            styles: "wght@100;300;400;500;700;900",
+            // The one typeface of the interface, for Arabic and Latin.
+            name: "Almarai",
+            styles: "wght@400;700",
           },
         ],
       },
@@ -45,6 +57,7 @@ export default defineConfig({
       },
       vueTemplate: true,
     }),
+    onlyWoff2Preload,
   ],
   define: {
     "process.env": {

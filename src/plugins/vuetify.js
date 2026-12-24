@@ -27,11 +27,13 @@ export default createVuetify({
         colors: {
           background: "#f9f9f9",
           primary: "#1976D2", // A vibrant blue
-          secondary: "#26A69A", // A teal color
-          success: "#4CAF50", // A green color for success messages
+          secondary: "#00796B", // A teal dark enough to read as text
+          success: "#2E7D32", // A green color for success messages
+          warning: "#A85500", // An orange dark enough to read as text
           error: "#F44336", // A red color for error messages
           highlight: "#ffff00",
           match: "#FF9800",
+          "on-match": "#060603",
           "secondary-highlight": "#90EE90", // Light green
           "on-highlight": "#060603",
           "active-row": "#e4e4e4",
@@ -47,10 +49,13 @@ export default createVuetify({
           surface: "#121212", // Pure white
           primary: "#2196F3", // A lighter blue for better contrast in dark mode
           secondary: "#4DB6AC", // A lighter teal for dark mode
+          "on-secondary": "#060603",
           success: "#66BB6A", // A slightly lighter green for dark mode
           error: "#EF5350", // A slightly lighter red for dark mode
           highlight: "#324507",
+          "on-highlight": "#ffffff",
           match: "#FF9800",
+          "on-match": "#060603",
           "secondary-highlight": "#2F4F4F", // Dark slate gray
           "active-row": "#2f2f2f",
           "count-key-item": "#919191",
@@ -73,6 +78,7 @@ export default createVuetify({
           "on-surface": "#CDD6F4",
           highlight: "#a5e3a1",
           match: "#FF9800",
+          "on-match": "#060603",
           "secondary-highlight": "#89B4FA", // Soft blue matching primary
           "active-row": "#313142",
           "count-key-item": "#919191",
@@ -95,6 +101,7 @@ export default createVuetify({
           "on-surface": "#424242", // Dark gray
           highlight: "#FFC400", // Amber
           match: "#FF9800",
+          "on-match": "#060603",
           "secondary-highlight": "#64B5F6", // Light blue
           "active-row": "#f2f1f1",
           "count-key-item": "#747474",

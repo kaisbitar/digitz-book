@@ -7,12 +7,12 @@
   >
     <AppInputField
       :modelValue="tarteel"
-      :fieldPlaceHolder="t('ابحث في القرآن الكريم...')"
+      :fieldPlaceHolder="$vuetify.display.xs ? t('ابحث في القرآن...') : t('ابحث في القرآن الكريم...')"
       :hasError="inputHasError"
       :hasSuccess="inputHasSuccess"
       :autoFocus="autoFocus"
       lang="ar"
-      dir="rtl"
+      :dir="tarteel || !isEnglish ? 'rtl' : 'ltr'"
       inputmode="text"
       enterkeyhint="search"
       autocomplete="off"
@@ -48,39 +48,15 @@
       :width="menuWidth"
     >
       <div class="border rounded bg-surface" @mousedown.prevent>
-        <template v-if="!isVerseQuery">
-          <v-list density="compact" class="py-0">
-            <v-list-item>
-              <v-checkbox
-                v-model="includeTashkeel"
-                :label="t('تشكيل')"
-                density="compact"
-                hide-details
-                @click.stop
-              />
-            </v-list-item>
-          </v-list>
-          <v-divider />
-        </template>
-        <template v-if="isVerseQuery">
-          <v-list density="compact" class="py-0">
-            <v-list-item>
-              <v-checkbox
-                v-model="exactVerseMatch"
-                :label="t('مطابقة تامة')"
-                density="compact"
-                hide-details
-                @click.stop
-              />
-            </v-list-item>
-          </v-list>
-          <v-divider />
-        </template>
         <v-list
           density="compact"
           class="py-0"
           style="overflow-y: auto; max-height: 280px"
         >
+          <!-- The typed text names a sura or a verse. -->
+          <v-list-item v-if="place" prepend-icon="mdi-book-open-outline" color="primary" @click="goToPlace(place)">
+            <v-list-item-title>{{ placeTitle(place) }}</v-list-item-title>
+          </v-list-item>
           <v-list-item
             v-for="(item, index) in menuSuggestions"
             :key="`${item.value}-${index}`"
@@ -97,6 +73,34 @@
             </v-list-item-title>
           </v-list-item>
         </v-list>
+        <template v-if="!isVerseQuery">
+          <v-divider />
+          <v-list density="compact" class="py-0">
+            <v-list-item>
+              <v-checkbox
+                v-model="includeTashkeel"
+                :label="t('تشكيل')"
+                density="compact"
+                hide-details
+                @click.stop
+              />
+            </v-list-item>
+          </v-list>
+        </template>
+        <template v-if="isVerseQuery">
+          <v-divider />
+          <v-list density="compact" class="py-0">
+            <v-list-item>
+              <v-checkbox
+                v-model="exactVerseMatch"
+                :label="t('مطابقة تامة')"
+                density="compact"
+                hide-details
+                @click.stop
+              />
+            </v-list-item>
+          </v-list>
+        </template>
       </div>
     </v-menu>
 
@@ -117,12 +121,16 @@
 </template>
 
 <script setup>
-import { t } from "@/i18n"
+import { isEnglish, t } from "@/i18n"
 import { computed, onMounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { useDataStore } from "@/stores/dataStore"
 import { useTarteelStore } from "@/stores/TarteelStore"
 import { isPhraseSearch, useAutoComplete } from "@/hooks/useAutoComplete"
+import { placeOf } from "@/utils/looseText"
+import { placeTitle } from "@/utils/suraUtils"
+import { useStore } from "@/stores/appStore"
+import { cleanSearch, nearestForm } from "@/utils/searchText"
 import AppInputField from "@/components/App/AppInputField.vue"
 
 defineProps({
@@ -134,6 +142,7 @@ defineProps({
 
 const router = useRouter()
 const route = useRoute()
+const store = useStore()
 const dataStore = useDataStore()
 const tarteelStore = useTarteelStore()
 
@@ -141,6 +150,7 @@ const {
   tarteel,
   currentWordsList,
   menuSuggestions,
+  suggestions,
   includeTashkeel,
   exactVerseMatch,
   handleInputChange,
@@ -169,14 +179,29 @@ const showMenu = computed({
   get: () =>
     isFocused.value &&
     !suppressMenu.value &&
-    (menuSuggestions.value.length > 0 || isVerseQuery.value),
+    (menuSuggestions.value.length > 0 || isVerseQuery.value || !!place.value),
   set: (open) => {
     if (open) return
     suppressMenu.value = true
   },
 })
 
-const NON_ARABIC = /[^\u0600-\u06FF\u0750-\u077F\s]/g
+// Digits stay, for a place such as 2:255.
+const NON_ARABIC = /[^\u0600-\u06FF\u0750-\u077F\s\d:]/g
+
+const place = computed(() => placeOf(tarteel.value, dataStore.getQuranIndex))
+const goToPlace = ({ sura, verse }) => {
+  suppressMenu.value = true
+  tarteelStore.discardDraft()
+  clearInput()
+  inputHasError.value = false
+  inputHasSuccess.value = false
+  document.activeElement?.blur?.()
+  store.setActiveSuraTab("suraText")
+  // An address that only named a place gives way to it, so Back does not return here.
+  const go = tarteelStore.restoring ? router.replace : router.push
+  go({ name: "sura", params: { suraNumber: sura, verseIndex: verse || 1 } })
+}
 
 const onInput = async (value, keepMenuClosed = false) => {
   suppressMenu.value = keepMenuClosed
@@ -202,7 +227,8 @@ const onInput = async (value, keepMenuClosed = false) => {
 
   const hasResults = await handleInputChange(cleaned)
   inputHasSuccess.value = hasResults
-  inputHasError.value = !hasResults
+  // Before the text is here, nothing can be said about the word.
+  inputHasError.value = !hasResults && !place.value && !!dataStore.getOneQuranFile?.length
   // Only update tarteel live while already on the tarteel page; on Home/Sura
   // keep the user in place until they pick a suggestion or submit.
   if (route.name === "tarteel") {
@@ -253,6 +279,7 @@ const showLiveResults = (force = false) => {
     inputText: raw.endsWith(" ") ? `${value} ` : value,
     results: [...currentWordsList.value],
     wordRoot: currentWordsList.value.wordRoot ?? null,
+    near: currentWordsList.value.near ?? null,
   })
 
   const isShown = route.name === "tarteel" && route.query.view && route.query.q === value
@@ -279,6 +306,16 @@ const showLiveResults = (force = false) => {
 const commit = async () => {
   suppressMenu.value = true
   isFocused.value = false
+  if (place.value?.sure) return goToPlace(place.value)
+  // The text is still on its way: the page waits, and searches when it is here.
+  const typed = (tarteel.value || "").trim()
+  if (typed.length > 1 && !dataStore.getOneQuranFile?.length) {
+    router.push({ name: "tarteel", query: { view: "list", q: typed } })
+    return
+  }
+  // «رحم»، and رحم، are رحم. What has no Arabic letter stays, to say it was not found.
+  const cleaned = cleanSearch(tarteel.value)
+  if (cleaned.trim()) tarteel.value = cleaned
   const raw = tarteel.value || ""
   const value = raw.trim()
 
@@ -298,7 +335,11 @@ const commit = async () => {
   const hasResults = await searchNow(raw)
   inputHasSuccess.value = !!hasResults
   inputHasError.value = !hasResults
-  if (!hasResults && !isPhraseSearch(raw)) {
+  tarteelStore.missing = hasResults ? null : { word: value, suggestions: [...suggestions.value] }
+  if (!hasResults) {
+    // The page says that nothing was found, instead of only a red frame here.
+    tarteelStore.setLiveLetter(null)
+    router.push({ name: "tarteel", query: { view: "list", q: value } })
     return
   }
 
@@ -307,10 +348,7 @@ const commit = async () => {
 
   // Make the searched word the active pill in the list view
   const results = [...(currentWordsList.value || [])]
-  const matchIndex = results.findIndex(
-    (item) => item.group === "exact" || item.word === value,
-  )
-  tarteelStore.selectForm(results, matchIndex)
+  tarteelStore.selectForm(results, nearestForm(results, value))
 
   tarteelStore.commitDraft()
 }
@@ -330,10 +368,28 @@ watch(
 watch(
   () => [route.name, route.query.view && route.query.q, dataStore.getOneQuranFile?.length],
   async ([name, query, loaded]) => {
-    const q = String(query || "").trim()
+    const asked = String((Array.isArray(query) ? query[0] : query) || "").trim()
+    const q = cleanSearch(asked).trim() || asked
     if (name !== "tarteel" || !q) return
+    // "البقرة 255", asked for before the list of suras was here.
+    if (/[\d٠-٩]/.test(asked)) {
+      if (!loaded) return
+      const named = placeOf(asked, dataStore.getQuranIndex)
+      if (named?.sure) {
+        tarteelStore.restoring = true
+        goToPlace(named)
+        tarteelStore.restoring = false
+        return
+      }
+    }
+    if (q !== query) {
+      router.replace({ query: { ...route.query, q } })
+      return
+    }
     if ((tarteel.value || "").trim() !== q) tarteel.value = q
-    if ((tarteelStore.getSelectedTarteel?.inputText || "").trim() === q) return
+    const selected = tarteelStore.getSelectedTarteel
+    if (selected?.results?.length && (selected.inputText || "").trim() === q) return
+    if (tarteelStore.missing?.word === q) return
     if (tarteelStore.selectSearch(q) || !loaded) return
     tarteelStore.searching = true
     tarteelStore.restoring = true

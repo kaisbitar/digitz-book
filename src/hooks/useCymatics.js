@@ -324,7 +324,8 @@ export function useCymatics(canvasRef, morphSeconds, hzForLetter, hzRange) {
     if (observer) return
     const box = canvasRef.value?.parentElement
     if (!box) return
-    observer = new ResizeObserver(onResize)
+    // In the next frame: a change of size inside the notice sets off another one.
+    observer = new ResizeObserver(() => requestAnimationFrame(onResize))
     observer.observe(box)
   }
 

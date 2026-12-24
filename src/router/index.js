@@ -8,6 +8,7 @@
 import { createRouter, createWebHistory } from "vue-router/auto"
 import { setupLayouts } from "virtual:generated-layouts"
 import { useAuthStore } from "@/stores/authStore"
+import { useDataStore } from "@/stores/dataStore"
 import { processSuraNavigation } from "./utils"
 const routes = [
   {
@@ -50,6 +51,11 @@ const routes = [
     component: () => import("@/pages/Tarteel"),
   },
   {
+    path: "/bawabat",
+    name: "bawabat",
+    component: () => import("@/pages/Bawabat.vue"),
+  },
+  {
     path: "/ask",
     name: "ask",
     component: () => import("@/pages/Ask.vue"),
@@ -90,6 +96,8 @@ const routes = [
     name: "duality-test",
     component: () => import("@/components/Tarkeem/Tarkeem.vue"),
   },
+  // An address that does not exist.
+  { path: "/:rest(.*)*", redirect: { name: "home" } },
 ]
 
 const router = createRouter({
@@ -109,14 +117,18 @@ router.beforeEach(async (to, from, next) => {
 })
 
 // Workaround for https://github.com/vitejs/vite/issues/11804
+// Chrome, Firefox and Safari each say it in their own words, and Vite for a style.
+const NOT_LOADED =
+  /dynamically imported module|Importing a module script failed|Unable to preload|error loading/i
 router.onError((err, to) => {
-  if (err?.message?.includes?.("Failed to fetch dynamically imported module")) {
+  if (NOT_LOADED.test(err?.message || "")) {
     if (!localStorage.getItem("vuetify:dynamic-reload")) {
       console.log("Reloading page to fix dynamic import error")
       localStorage.setItem("vuetify:dynamic-reload", "true")
-      location.assign(to.fullPath)
+      location.assign(router.resolve(to.fullPath).href)
     } else {
       console.error("Dynamic import error, reloading page did not fix it", err)
+      useDataStore().pageFailed = true
     }
   } else {
     console.error(err)

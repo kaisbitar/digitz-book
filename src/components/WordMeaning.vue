@@ -13,17 +13,14 @@
       {{ t('التالي') }}
     </v-btn>
   </div>
-  <v-card-item v-if="loading">
-    <v-fade-transition mode="out-in">
-      <v-card-title class="pa-3">
-        فَإِنَّ مَعَ الْعُسْرِ يُسْرًا, إِنَّ مَعَ الْعُسْرِ يُسْرًا
-      </v-card-title>
-    </v-fade-transition>
-  </v-card-item>
+  <v-progress-linear v-if="loading" indeterminate color="primary" :aria-label="t('جارٍ البحث في المعاجم…')" />
+  <p v-else-if="note" class="pa-3 mb-0 text-body-2 text-medium-emphasis" :dir="isEnglish ? 'ltr' : 'rtl'">{{ note }}</p>
   <v-slide-y-transition mode="out-in">
     <v-list
-      v-if="isWordMeaningOpen && !loading"
+      v-if="isWordMeaningOpen && !loading && !note"
       :key="results[0]?.meaning[0]?.word"
+      dir="rtl"
+      lang="ar"
       border
       rounded
       :class="isWordMeaningOpen ? 'tarteel-meaning-overflow' : 'fixed-height'"
@@ -51,10 +48,11 @@
 </template>
 
 <script setup>
-import { t } from "@/i18n"
+import { isEnglish, t } from "@/i18n"
 import { ref, onMounted, computed, watch } from "vue"
 import { useStore } from "@/stores/appStore"
 import { fetchWordData, fetchWordRoot } from "@/utils/dictionaryUtils.js"
+import { kindOf } from "@/utils/roots"
 
 const store = useStore()
 
@@ -64,6 +62,7 @@ const props = defineProps({
     type: String,
     required: true,
   },
+  root: { type: String, default: "" },
   variant: {
     type: String,
     default: "plain",
@@ -97,14 +96,38 @@ const results = computed(() => {
   return [{ meaning: [] }]
 })
 
+// A name or a particle has no root. Asked for one, the dictionaries answer with a
+// neighbour: وَلْهَى for الله.
+const KINDS = {
+  name: t("اسم علم: لا نعرض له مداخل من المعاجم."),
+  particle: t("معناها من موقعها في الجملة."),
+  letters: t("حروف مقطّعة، لا مدخل لها في المعاجم."),
+}
+const failed = ref(false)
+const kind = computed(() => kindOf(displayedRoot.value))
+const note = computed(() => {
+  if (loading.value || !activeWord.value) return ""
+  if (kind.value) return KINDS[kind.value]
+  if (failed.value) return t("تعذّر الوصول إلى المعاجم. حاول لاحقًا.")
+  return results.value[0].meaning.length ? "" : t("لا مدخل لهذه الكلمة في المعاجم.")
+})
+
 const fetchMeanings = async () => {
-  if (!activeWord.value) return
+  const word = activeWord.value
+  if (!word) return
+  failed.value = false
+  loading.value = true
   try {
-    loading.value = true
-    displayedRoot.value = (await fetchWordRoot(activeWord.value)) || ""
-    return await fetchWordData(activeWord.value)
+    // The search knows the root of a typed word better: بقر for البقرة.
+    const known = phraseWords.value.length === 1 ? props.root : ""
+    displayedRoot.value = known || (await fetchWordRoot(word)) || ""
+    if (!kind.value) await fetchWordData(word, displayedRoot.value || null)
+  } catch (error) {
+    failed.value = word === activeWord.value
+    console.error("Could not load the meaning of", word, error)
   } finally {
-    loading.value = false
+    // An answer for an earlier word must not end the wait for this one.
+    if (word === activeWord.value) loading.value = false
   }
 }
 
@@ -136,8 +159,8 @@ onMounted(() => {
 })
 
 watch(
-  () => props.word,
-  async (newWord) => {
+  () => [props.word, props.root],
+  async ([newWord]) => {
     wordIndex.value = 0
     if (newWord) await fetchMeanings()
   },

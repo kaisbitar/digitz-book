@@ -1,5 +1,6 @@
 <template>
-  <div class="pt-4">
+  <!-- Right to left in every language: the parts of the verse keep their order. -->
+  <div class="pt-4" dir="rtl" lang="ar">
     <template v-for="(segment, index) in getVerseSegments(item)" :key="index">
       <VerseSegment
         :type="segment.type"

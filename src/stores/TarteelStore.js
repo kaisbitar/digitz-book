@@ -1,8 +1,11 @@
 import { defineStore } from "pinia"
+import { ALL_FORMS, allForms } from "@/utils/allForms"
 
 export const useTarteelStore = defineStore("tarteel", {
   state: () => ({
     searchRequest: null,
+    // A search that found nothing: { word, suggestions }.
+    missing: null,
     // True while the search bar runs a requested search.
     searching: false,
     // The form to select when an earlier search is shown again, and whether a
@@ -25,9 +28,37 @@ export const useTarteelStore = defineStore("tarteel", {
       "storedTarteels",
       "selectedTarteelId",
       "selectedRatl",
-      "selectedRatlIndex",
       "tarteelHistory",
+      "wantedForm",
     ],
+    // Only the words that were searched. Their verses would fill the storage of a
+    // phone (1 MB for الله alone); the search runs again when they are needed.
+    serializer: {
+      serialize: ({ storedTarteels = [], selectedRatl, wantedForm, ...rest }) =>
+        JSON.stringify({
+          ...rest,
+          storedTarteels: storedTarteels.map(({ id, parentId, inputText, results, resultCount }) => ({
+            id,
+            parentId,
+            inputText,
+            resultCount: results?.length ?? resultCount ?? 0,
+          })),
+          wantedForm: selectedRatl?.word || wantedForm || null,
+        }),
+      deserialize: (text) => {
+        const { storedTarteels = [], selectedTarteelId = null, tarteelHistory = [], wantedForm = null } =
+          JSON.parse(text)
+        return {
+          storedTarteels: storedTarteels.map(({ results, ...item }) => ({
+            ...item,
+            resultCount: item.resultCount ?? results?.length ?? 0,
+          })),
+          selectedTarteelId,
+          tarteelHistory,
+          wantedForm,
+        }
+      },
+    },
   },
 
   getters: {
@@ -75,6 +106,13 @@ export const useTarteelStore = defineStore("tarteel", {
     },
     // The form the reader was on, or the first one.
     selectForm(results, fallback = 0) {
+      const all = this.wantedForm === ALL_FORMS && allForms(results)
+      if (all) {
+        this.wantedForm = null
+        this.selectedRatl = all
+        this.selectedRatlIndex = null
+        return
+      }
       const wanted = results.findIndex((item) => item.word === this.wantedForm)
       const index = wanted >= 0 ? wanted : Math.max(0, fallback)
       this.wantedForm = null
@@ -109,12 +147,13 @@ export const useTarteelStore = defineStore("tarteel", {
     },
 
     // Live search: while the user types, one draft entry is updated in place.
-    setLiveTarteel({ inputText, results, wordRoot = null }) {
+    setLiveTarteel({ inputText, results, wordRoot = null, near = null }) {
       const draft = this.storedTarteels.find((t) => t.id === this.draftId)
       if (draft) {
         draft.inputText = inputText
         draft.results = results
         draft.wordRoot = wordRoot
+        draft.near = near
       } else {
         const newDraft = {
           id: Date.now(),
@@ -122,6 +161,7 @@ export const useTarteelStore = defineStore("tarteel", {
           inputText,
           results,
           wordRoot,
+          near,
         }
         this.storedTarteels.push(newDraft)
         this.draftId = newDraft.id

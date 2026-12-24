@@ -16,7 +16,7 @@ export function fetchSuraDetails(appApi, fileName) {
   return getData(appApi + "api/view/sura-details/" + fileName)
 }
 export function fetchWordMeaning(appApi, word) {
-  return getData(appApi + `api/scrape/${word}`)
+  return getData(appApi + `api/scrape/${encodeURIComponent(word)}`)
 }
 // Ibn Faris on a root, or null when he has no entry for it.
 export function fetchMaqayis(appApi, root) {

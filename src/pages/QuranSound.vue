@@ -1,5 +1,5 @@
 <template>
-  <v-container class="quran-sound-page py-4 pb-16" fluid>
+  <v-container class="quran-sound-page page-scroll py-4 pb-16" fluid>
     <v-row justify="center">
       <v-col cols="12" lg="10" xl="8">
         <!-- Header -->
@@ -160,7 +160,7 @@
             </v-expansion-panels>
 
             <!-- Play Controls -->
-            <div class="d-flex justify-center gap-4 mt-6">
+            <div class="d-flex justify-center flex-wrap ga-4 mt-6">
               <v-btn
                 :color="isPlaying ? 'error' : 'primary'"
                 size="x-large"
@@ -287,6 +287,7 @@
                       size="small"
                       variant="text"
                       color="primary"
+                      :aria-label="t('تشغيل')"
                       @click="playWord(index)"
                     >
                       <v-icon>mdi-play-circle</v-icon>
@@ -434,7 +435,7 @@ const currentWords = computed(() => {
   return words.map((word, idx) => ({
     text: word,
     value: calculateValue(word),
-    verseIndex: 1,
+    verseIndex: selectedVerse.value + 1,
     isVerseEnd: idx === words.length - 1,
   }))
 })
@@ -641,12 +642,6 @@ onUnmounted(() => {
 </script>
 
 <style>
-.quran-sound-page {
-  height: calc(100vh - 64px);
-  overflow-y: auto !important;
-  overflow-x: hidden;
-}
-
 .word-span {
   display: inline-block;
   padding: 4px 8px;
@@ -672,6 +667,7 @@ onUnmounted(() => {
 .frequency-visualizer {
   display: flex;
   align-items: flex-end;
+  overflow-x: auto;
   height: 150px;
   gap: 4px;
   padding: 16px;
@@ -683,8 +679,9 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-end;
   height: 100%;
-  min-width: 20px;
+  min-width: 24px;
 }
 
 .frequency-bar {

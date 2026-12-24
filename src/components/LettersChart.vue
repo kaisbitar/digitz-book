@@ -10,7 +10,9 @@
         >{{ selectedLetter.count }}<span class="text-caption">{{ t('مرة') }}</span></span
       >
     </v-card-text>
+    <!-- Not before the text is here: the chart cannot be drawn from nothing. -->
     <VueApexCharts
+      v-if="letters.categories.length"
       ref="chartRef"
       :series="letters.series"
       :options="chartOptions"

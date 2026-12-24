@@ -1,4 +1,5 @@
 <template>
+  <div class="page-scroll">
   <v-container max-width="460">
     <v-card class="pa-4 mt-4" variant="outlined">
       <h1 class="text-h5 mb-2">{{ t("تسجيل الدخول") }}</h1>
@@ -33,6 +34,7 @@
       </v-form>
     </v-card>
   </v-container>
+  </div>
 </template>
 
 <script setup>

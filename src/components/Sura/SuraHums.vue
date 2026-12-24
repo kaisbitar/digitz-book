@@ -11,6 +11,7 @@
         icon="mdi-fullscreen-exit"
         variant="tonal"
         size="small"
+        :aria-label="t('إنهاء ملء الشاشة')"
         @click="toggleFullscreen"
       />
       <!-- The word sits on the plate, not below it, so the sand gets the whole
@@ -34,7 +35,7 @@
         <div v-else class="text-h5">{{ currentWord?.text || "—" }}</div>
         <div
           v-if="mode === 'letters'"
-          class="hums-notes d-flex justify-center flex-wrap ga-1 mt-1"
+          dir="rtl" class="hums-notes d-flex justify-center flex-wrap ga-1 mt-1"
         >
           <v-chip
             v-for="(note, index) in currentNotes"
@@ -279,9 +280,15 @@ const hzRange = computed(() => {
     mode.value === "letters"
       ? timeline.value.flatMap((slot) => slot.notes.map(letterHz))
       : timeline.value.map(slotHz)
-  const live = played.filter((hz) => hz > 0)
-  if (!live.length) return { min: AUDIBLE_MIN_HZ, max: AUDIBLE_MAX_HZ }
-  return { min: Math.min(...live), max: Math.max(...live) }
+  // Not Math.min(...played): the whole Quran has too many letters for one call.
+  let min = Infinity
+  let max = 0
+  for (const hz of played) {
+    if (!(hz > 0)) continue
+    if (hz < min) min = hz
+    if (hz > max) max = hz
+  }
+  return max ? { min, max } : { min: AUDIBLE_MIN_HZ, max: AUDIBLE_MAX_HZ }
 })
 const cym = useCymatics(
   plateRef,

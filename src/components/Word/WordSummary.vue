@@ -3,7 +3,7 @@
     <header class="d-flex align-center ga-2 px-4 pt-3 pb-2">
       <span class="text-h5 font-weight-bold">{{ word }}</span>
       <v-chip v-if="root" size="small" variant="tonal" color="primary">
-        {{ t('الجذر {root}', { root }) }}
+        {{ kind ? KINDS[kind] : t('الجذر {root}', { root }) }}
       </v-chip>
       <v-spacer />
       <slot name="header" />
@@ -26,6 +26,9 @@
           {{ meaning.text }}
           <span v-if="meaning.dictionary" class="source">({{ meaning.dictionary }})</span>
         </p>
+        <p v-else-if="hasNoEntry" class="text-medium-emphasis">
+          {{ t('معناها من موقعها في الجملة.') }}
+        </p>
         <p v-else-if="loadingMeaning" class="text-medium-emphasis">
           {{ t('جارٍ البحث في المعاجم…') }}
         </p>
@@ -34,11 +37,37 @@
         </p>
       </section>
 
-      <section v-if="letters.length" class="aspect">
+      <section v-if="numbers.length" class="aspect">
         <h3 class="aspect-name">
-          <v-icon icon="mdi-abjad-arabic" size="16" />
-          {{ root ? t('حروف الجذر حسب موقعها') : t('حروف الكلمة حسب موقعها') }}
+          <v-icon icon="mdi-chart-bar" size="16" />
+          {{ t('في القرآن') }}
         </h3>
+        <dl class="numbers">
+          <div v-for="item in shownNumbers" :key="item.label">
+            <dt>{{ item.label }}</dt>
+            <dd dir="auto">{{ item.value }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section v-if="forms.length > 1" class="aspect">
+        <h3 class="aspect-name">
+          <v-icon icon="mdi-family-tree" size="16" />
+          {{ kind ? t('صور الكلمة ({n})', { n: forms.length }) : `${counted(forms.length, FORM)} ${t('من الجذر')}` }}
+        </h3>
+        <p>
+          <span v-for="item in forms.slice(0, 6)" :key="item.word" class="form">
+            {{ item.word }} <span class="source">{{ item.count }}</span>
+          </span>
+          <template v-if="forms.length > 6">…</template>
+        </p>
+      </section>
+
+      <details v-if="letters.length" class="aspect">
+        <summary class="aspect-name">
+          <v-icon icon="mdi-abjad-arabic" size="16" />
+          {{ root && !kind ? t('حروف الجذر حسب موقعها') : t('حروف الكلمة حسب موقعها') }}
+        </summary>
         <ol class="letters">
           <li v-for="item in letters" :key="item.from">
             <span class="letter">{{ item.letter }}</span>
@@ -49,33 +78,7 @@
           </li>
         </ol>
         <div class="source">{{ t('قراءة في معاني الحروف، وليست حكمًا معجميًا.') }}</div>
-      </section>
-
-      <section v-if="numbers.length" class="aspect">
-        <h3 class="aspect-name">
-          <v-icon icon="mdi-chart-bar" size="16" />
-          {{ t('في القرآن') }}
-        </h3>
-        <dl class="numbers">
-          <div v-for="item in numbers" :key="item.label">
-            <dt>{{ item.label }}</dt>
-            <dd dir="auto">{{ item.value }}</dd>
-          </div>
-        </dl>
-      </section>
-
-      <section v-if="forms.length > 1" class="aspect">
-        <h3 class="aspect-name">
-          <v-icon icon="mdi-family-tree" size="16" />
-          {{ counted(forms.length, FORM) }} {{ t('من الجذر') }}
-        </h3>
-        <p>
-          <span v-for="item in forms.slice(0, 6)" :key="item.word" class="form">
-            {{ item.word }} <span class="source">{{ item.count }}</span>
-          </span>
-          <template v-if="forms.length > 6">…</template>
-        </p>
-      </section>
+      </details>
     </div>
 
     <v-divider />
@@ -100,11 +103,8 @@ import { computed, ref, watch } from "vue"
 import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
 import { filterWords } from "@/utils/wordFilter"
-import {
-  fetchIbnFaris,
-  fetchWordData,
-  fetchWordRootDataFromStore,
-} from "@/utils/dictionaryUtils.js"
+import { fetchIbnFaris, fetchWordData } from "@/utils/dictionaryUtils.js"
+import { kindOf, rootOf } from "@/utils/roots"
 import { pickMeaning } from "@/utils/shortMeaning"
 import { ROOT_MEANINGS } from "@/assets/rootMeanings"
 import { lettersByPlace } from "@/assets/letterMeanings"
@@ -136,9 +136,20 @@ const counted = (n, forms) => {
   return `${n} ${n <= 10 ? few : many}`
 }
 
+// What is not a root says so: مِن has none.
+const KINDS = {
+  particle: t("أداة أو ضمير"),
+  name: t("اسم علم"),
+  letters: t("حروف مقطّعة"),
+}
+
 const plain = computed(() => plainWord(props.word))
-const root = computed(() => fetchWordRootDataFromStore(plain.value) || "")
-const letters = computed(() => lettersByPlace(root.value || plain.value))
+// By its vowels: قُلْ is قول, قَلَّ is قلل.
+const root = computed(() => rootOf(props.word) || "")
+const kind = computed(() => kindOf(root.value))
+const letters = computed(() => lettersByPlace((!kind.value && root.value) || plain.value))
+// Two words of one spelling keep their meanings apart.
+const meaningKey = computed(() => (root.value === (rootOf(plain.value) || "") ? plain.value : props.word))
 
 // The same search as the Tarteel page, so the numbers match what it shows.
 const results = computed(() => {
@@ -171,9 +182,10 @@ const numbers = computed(() => {
   if (root.value) {
     const share = (verses.size / dataStore.getOneQuranFile.length) * 100
     rows.push(
-      { label: t("الجذر كله"), value: timesInSuras(forms.value) },
+      { label: kind.value ? t("بكل صورها") : t("الجذر كله"), value: timesInSuras(forms.value) },
       {
-        label: t("آيات الجذر"),
+        isExtra: true,
+        label: kind.value ? t("آياتها") : t("آيات الجذر"),
         value: `${verses.size} (${share < 1 ? Math.max(share, 0.1).toFixed(1) : Math.round(share)}%)`,
       },
     )
@@ -185,18 +197,24 @@ const numbers = computed(() => {
   const [topSura, topCount] = [...perSura].sort((a, b) => b[1] - a[1])[0]
   if (topCount > 1) {
     rows.push({
+      isExtra: true,
       label: t("أكثر سورة"),
       value: `${topSura.replace(/[0-9]/g, "")} (${counted(topCount, VERSE)})`,
     })
   }
   const first = verses.get(Math.min(...verses.keys()))
   rows.push(
-    { label: root.value ? t("أول موضع للجذر") : t("أول موضع"), value: placeOf(first) },
-    { label: t("قيمة الكلمة"), value: calculateValue(plain.value) },
+    { label: root.value && !kind.value ? t("أول موضع للجذر") : t("أول موضع"), value: placeOf(first) },
+    { isExtra: true, label: t("قيمة الكلمة"), value: calculateValue(plain.value) },
   )
-  if (root.value) rows.push({ label: t("قيمة الجذر"), value: calculateValue(root.value) })
+  if (root.value && !kind.value) rows.push({ isExtra: true, label: t("قيمة الجذر"), value: calculateValue(root.value) })
   return rows
 })
+
+// How often and where first; shares and values come with the numbers.
+const shownNumbers = computed(() =>
+  store.getShowNumbers ? numbers.value : numbers.value.filter((item) => !item.isExtra),
+)
 
 // Ibn Faris explains the root, in his own words. A short line on the word itself
 // comes from the other dictionaries, which take longer to answer.
@@ -211,8 +229,12 @@ watch(
   { immediate: true },
 )
 
+// The dictionaries are asked by root. A particle has none, and would get the
+// meaning of a neighbour: مَنَّ, "he did a favour", for مَن, "who".
+const hasNoEntry = computed(() => kind.value === "particle" || kind.value === "letters")
 const loadingMeaning = ref(false)
 const meaning = computed(() => {
+  if (hasNoEntry.value) return null
   // Our own short draft is only for the roots he does not have.
   const own = !ibnFaris.value && ROOT_MEANINGS[root.value]
   if (own) {
@@ -222,19 +244,19 @@ const meaning = computed(() => {
       dictionary: t("معنى مختصر، مسودة لم تُراجع"),
     }
   }
-  return pickMeaning(store.getWordMeaning(plain.value), props.word, root.value)
+  return pickMeaning(store.getWordMeaning(meaningKey.value), props.word, root.value)
 })
 watch(
-  plain,
-  async (word) => {
-    if (!word || store.getWordMeaning(word)) return
+  meaningKey,
+  async (key) => {
+    if (!key || hasNoEntry.value || store.getWordMeaning(key)) return
     loadingMeaning.value = true
     try {
-      await fetchWordData(word)
+      await fetchWordData(plain.value, root.value, key)
     } catch (error) {
-      console.error("Could not load the meaning of", word, error)
+      console.error("Could not load the meaning of", key, error)
     } finally {
-      if (word === plain.value) loadingMeaning.value = false
+      if (key === meaningKey.value) loadingMeaning.value = false
     }
   },
   { immediate: true },
@@ -267,6 +289,20 @@ defineExpose({
   font-size: 0.75rem;
   font-weight: 700;
   color: rgb(var(--v-theme-primary));
+}
+
+summary.aspect-name::-webkit-details-marker {
+  display: none;
+}
+summary.aspect-name {
+  padding-block: 4px;
+  cursor: pointer;
+}
+summary.aspect-name::after {
+  content: "\25BE";
+}
+details[open] > summary.aspect-name::after {
+  content: "\25B4";
 }
 
 .letters {

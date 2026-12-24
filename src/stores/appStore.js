@@ -1,4 +1,11 @@
 import { defineStore } from "pinia"
+import { useCounting } from "@/mixins/counting"
+
+const { countVerseLetters } = useCounting()
+
+// The whole Quran on the sura page. A verse in it is counted from the first of the
+// Quran, not from the first of its sura.
+export const WHOLE_QURAN = "000المصحف"
 
 export const useStore = defineStore("Quran", {
   state: () => ({
@@ -11,6 +18,9 @@ export const useStore = defineStore("Quran", {
       verseText: null,
       tarteel: null,
     },
+    // Where the reader last read: { sura, name, verse }. Not `target`, which a
+    // search moves too.
+    lastRead: null,
     suras: {},
     versesMobileView: false,
     activeSuraTab: "suraText",
@@ -32,6 +42,7 @@ export const useStore = defineStore("Quran", {
     storage: localStorage,
     pick: [
       "target",
+      "lastRead",
       "versesMobileView",
       "activeSuraTab",
       "activeRoute",
@@ -44,17 +55,25 @@ export const useStore = defineStore("Quran", {
   getters: {
     getVersesMobileView: (state) => state.versesMobileView,
     getTarget: (state) => state.target,
+    getLastRead: (state) => state.lastRead,
+    isWholeQuran: (state) => state.target?.fileName === WHOLE_QURAN,
     getActiveSuraTab: (state) => state.activeSuraTab,
     getActiveRoute: (state) => state.activeRoute,
     getChartFreqType: (state) => state.chartFreqType,
     getWordMeaning: (state) => (word) => state.wordMeanings[word],
     getCurrentTheme: (state) => state.userPreferences.theme,
+    getShowNumbers: (state) => !!state.userPreferences.showNumbers,
+    // Which side panels of the word study are open: { words, tools }.
+    getPanels: (state) => state.userPreferences.panels || {},
     getIndexDrawer: (state) => state.indexDrawer,
     getShowContextColors: (state) => state.showContextColors,
     getShowContextMarks: (state) => state.showContextMarks,
     getContextThread: (state) => state.contextThread,
   },
   actions: {
+    setLastRead(place) {
+      this.lastRead = place
+    },
     setVersesMobileView(state) {
       this.versesMobileView = state
     },
@@ -77,7 +96,7 @@ export const useStore = defineStore("Quran", {
       this.activeRoute = activeRoute
     },
     setTarget(target) {
-      if (target.fileName !== "000المصحف") {
+      if (target.fileName !== WHOLE_QURAN) {
         this.target = {
           tarteel:
             target.tarteel !== undefined
@@ -89,23 +108,23 @@ export const useStore = defineStore("Quran", {
           verseIndex: target.verseIndex,
           verseNumberToQuran: target.verseNumberToQuran,
           verseText: target.verseText,
-          numberOfLetters: target.verseText.replace(/ /g, "").length,
+          numberOfLetters: countVerseLetters(target.verseText),
           numberOfWords: target.verseText.split(" ").length,
           verseValue: target.verseValue,
         }
         return
       }
       this.target = {
-        fileName: "000المصحف",
+        fileName: WHOLE_QURAN,
         suraNumber: "0",
         suraName: "المصحف",
-        verseIndex: 1,
-        verseNumberToQuran: 1,
+        verseIndex: target.verseIndex || 1,
+        verseNumberToQuran: target.verseIndex || 1,
         numberOfLetters: 324117,
         numberOfWords: 77432,
-        verseText: "بسم الله الرحمن الرحيم",
+        verseText: target.verseText || "بسم الله الرحمن الرحيم",
         verseValue: 115,
-        tarteel: this.target?.tarteel || "",
+        tarteel: target.tarteel ?? this.target?.tarteel ?? "",
       }
     },
     resetTarget() {

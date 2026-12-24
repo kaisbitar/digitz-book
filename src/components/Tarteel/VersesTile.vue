@@ -1,8 +1,22 @@
 <template>
   <v-card variant="outlined" class="pill-group verses-tile d-flex flex-column">
-    <v-card-title class="text-grey-darken-1 text-subtitle-1">
-      {{ t("آيات {word} ({n})", { word, n: verseCount }) }}
+    <v-card-title class="d-flex align-center flex-wrap ga-2 text-medium-emphasis text-subtitle-1 text-wrap">
+      {{ title || t("آيات {word} ({n})", { word, n: verseCount }) }}
+      <v-spacer />
+      <slot name="actions" />
+      <AppNumbersToggle />
     </v-card-title>
+    <div v-if="attached" class="px-4 pb-2 text-caption text-medium-emphasis">
+      {{ t("لم ترد العبارة وحدها، بل متصلة بحرف قبلها أو بعدها.") }}
+    </div>
+    <div v-if="loose" class="px-4 pb-2 text-caption text-medium-emphasis">
+      {{ t("لم نجد العبارة بهذا اللفظ. هذه آيات فيها كلماتها أو أكثرها.") }}
+    </div>
+    <div v-if="more" class="px-3 pb-2">
+      <v-btn size="small" variant="tonal" color="primary" @click="emit('more')">
+        {{ t("مع المتصلة بحرف: {n} آية", { n: more }) }}
+      </v-btn>
+    </div>
     <div
       ref="overflow"
       class="pill-group-overflow flex-grow-1 px-sm-4"
@@ -18,6 +32,7 @@
           :index="index"
           :textToHighlight="textToHighlight"
           :exact="exact"
+          :highlightWords="highlightWords"
           :active="parseInt(targetedVerseIndex) === verse.verseNumberToQuran"
           :class="{
             'active-verse-text':
@@ -32,6 +47,7 @@
 </template>
 
 <script setup>
+import AppNumbersToggle from "@/components/App/AppNumbersToggle.vue"
 import { t } from "@/i18n"
 import VerseCardItem from "@/components/Verse/VerseCardItem.vue"
 
@@ -48,6 +64,16 @@ const props = defineProps({
     type: Number,
     default: 0,
   },
+  // In place of "verses of {word}".
+  title: { type: String, default: "" },
+  // Mark these words instead of the text above.
+  highlightWords: { type: Array, default: null },
+  // The phrase was found only with letters attached to it.
+  attached: { type: Boolean, default: false },
+  // Only its words were found, not the phrase.
+  loose: { type: Boolean, default: false },
+  // How many verses there are with those too, if that is more.
+  more: { type: Number, default: 0 },
   textToHighlight: {
     type: String,
     default: "",
@@ -66,7 +92,7 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(["verseSelected"])
+const emit = defineEmits(["verseSelected", "more"])
 const overflow = ref(null)
 const alignedTo = ref("")
 let userScrolled = false

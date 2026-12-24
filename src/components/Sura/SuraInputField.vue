@@ -17,19 +17,21 @@
           <!-- The matches in this sura, so nothing without a word. -->
           <template v-if="localSearch">
             <span v-if="inputIndex > 0">
-              {{ badgeContent }}/{{ inputIndex }}
+              <bdi dir="ltr">{{ inputIndex }}/{{ badgeContent }}</bdi>
             </span>
             <v-divider v-if="inputIndex > 0" vertical class="mx-1" />
             <v-btn
               icon="mdi-chevron-up"
               variant="text"
               size="small"
+              :aria-label="t('الموضع السابق')"
               @click="emit('navigate-up')"
             />
             <v-btn
               icon="mdi-chevron-down"
               variant="text"
               size="small"
+              :aria-label="t('الموضع التالي')"
               @click="emit('navigate-down')"
             />
           </template>
@@ -41,6 +43,7 @@
 
 <script setup>
 import { ref, watch, nextTick } from "vue"
+import { t } from "@/i18n"
 
 const props = defineProps({
   search: String,

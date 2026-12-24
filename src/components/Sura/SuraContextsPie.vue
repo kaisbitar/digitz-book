@@ -62,7 +62,7 @@
         </button>
       </template>
       <div v-else class="text-caption text-medium-emphasis text-center pt-4">
-        {{ t('مرّر على سياق لترى معناه وآياته، أو اضغط لتثبيته.') }}
+        {{ canHover ? t('مرّر على سياق لترى معناه وآياته، أو اضغط لتثبيته.') : t('اضغط على سياق لترى معناه وآياته.') }}
       </div>
     </div>
   </div>
@@ -71,6 +71,8 @@
 <script setup>
 import { t } from "@/i18n"
 import { computed, ref } from "vue"
+
+const canHover = window.matchMedia("(hover: hover)").matches
 
 const props = defineProps({ themes: { type: Array, required: true } })
 const emit = defineEmits(["go-to-verse"])

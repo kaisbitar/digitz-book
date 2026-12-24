@@ -4,6 +4,8 @@
     :variant="btnVariant"
     :color="isActive ? inactiveColor : activeColor"
     :size="size"
+    :icon="$vuetify.display.xs"
+    :aria-label="btnText || undefined"
   >
     <v-scale-transition>
       <v-badge
@@ -20,8 +22,8 @@
       />
     </v-scale-transition>
 
-    <v-icon v-if="isActive" class="me-2">{{ activeIcon }}</v-icon>
-    <v-icon v-else class="me-2">{{ inActiveIcon }}</v-icon>
+    <v-icon v-if="isActive" :class="{ 'me-2': $vuetify.display.smAndUp && showText }">{{ activeIcon }}</v-icon>
+    <v-icon v-else :class="{ 'me-2': $vuetify.display.smAndUp && showText }">{{ inActiveIcon }}</v-icon>
     <span v-show="$vuetify.display.smAndUp && showText">
       {{ btnText }}
     </span>

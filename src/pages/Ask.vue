@@ -34,7 +34,7 @@ onMounted(async () => {
 
 <style scoped>
 .ask-page {
-  height: calc(100vh - 64px - var(--session-tabs, 0px));
+  height: calc(100dvh - var(--v-layout-top));
   max-width: 860px;
 }
 </style>

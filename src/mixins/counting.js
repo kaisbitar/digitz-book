@@ -50,10 +50,10 @@ const fixedLetterValues = {
 
 export const calculateValue = (text) => {
   if (!text) return 0
-  text = text.replace(
-    /[\u064B-\u0652\u0670\u0656-\u065F\u0610-\u061A\u06D6-\u06ED]/g,
-    ""
-  )
+  text = text
+    .replace(/[\u064B-\u065F\u0670\u0610-\u061A\u06D6-\u06ED]/g, "")
+    // Pasted from a printed mushaf.
+    .replace(/ٱ/g, "ا")
   if (text.includes(" ")) {
     return text.split(" ").reduce((total, word) => {
       return total + calculateSingleWordValue(word)
