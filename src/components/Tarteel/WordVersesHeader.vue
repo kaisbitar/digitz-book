@@ -14,14 +14,6 @@
     </div>
 
     <v-btn
-      icon="mdi-arrow-left"
-      variant="tonal"
-      size="small"
-      class="mr-auto d-block"
-      @click="goBack"
-    />
-
-    <v-btn
       v-if="isWordMeaningOpen"
       icon="mdi-close"
       variant="tonal"
@@ -34,15 +26,10 @@
 
 <script setup>
 import { t } from "@/i18n"
-import { useRouter } from "vue-router"
 import { useDisplay } from "vuetify"
 import { useCounting } from "@/mixins/counting"
-import { useTarteelStore } from "@/stores/TarteelStore"
-
-const router = useRouter()
 
 const { calculateValue } = useCounting()
-const tarteelStore = useTarteelStore()
 
 const props = defineProps({
   word: {
@@ -64,11 +51,6 @@ const props = defineProps({
 })
 
 const display = useDisplay()
-const selectedTarteel = computed(() => {
-  return tarteelStore.getStoredTarteels.find(
-    (tarteel) => tarteel.id === tarteelStore.getSelectedTarteelId
-  )
-})
 const counts = computed(() => {
   const allCounts = [
     { value: props.versesCount, label: t("آية") },
@@ -78,15 +60,6 @@ const counts = computed(() => {
 
   return display.xs.value ? [allCounts[0]] : allCounts
 })
-
-// Several words: back to the word list. One word: back to the chart.
-const goBack = () => {
-  if (selectedTarteel.value?.results?.length > 1) {
-    router.push({ name: "tarteel", query: { view: "list" } })
-    return
-  }
-  router.push({ name: "tarteel" })
-}
 
 defineEmits([
   "update:expanded",

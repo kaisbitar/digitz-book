@@ -1,15 +1,17 @@
 <template>
   <div class="verse-details-container">
     <div class="d-flex align-center ga-2 mb-2">
+      <!-- Opened from somewhere else, a gate or a search: the sura is a step on, not
+           the way back, which the header has. -->
       <v-btn
+        v-if="!isFromSura"
         variant="tonal"
         size="small"
         class="flex-shrink-0"
-        :aria-label="t('العودة إلى السورة')"
+        prepend-icon="mdi-book-open-outline"
         @click="emit('go-back')"
       >
-        <v-icon :icon="isEnglish ? 'mdi-arrow-left' : 'mdi-arrow-right'" />
-        <span class="d-none d-sm-inline ms-2">{{ t('العودة إلى السورة') }}</span>
+        {{ t("في السورة") }}
       </v-btn>
       <!-- Two lines on a narrow phone: the verse number must not be cut. -->
       <h2 class="text-h6 verse-title">
@@ -86,8 +88,9 @@
 
 <script setup>
 import { useVerseShare } from "@/hooks/useVerseShare"
+import { useWayBack } from "@/hooks/useWayBack"
 import { defineAsyncComponent } from "vue"
-import { isEnglish, t } from "@/i18n"
+import { t } from "@/i18n"
 import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
 import { useCounting } from "@/mixins/counting"
@@ -108,6 +111,7 @@ const props = defineProps({
   inputText: String,
 })
 
+const { isFromSura } = useWayBack()
 const currentWord = ref("")
 const wordElement = ref(null)
 const isMeaningOpen = ref(false)
