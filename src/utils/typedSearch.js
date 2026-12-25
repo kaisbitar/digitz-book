@@ -57,6 +57,11 @@ export const searchWord = (typed, verses, { withVowels = false } = {}) => {
   // والقلم for قلم: the word, with something in front of it.
   if (nearestForm(found.results, typed) >= 0) return { ...found, near: null }
 
+  // أَلَمْ for الم: it stands there with these letters, only under another root.
+  const letters = withoutMarks(typed).replace(/\u0670/g, "")
+  const stands = ({ word }) => withoutMarks(word).replace(/\u0670/g, "") === letters
+  if (found.results.some(stands)) return { ...found, near: null }
+
   const near = nearWords(typed, plain, MOST_NEAR)
   if (!found.results.length && near.sure) {
     const [shown, ...others] = near.words
@@ -71,7 +76,7 @@ export const searchWord = (typed, verses, { withVowels = false } = {}) => {
 }
 
 // The words of the text that a typed word can stand for.
-const formsOf = (typed, { words, plain }) => {
+const formsOf = (typed, { words, plain }, withNear) => {
   const bare = withoutMarks(typed)
   const core = bare.replace(FRONT, "")
   const patterns = [generatePrefixedWordRegex(bare)]
@@ -85,20 +90,26 @@ const formsOf = (typed, { words, plain }) => {
     if (forms.length) return { own: new Set(forms), all: new Set([...forms, ...related]) }
   }
   if (related.length) return { own: new Set(), all: new Set(related) }
+  if (!withNear) return { own: new Set(), all: new Set() }
   const near = nearWords(bare, plain)
   const forms = near.sure ? words.filter((word) => sameLetters(word, near.words[0])) : []
   return { own: new Set(), all: new Set(forms) }
 }
 
 const MOST = 50
+// A pasted page must not stop the screen: its first words are enough to find it, and
+// mistyped words are looked for in short phrases only.
+const MOST_WORDS = 12
+const MOST_WORDS_NEAR = 8
 
 // Several words that do not stand together as typed: the verses that have all of
 // them, in any order, or else most of them. The closest together come first.
 // { verses, marked, known } or null. `known` are the typed words the text has.
 export const searchLoosely = (sentence, verses) => {
   const lists = wordIndex(verses)
-  const typed = [...new Set(sentence.split(/\s+/).filter(Boolean))]
-  const wanted = typed.map((word) => ({ word, ...formsOf(word, lists) }))
+  const typed = [...new Set(sentence.split(/\s+/).filter(Boolean))].slice(0, MOST_WORDS)
+  const withNear = typed.length <= MOST_WORDS_NEAR
+  const wanted = typed.map((word) => ({ word, ...formsOf(word, lists, withNear) }))
   const known = wanted.filter(({ own }) => own.size).map(({ word }) => word)
 
   const found = []

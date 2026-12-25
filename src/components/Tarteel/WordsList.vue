@@ -115,7 +115,7 @@ const togglePanel = (key) =>
   store.updatePreferences({ panels: { ...store.getPanels, [key]: !panels.value[key] } })
 
 const isPhrase = computed(() =>
-  (props.selectedTarteel?.inputText || "").includes(" "),
+  (props.selectedTarteel?.inputText || "").trim().includes(" "),
 )
 
 const currentView = computed(() => route.query.view)

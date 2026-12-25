@@ -400,6 +400,12 @@ summary {
 .remove {
   opacity: 0;
 }
+/* Without a mouse nothing hovers: a button that takes the tap must be seen. */
+@media (hover: none) {
+  .remove {
+    opacity: 0.45;
+  }
+}
 .v-list-item:hover .remove,
 .v-list-item--active .remove,
 .remove:focus-visible {

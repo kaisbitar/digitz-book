@@ -426,7 +426,7 @@
 </template>
 
 <script setup>
-import { holds } from "@/utils/looseText"
+import { holds, toLatinDigits } from "@/utils/looseText"
 import { t } from "@/i18n"
 import { ref, computed, onMounted } from "vue"
 import { useDataStore } from "@/stores/dataStore"
@@ -536,7 +536,7 @@ const filteredGroupedData = computed(() => {
   if (!searchQuery.value) return data
 
   const query = searchQuery.value.trim()
-  const numQuery = parseInt(query)
+  const numQuery = parseInt(toLatinDigits(query))
 
   const isWanted = holds(query)
   return data.filter((item) => {
@@ -558,7 +558,7 @@ const filteredFlatData = computed(() => {
   if (!searchQuery.value) return data
 
   const query = searchQuery.value.trim()
-  const numQuery = parseInt(query)
+  const numQuery = parseInt(toLatinDigits(query))
 
   const isWanted = holds(query)
   return data.filter((item) => {

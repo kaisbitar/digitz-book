@@ -25,7 +25,7 @@ const props = defineProps({
 })
 
 const isPhrase = computed(() =>
-  (props.selectedTarteel.inputText || "").includes(" "),
+  (props.selectedTarteel.inputText || "").trim().includes(" "),
 )
 
 const headerTitle = computed(() => {

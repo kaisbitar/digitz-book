@@ -26,6 +26,7 @@
         :color="isCopied ? 'success' : undefined"
         :aria-label="isCopied ? t('تم النسخ') : t('شارك الآية')"
         :title="t('شارك الآية')"
+        :disabled="!canShare"
         @click="shareVerse(targetVerse)"
       />
       <v-btn
@@ -143,7 +144,7 @@ const goToOffset = (offset) => {
   if (verse) store.setTarget({ ...verse, tarteel: props.inputText })
 }
 
-const { isCopied, shareVerse } = useVerseShare()
+const { isCopied, canShare, shareVerse } = useVerseShare()
 
 const onKey = (event) => {
   if (isMeaningOpen.value) return

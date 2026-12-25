@@ -62,7 +62,7 @@
           @touchend="onTouchEnd"
           @touchcancel="cancelLongPress"
         >
-          <div v-for="block in shownBlocks" :key="block.name">
+          <div v-for="block in shownBlocks" :key="block.name" v-memo="blockMemo(block)">
             <div v-if="store.isWholeQuran" class="sura-name">{{ suraTitle(block.name) }}</div>
             <span
               v-for="{ verse, index } in block.verses"
@@ -231,6 +231,21 @@ const openTip = ref(null)
 // A tap also counts as hovering, and the title would cover the text. On a touch
 // screen it stands in the word summary.
 const canHover = window.matchMedia("(hover: hover)").matches
+// What a block shows. In the whole Quran only the block with the change is drawn
+// again: the verses inside cannot remember for themselves in a loop within a loop.
+const blockMemo = (block) => {
+  const at = parseInt(target.value.verseIndex) - 1
+  const isHere = at >= block.verses[0].index && at <= block.verses.at(-1).index
+  return [
+    block,
+    props.inputText,
+    isHere ? at : -1,
+    passages.value,
+    showContextColors.value,
+    openTip.value,
+    passages.value.length > 0 && (isWordMenuOpen.value || isVerseOpen.value),
+  ]
+}
 const showContextColors = computed(() => store.getShowContextColors)
 const suraNumber = computed(() => parseInt(target.value?.suraNumber))
 const contextRows = shallowRef([])

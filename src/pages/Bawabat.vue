@@ -175,7 +175,7 @@
             </div>
 
             <!-- The verses come first; what repeats in them can be opened. -->
-            <details class="more-patterns" :open="!!lead || !!marked">
+            <details class="more-patterns" :open="arePatternsOpen" @toggle="arePatternsOpen = $event.target.open">
               <summary class="text-body-2">{{ t("ما يتكرر في هذه الآيات، وبوابات مجاورة") }}</summary>
             <div class="grid">
               <div v-if="leads.length">
@@ -442,6 +442,7 @@ const themes = computed(() => {
 const form = ref("all")
 const lead = ref("")
 const marked = ref("")
+const arePatternsOpen = ref(false)
 const shownVerses = computed(() => {
   const places = marked.value && rootIndex().get(marked.value)?.verses
   return verses.value.filter(
@@ -457,6 +458,7 @@ const reset = () => {
   form.value = "all"
   lead.value = ""
   marked.value = ""
+  arePatternsOpen.value = false
 }
 const showAll = () => {
   reset()

@@ -199,7 +199,9 @@ Always ask it with the word as it stands in the text: the vowels decide (قُل�
 `verseText` in the Quran model is a copy made for counting letters: a hamza is
 missing in 504 words (شيء) and some marks sit on the wrong letter. The full text is
 `allVersesWithTashkeel`, in the same order. New views show `shownText(verse)`
-(`src/utils/verseText.js`). The older views, the sura page among them, still show
+(`src/utils/verseText.js`). Every word that differs: `docs/TEXT-DIFFERENCES.md`
+(`scripts/list-text-differences.mjs`, reads only). Sharing and copying wait for the
+full text and never use the copy. The older views, the sura page among them, still show
 the copy: Husam and Kais decide on the change. Neither file is ever edited.
 
 ## Login

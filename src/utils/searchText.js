@@ -10,6 +10,10 @@ const NOT_A_LETTER = /[^\u0621-\u063A\u0641-\u0652\u0653-\u065F\u0670\u0671\u06D
 // Without what stands around the words: ، ؛ ؟ ۝, verse numbers, brackets, tatweel.
 export const cleanSearch = (text) =>
   String(text ?? "")
+    // Persian and Urdu keyboards have their own ك, ي and ه.
+    .replace(/ک/g, "ك")
+    .replace(/[یے]/g, "ي")
+    .replace(/[ہەھ]/g, "ه")
     .replace(/\u0640\u0654/g, "ئ")
     .replace(/\u0640/g, "")
     .replace(NOT_A_LETTER, " ")

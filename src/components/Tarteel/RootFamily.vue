@@ -100,24 +100,26 @@ const base = ref(null)
 const entries = ref(new Map())
 const loading = ref(false)
 watch(
-  pair,
-  async (letters) => {
+  // The family can grow when the full text arrives.
+  [pair, () => props.family.length],
+  async ([letters]) => {
     if (!letters) return
     loading.value = true
+    const { family } = props
     // He explains قطط under قط. Two letters that are also a particle (من) are
     // found by the doubled root only.
     const twoLetters = async () => {
-      const doubled = props.family.find(({ root }) => root[1] === root[2])
+      const doubled = family.find(({ root }) => root[1] === root[2])
       const written = props.root.slice(0, 2)
       return (doubled && (await fetchIbnFaris(doubled.root))) || fetchIbnFaris(written)
     }
     const [alone, ...found] = await Promise.all([
       twoLetters(),
-      ...props.family.map(({ root }) => fetchIbnFaris(root)),
+      ...family.map(({ root }) => fetchIbnFaris(root)),
     ])
-    if (letters !== pair.value) return
+    if (letters !== pair.value || family.length !== props.family.length) return
     base.value = alone
-    entries.value = new Map(props.family.map(({ root }, i) => [root, found[i]]))
+    entries.value = new Map(family.map(({ root }, i) => [root, found[i]]))
     loading.value = false
   },
   { immediate: true },

@@ -22,7 +22,12 @@
       <h1 class="font-weight-bold text-h5">{{ suraTitle(target.suraName) }}</h1>
     </div>
     <slot name="actions" />
-    <div v-if="!hideControls && !hideSearch" class="sura-header-input">
+    <div
+      v-if="!hideControls && (!hideSearch || isTyping)"
+      class="sura-header-input"
+      @focusin="isTyping = true"
+      @focusout="isTyping = $event.currentTarget.contains($event.relatedTarget)"
+    >
       <SuraInputField
         :search="search"
         :placeholderText="placeholderText"
@@ -76,6 +81,9 @@ const emit = defineEmits([
   "update:search",
   "enter",
 ])
+
+// An emptied field stays while the reader is in it, to type another word.
+const isTyping = ref(false)
 
 const hasSura = (offset) => {
   const next = Number(suraNumber.value) + offset

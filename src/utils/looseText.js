@@ -6,6 +6,8 @@ import { cleanSearch, withoutMarks } from "@/utils/searchText"
 
 export const holds = (typed) => {
   const words = withoutMarks(cleanSearch(typed)).split(" ").filter(Boolean)
+  // Typed, but nothing in it is an Arabic letter: nothing holds it.
+  if (!words.length) return () => !String(typed ?? "").trim()
   const tests = words.map((word) => {
     const pattern = generatePhraseRegex(word)
     const plain = spelledPlainly(word)
@@ -14,7 +16,7 @@ export const holds = (typed) => {
   return (text) => tests.every((test) => test(String(text ?? "")))
 }
 
-const toLatinDigits = (text) =>
+export const toLatinDigits = (text) =>
   text.replace(/[٠-٩]/g, (digit) => "٠١٢٣٤٥٦٧٨٩".indexOf(digit))
 const nameKey = (name) => spelledPlainly(name).replace(/\s+/g, " ").trim().replace(/^ال/, "")
 

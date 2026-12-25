@@ -66,7 +66,7 @@
               class="d-flex align-center justify-space-between"
               style="white-space: normal"
             >
-              <span>{{ item.label }}</span>
+              <span dir="rtl" lang="ar">{{ item.label }}</span>
               <span class="text-caption text-medium-emphasis ms-3">
                 {{ item.count }}
               </span>
@@ -273,6 +273,8 @@ const showLiveResults = (force = false) => {
   const raw = tarteel.value || ""
   const value = raw.trim()
   if (value.length <= 1) return
+  // A place that is still being typed: البقرة 2, on the way to البقرة 255.
+  if (!force && /[\d٠-٩]/.test(raw)) return
   if (currentWordsList.value.length === 0 && !isPhraseSearch(raw)) return
 
   tarteelStore.setLiveTarteel({
@@ -345,6 +347,9 @@ const commit = async () => {
 
   showLiveResults(true)
   tarteelStore.setLiveLetter(null)
+
+  // A form left open at the last visit belongs to that search, not to this one.
+  if (!tarteelStore.restoring) tarteelStore.wantedForm = null
 
   // Make the searched word the active pill in the list view
   const results = [...(currentWordsList.value || [])]

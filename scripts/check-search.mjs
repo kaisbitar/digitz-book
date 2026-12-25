@@ -21,7 +21,7 @@ await build({
       export { searchWord, searchLoosely } from "@/utils/typedSearch"
       export { generatePhraseRegex } from "@/utils/wordFilter/regexGenerators"
       export { nearestForm, cleanSearch, withoutMarks } from "@/utils/searchText"
-      export { placeOf } from "@/utils/looseText"
+      export { holds, placeOf } from "@/utils/looseText"
       export { rootOf } from "@/utils/roots"
       export { formGroups } from "@/utils/formGroups"`,
     resolveDir: app,
@@ -87,6 +87,18 @@ for (const [typed, ref] of Object.entries(PLACES)) {
   const got = place && `${place.sura}:${place.verse ?? ""}`
   expect(got === ref, `${typed}: ${got}, not ${ref}`)
 }
+
+for (const [typed, wanted] of [["کتاب", "كتاب"], ["علی", "علي"]]) {
+  expect(search.cleanSearch(typed) === wanted, `${typed}: read as ${search.cleanSearch(typed)}`)
+}
+expect(!search.holds("abc")("عزيز حكيم") && !search.holds("١٩")("عزيز حكيم"), "a filter without letters finds all")
+expect(search.holds("")("عزيز حكيم") && search.holds("حكيم")("عزيز حكيم"), "a filter hides what it should show")
+expect(search.searchWord("ألم", verses).near === null, "ألم stands in the text, but is said to be missing")
+// A long pasted text must not stop the page.
+const pasted = verses.slice(2000, 2040).map(({ verseText }) => bare(verseText).split(/\s+/).at(-1)).join(" ") + " ثلاجة سيارة"
+const start = performance.now()
+search.searchLoosely(pasted, verses)
+expect(performance.now() - start < 1500, `a pasted text took ${Math.round(performance.now() - start)} ms`)
 
 // Counted here without the search, word by word.
 const inVerses = new Map()

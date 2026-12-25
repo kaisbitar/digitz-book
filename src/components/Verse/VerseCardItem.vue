@@ -12,6 +12,7 @@
         <bdi>{{ suraNumber }} {{ suraName }}</bdi> - {{ t('آية') }} {{ item.verseIndex }}
       </v-card-subtitle>
       <v-btn
+        :disabled="!canShare"
         @click.stop.prevent="copyVerseText"
         size="small"
         class="ms-auto"
@@ -107,7 +108,7 @@ const handleClick = () => {
   emit("verseClicked")
 }
 
-const { isCopied, copyVerse } = useVerseShare()
+const { isCopied, canShare, copyVerse } = useVerseShare()
 const copyVerseText = () => copyVerse(props.item)
 
 const indexData = computed(() => ({

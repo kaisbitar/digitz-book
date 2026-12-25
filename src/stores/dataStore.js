@@ -9,6 +9,7 @@ import { countLettersInQuran } from "@/utils/letterUtils"
 import { countDistinctWords } from "@/utils/wordFilter"
 
 let loading = null
+let loadingFullText = null
 
 export const useDataStore = defineStore("data", {
   state: () => ({
@@ -64,6 +65,8 @@ export const useDataStore = defineStore("data", {
         this.oneQuranFile.length > 0 &&
         this.dataVersion === import.meta.env.VITE_QURAN_DATA_VERSION
       ) {
+        // The full text can have failed alone.
+        if (!this.allVersesWithTashkeel.length) this.fetchFullText(import.meta.env.VITE_APP_API_URL)
         return
       }
 
@@ -116,7 +119,12 @@ export const useDataStore = defineStore("data", {
 
     // The gates and the family of a root read this one. Nothing waits for it:
     // until it is here they show the other copy (`shownText`).
-    async fetchFullText(appApi) {
+    fetchFullText(appApi) {
+      loadingFullText ??= this.loadFullText(appApi).finally(() => (loadingFullText = null))
+      return loadingFullText
+    },
+
+    async loadFullText(appApi) {
       for (const pause of [0, 3000, 10000]) {
         await new Promise((resolve) => setTimeout(resolve, pause))
         try {
