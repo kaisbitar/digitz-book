@@ -14,22 +14,25 @@
         @keydown:enter="onEnter"
       >
         <template v-slot:append-inner-input-items>
-          <span v-if="inputIndex > 0">
-            {{ badgeContent }}/{{ inputIndex }}
-          </span>
-          <v-divider v-if="inputIndex > 0" vertical class="mx-1" />
-          <v-btn
-            icon="mdi-chevron-up"
-            variant="text"
-            size="small"
-            @click="emit('navigate-up')"
-          />
-          <v-btn
-            icon="mdi-chevron-down"
-            variant="text"
-            size="small"
-            @click="emit('navigate-down')"
-          />
+          <!-- The matches in this sura, so nothing without a word. -->
+          <template v-if="localSearch">
+            <span v-if="inputIndex > 0">
+              {{ badgeContent }}/{{ inputIndex }}
+            </span>
+            <v-divider v-if="inputIndex > 0" vertical class="mx-1" />
+            <v-btn
+              icon="mdi-chevron-up"
+              variant="text"
+              size="small"
+              @click="emit('navigate-up')"
+            />
+            <v-btn
+              icon="mdi-chevron-down"
+              variant="text"
+              size="small"
+              @click="emit('navigate-down')"
+            />
+          </template>
         </template>
       </AppInputField>
     </div>

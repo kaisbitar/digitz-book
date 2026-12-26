@@ -46,7 +46,6 @@ import { useTarteelStore } from "@/stores/TarteelStore"
 import { useRouter } from "vue-router"
 import { filterWords } from "@/utils/wordFilter"
 import { fetchWordRoot } from "@/utils/dictionaryUtils.js"
-import { processSuraNavigation } from "@/router/utils"
 
 const router = useRouter()
 const dataStore = useDataStore()
@@ -68,15 +67,11 @@ const emit = defineEmits([
   "enter",
 ])
 
-const goToSura = async (offset) => {
+const goToSura = (offset) => {
   const next = Number(suraNumber.value) + offset
   if (next < 1 || !tableQuranIndex.value?.[next]) return
 
   const query = { ...router.currentRoute.value.query }
-  await processSuraNavigation({
-    params: { suraNumber: next, verseIndex: 1 },
-    query,
-  })
   router.push({
     name: "sura",
     params: { suraNumber: next, verseIndex: 1 },

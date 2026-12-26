@@ -1,60 +1,63 @@
 <template>
   <div class="verse-details-container">
-    <div class="d-flex align-center justify-space-between mb-2">
-      <div class="d-flex align-center">
-        <span class="text-h6">
-          {{ targetVerse.suraName }} - {{ t('آية') }} {{ targetVerse.verseIndex }}
-        </span>
-        <v-btn icon size="small" variant="text" @click="goPreviousVerse">
-          <v-icon>mdi-chevron-up</v-icon>
-        </v-btn>
-        <v-btn icon size="small" variant="text" @click="goNextVerse">
-          <v-icon>mdi-chevron-down</v-icon>
-        </v-btn>
-        <v-chip
-          v-if="inputText"
-          class="ms-2"
-          color="primary"
-          variant="tonal"
-        >
-          {{ inputText }}
-        </v-chip>
-      </div>
-      <v-btn icon size="small" variant="text" @click="goBack">
-        <v-icon>mdi-close</v-icon>
+    <div class="d-flex align-center ga-2 mb-2">
+      <v-btn
+        variant="tonal"
+        size="small"
+        class="flex-shrink-0"
+        :aria-label="t('العودة إلى السورة')"
+        @click="emit('go-back')"
+      >
+        <v-icon :icon="isEnglish ? 'mdi-arrow-left' : 'mdi-arrow-right'" />
+        <span class="d-none d-sm-inline ms-2">{{ t('العودة إلى السورة') }}</span>
       </v-btn>
+      <h2 class="text-h6 text-truncate">
+        {{ targetVerse.suraName }} - {{ t('آية') }} {{ targetVerse.verseIndex }}
+      </h2>
+      <v-chip v-if="inputText" color="primary" variant="tonal">
+        {{ inputText }}
+      </v-chip>
+      <v-spacer />
+      <v-btn
+        icon="mdi-chevron-up"
+        size="small"
+        variant="text"
+        :aria-label="t('الآية السابقة')"
+        :disabled="!verseAt(-1)"
+        @click="goToOffset(-1)"
+      />
+      <v-btn
+        icon="mdi-chevron-down"
+        size="small"
+        variant="text"
+        :aria-label="t('الآية التالية')"
+        :disabled="!verseAt(1)"
+        @click="goToOffset(1)"
+      />
     </div>
     <v-divider class="mb-3" />
 
     <v-card variant="outlined" class="pa-4 selected-verse">
-      <VerseDetailsWords
-        :verse="verseText"
-        :inputText="inputText"
-        :currentWord="currentWord"
-        @update:currentWord="openMeaning"
-      />
+      <!-- Always right to left, also when the interface is in English. -->
+      <div dir="rtl">
+        <VerseDetailsWords
+          :verse="verseText"
+          :inputText="inputText"
+          :currentWord="currentWord"
+          @update:currentWord="openMeaning"
+        />
+      </div>
       <div class="text-caption text-medium-emphasis mt-3">
         {{ t('مصحف') }} {{ mushafNumber }} · {{ wordCount }} {{ t('كلمة') }} · {{ letterCount }} {{ t('حرف') }}
       </div>
     </v-card>
 
-    <div class="d-flex justify-center mt-4">
-      <AppTabs
-        :tabs="tabs"
-        :activeTab="activeTab"
-        @update:activeTab="activeTab = $event"
-      />
-    </div>
-    <v-window v-model="activeTab" :touch="false">
-      <v-window-item value="letters">
-        <Chart
-          :series="[{ data: letterSeries }]"
-          :options="chartOptions"
-          height="280"
-        />
-      </v-window-item>
-      <v-window-item value="more" />
-    </v-window>
+    <h3 class="text-subtitle-1 mt-4">{{ t('عدد الحروف في كل كلمة') }}</h3>
+    <Chart
+      :series="[{ data: letterSeries }]"
+      :options="chartOptions"
+      height="280"
+    />
 
     <WordSummaryMenu
       v-model="isMeaningOpen"
@@ -65,10 +68,11 @@
 </template>
 
 <script setup>
-import { t } from "@/i18n"
+import { isEnglish, t } from "@/i18n"
 import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
 import { useCounting } from "@/mixins/counting"
+import { isControl } from "@/mixins/window"
 import WordSummaryMenu from "@/components/Word/WordSummaryMenu.vue"
 import getChartOptions from "@/assets/frequecyOptions"
 
@@ -81,21 +85,6 @@ const props = defineProps({
   inputText: String,
 })
 
-const activeTab = ref("letters")
-const tabs = [
-  {
-    title: t("حروف"),
-    name: "letters",
-    icon: "mdi-chart-line",
-    activeIcon: "mdi-chart-areaspline",
-  },
-  {
-    title: "",
-    name: "more",
-    icon: "mdi-circle-outline",
-    activeIcon: "mdi-circle",
-  },
-]
 const currentWord = ref("")
 const wordElement = ref(null)
 const isMeaningOpen = ref(false)
@@ -122,21 +111,26 @@ const chartOptions = computed(() => {
   return options
 })
 
+const verseAt = (offset) => {
+  const number = parseInt(mushafNumber.value) + offset
+  return oneQuranFile.value?.find((item) => item.verseNumberToQuran === number)
+}
 const goToOffset = (offset) => {
-  const current = parseInt(targetVerse.value.verseNumberToQuran)
-  const verse = oneQuranFile.value.find(
-    (item) => item.verseNumberToQuran === current + offset,
-  )
-  if (!verse) return
-  store.setTarget({ ...verse, tarteel: props.inputText })
+  const verse = verseAt(offset)
+  if (verse) store.setTarget({ ...verse, tarteel: props.inputText })
 }
 
-const goNextVerse = () => goToOffset(1)
-const goPreviousVerse = () => goToOffset(-1)
-
-const goBack = () => {
-  emit("go-back")
+const onKey = (event) => {
+  if (isMeaningOpen.value) return
+  if (event.key === "Escape") return emit("go-back")
+  if (isControl(event.target)) return
+  if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+    event.preventDefault()
+    goToOffset(event.key === "ArrowUp" ? -1 : 1)
+  }
 }
+onMounted(() => window.addEventListener("keydown", onKey))
+onUnmounted(() => window.removeEventListener("keydown", onKey))
 
 const openMeaning = (word, element) => {
   if (currentWord.value === word && isMeaningOpen.value) {

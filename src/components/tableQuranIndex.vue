@@ -45,7 +45,6 @@ import { useRouter } from "vue-router"
 import { useWindow } from "@/mixins/window"
 import { useInputFiltering } from "@/mixins/inputFiltering"
 import { useDisplay } from "vuetify"
-import { buildVerseObject } from "@/utils/suraUtils"
 import { createArabicPattern } from "@/utils/arabicUtils"
 import { useTarteelStore } from "@/stores/TarteelStore"
 const { scrollToActiveItem } = useWindow()
@@ -132,13 +131,7 @@ const handleSelectedSura = async (sura) => {
   // Picking a sura no longer forces the sura-text tab: the sura column keeps
   // whatever tab the reader was already on (letters, frequency, همس, ...).
   const word = searchedWord.value
-  store.setTarget({
-    ...buildVerseObject(verse),
-    tarteel: word || store.getTarget?.tarteel || "",
-  })
-
-  const query = { ...router.currentRoute.value.query }
-  if (word) query.tarteel = word
+  const query = word ? { tarteel: word } : {}
   await router.push({
     name: "sura",
     params: {

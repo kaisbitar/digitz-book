@@ -1,12 +1,12 @@
 <template>
   <div
     class="sura-text-container sura-board-overflow scrolling-container pa-2 pb-9 mx-auto bg-surface"
-    :class="{ 'reading-mode': isReading }"
+    :class="{ 'reading-mode': isReadingShown }"
     variant="text"
     rounded
   >
     <div
-      v-if="isReading"
+      v-if="isReadingShown"
       class="reading-title d-flex align-center ga-2 bg-surface"
     >
       <SuraHeader class="flex-grow-1" hideControls />
@@ -18,7 +18,7 @@
       />
     </div>
     <div class="reading-row" dir="rtl">
-      <div v-if="!isReading" class="reading-tools">
+      <div v-if="!isReadingShown" class="reading-tools">
         <v-btn
           class="reading-toggle"
           icon="mdi-fullscreen"
@@ -94,7 +94,7 @@
               max-width="360"
               scroll-strategy="close"
               :open-delay="250"
-              :disabled="isWordMenuOpen"
+              :disabled="isWordMenuOpen || isVerseOpen"
               :model-value="openTip === index"
               @update:model-value="setOpenTip(index, $event)"
             >
@@ -144,7 +144,7 @@ import { t } from "@/i18n"
 import { ref, shallowRef, computed, watch, onMounted, nextTick, onUnmounted } from "vue"
 import { useStore } from "@/stores/appStore"
 import { useInputFiltering } from "@/mixins/inputFiltering"
-import { useWindow } from "@/mixins/window"
+import { isControl, useWindow } from "@/mixins/window"
 import { useDataStore } from "@/stores/dataStore"
 import {
   loadContextRows,
@@ -245,16 +245,23 @@ const goToVerse = (verse) => {
     ?.scrollIntoView({ block: "center", behavior: "smooth" })
 }
 
+const route = useRoute()
+const isVerseOpen = computed(() => !!route.query.detail)
 const isReading = ref(false)
+// Fullscreen gives way to the verse view and comes back after it.
+const isReadingShown = computed(() => isReading.value && !isVerseOpen.value)
 
-// Word summary: click a word (or right-click, or press and hold). The same
-// click still selects the verse. The verse view opens from the verse number,
-// a double click, Enter, or the button in the summary.
+// Two gestures. One click on a word selects its verse and opens the word summary
+// (also right-click, or press and hold). A double click, the verse number, Enter
+// or the button in the summary opens the verse view.
+const DOUBLE_CLICK = 220
+let clickTimer = null
 const isWordMenuOpen = ref(false)
 const menuWord = ref("")
 const menuPoint = ref(undefined)
 let pressTimer = null
-let openedAt = 0
+// When a long press or a right click opened the menu.
+let pressedAt = 0
 const openWordMenu = (x, y) => {
   const found = wordAtPoint(x, y)
   if (!found) return false
@@ -262,7 +269,6 @@ const openWordMenu = (x, y) => {
   const verseNumber = parseInt(found.verse.id.slice(1))
   const verse = props.versesBasics[verseNumber - 1]
   if (verse) selectVerse(verse.verseText, verseNumber)
-  openedAt = Date.now()
   // After this event: an open menu treats it as a click outside and closes.
   setTimeout(() => {
     menuWord.value = found.word
@@ -286,39 +292,43 @@ const openVerse = () => {
 }
 const onVerseClick = (event, verse, index) => {
   // A long press already opened the menu.
-  if (Date.now() - openedAt < 800) return
-  if (event.target.closest(".v-badge")) {
-    selectVerse(verse.verseText, index + 1)
-    return openVerse()
-  }
-  if (openWordMenu(event.clientX, event.clientY)) return
-  setTargetedVerse(verse.verseText, index + 1)
+  if (Date.now() - pressedAt < 800) return
+  clearTimeout(clickTimer)
+  // The second click of a double click.
+  if (event.detail > 1) return
+  selectVerse(verse.verseText, index + 1)
+  if (event.target.closest(".v-badge")) return openVerse()
+  // A little later, so a double click does not flash the summary first.
+  const { clientX, clientY } = event
+  clickTimer = setTimeout(() => openWordMenu(clientX, clientY), DOUBLE_CLICK)
 }
 const onDoubleClick = (event) => {
   if (!event.target.closest(".verse-hit")) return
+  clearTimeout(clickTimer)
   window.getSelection()?.removeAllRanges()
-  openedAt = Date.now()
-  // After the second click's menu has been scheduled.
-  setTimeout(openVerse, 10)
+  openVerse()
 }
 const onWordMenu = (event) => {
   // Android sends contextmenu during a long press too: open the menu once.
-  if (Date.now() - openedAt < 800) return event.preventDefault()
-  if (openWordMenu(event.clientX, event.clientY)) event.preventDefault()
+  if (Date.now() - pressedAt < 800) return event.preventDefault()
+  if (!openWordMenu(event.clientX, event.clientY)) return
+  pressedAt = Date.now()
+  event.preventDefault()
 }
 // The finger lifting after a long press must not click the verse, which
 // would close the menu that just opened.
 const onTouchEnd = (event) => {
   cancelLongPress()
-  if (Date.now() - openedAt < 1500 && event.cancelable) event.preventDefault()
+  if (Date.now() - pressedAt < 1500 && event.cancelable) event.preventDefault()
 }
 const onTouchStart = (event) => {
   cancelLongPress()
   const touch = event.touches[0]
   if (!touch || event.touches.length > 1) return
   pressTimer = setTimeout(() => {
-    if (Date.now() - openedAt < 800) return
+    if (Date.now() - pressedAt < 800) return
     if (openWordMenu(touch.clientX, touch.clientY)) {
+      pressedAt = Date.now()
       window.getSelection()?.removeAllRanges()
     }
   }, 550)
@@ -329,6 +339,8 @@ const cancelLongPress = () => {
 }
 
 const handleKeyNavigation = (event) => {
+  // The verse view has its own keys, and typing in a field is not for the text.
+  if (isVerseOpen.value || isControl(event.target)) return
   if (event.key === "Escape" && isReading.value) {
     isReading.value = false
     return
@@ -337,7 +349,7 @@ const handleKeyNavigation = (event) => {
   if (!["ArrowUp", "ArrowDown", "Enter"].includes(event.key)) return
 
   if (event.key === "Enter") {
-    store.setActiveSuraTab("versesTab")
+    openVerse()
     return
   }
 
@@ -347,7 +359,11 @@ const handleKeyNavigation = (event) => {
       ? Math.max(0, currentIndex - 1)
       : Math.min(props.versesBasics.length - 1, currentIndex + 1)
 
-  setTargetedVerse(props.versesBasics[newIndex].verseText, newIndex + 1)
+  event.preventDefault()
+  selectVerse(props.versesBasics[newIndex].verseText, newIndex + 1)
+  nextTick(() =>
+    document.getElementById(`v${newIndex + 1}`)?.scrollIntoView({ block: "nearest" }),
+  )
 }
 
 onMounted(async () => {
@@ -358,6 +374,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener("keydown", handleKeyNavigation)
+  clearTimeout(clickTimer)
   highlightWord(null)
 })
 
@@ -374,18 +391,6 @@ const selectVerse = (verse, index) => {
     verseNumberToQuran,
   })
 }
-
-// A second click beside the words of the selected verse opens it.
-const setTargetedVerse = (verse, index) => {
-  const isSameVerse = target.value.verseIndex === index
-  selectVerse(verse, index)
-  if (isSameVerse) emit("verseSelected", props.versesBasics[index - 1])
-}
-
-// onMounted(async () => {
-//   scrollToActiveItem(".active-verse-text", ".sura-text-container")
-//   await nextTick()
-// })
 </script>
 
 <style lang="scss" scoped>
@@ -473,7 +478,8 @@ const setTargetedVerse = (verse, index) => {
 .sura-text-container.reading-mode {
   position: fixed;
   inset: 0;
-  z-index: 2400;
+  /* Over the app bar, under menus and dialogs (2000 and up). */
+  z-index: 1900;
   max-width: none;
   height: 100vh !important;
   margin: 0;

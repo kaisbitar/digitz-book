@@ -19,6 +19,10 @@ export const restoreScroll = (container, top) => {
   }, 900)
 }
 
+// Something that uses the keyboard itself: a field, a button, a menu or a dialog.
+export const isControl = (element) =>
+  !!element?.closest?.("input, textarea, select, button, a, [contenteditable], [role=button], .v-overlay")
+
 export function useWindow(elementRef) {
   const goTo = useGoTo()
 

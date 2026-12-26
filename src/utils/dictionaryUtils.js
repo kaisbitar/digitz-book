@@ -132,7 +132,7 @@ export const fetchWordMeaningData = async (word, wordRoot) => {
   const [ibnFaris, others] = await Promise.all([
     fetchIbnFaris(wordRoot),
     fetchWordMeaning(appApi, wordRoot)
-      .then((response) => extractFromDictionnary(response[0]))
+      .then((response) => extractFromDictionnary(response?.[0] || ""))
       .catch((error) => error),
   ])
   if (others instanceof Error && !ibnFaris) throw others
