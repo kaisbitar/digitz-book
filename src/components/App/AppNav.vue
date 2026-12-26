@@ -228,6 +228,14 @@ const navigationItems = [
     activeIcon: "mdi-chart-timeline-variant",
     label: t("الثنائية"),
   },
+  {
+    name: "thanks",
+    startsGroup: true,
+    route: "/thanks",
+    icon: "mdi-hand-heart-outline",
+    activeIcon: "mdi-hand-heart",
+    label: t("شكر وعرفان"),
+  },
 ]
 </script>
 

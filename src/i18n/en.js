@@ -750,4 +750,7 @@ export default {
   "جذور تعود فيها": "Roots that return in it",
   "كيف يجري فيها": "How it runs through it",
   "سياقات السورة: السياق العام والتوزيع والأنبياء والنداء": "Contexts of the sura: general context, distribution, prophets and calls",
+  "شكر وعرفان": "Thanks",
+  "تعلّمنا في رُسُل من هؤلاء الباحثين وألهمنا عملهم. شكرًا لهم.": "At Rusul we learned from these scholars, and their work inspired us. Thank you.",
+  "لم يراجع أحد منهم رُسُل، ولسنا نوافق كلًّا منهم في كل ما قال. والخطأ هنا منّا.": "None of them has reviewed Rusul, and we do not agree with each of them on everything. The mistakes here are ours.",
 }
