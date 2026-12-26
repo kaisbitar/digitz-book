@@ -3,6 +3,12 @@ import { defineStore } from "pinia"
 export const useTarteelStore = defineStore("tarteel", {
   state: () => ({
     searchRequest: null,
+    // True while the search bar runs a requested search.
+    searching: false,
+    // The form to select when an earlier search is shown again, and whether a
+    // search now running only brings an earlier one back.
+    wantedForm: null,
+    restoring: false,
     storedTarteels: [],
     selectedTarteelId: null,
     tarteelHistory: [],
@@ -50,6 +56,30 @@ export const useTarteelStore = defineStore("tarteel", {
     // Asks the main search bar to search a word, as if it was typed there.
     requestSearch(word) {
       this.searchRequest = { word }
+    },
+    // Shows an earlier search. Its results are used if they are still here;
+    // otherwise the search bar sees the address and searches again.
+    async showSearch(router, { word, view = "list", form = "" }) {
+      this.wantedForm = form || null
+      this.selectSearch(word)
+      await router.push({ name: "tarteel", query: { view, q: word } })
+    },
+    // Selects a stored search. False when it is not stored.
+    selectSearch(word) {
+      this.draftId = null
+      const stored = this.storedTarteels.find((item) => (item.inputText || "").trim() === word)
+      if (!stored?.results?.length) return false
+      this.selectedTarteelId = stored.id
+      this.selectForm(stored.results)
+      return true
+    },
+    // The form the reader was on, or the first one.
+    selectForm(results, fallback = 0) {
+      const wanted = results.findIndex((item) => item.word === this.wantedForm)
+      const index = wanted >= 0 ? wanted : Math.max(0, fallback)
+      this.wantedForm = null
+      this.selectedRatl = results[index] ?? null
+      this.selectedRatlIndex = results.length ? index : null
     },
     setStoredTarteels(results) {
       if (this.storedTarteels.length === 0) {

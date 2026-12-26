@@ -2,6 +2,7 @@
 // later by offering the same functions; everything else goes through them.
 const KEY = "RusulSessions"
 const ACTIVE = "RusulSessionActive"
+const OFF = "RusulSessionsOff"
 
 const read = () => {
   try {
@@ -23,6 +24,23 @@ export const sessionStorageAdapter = {
   },
   async remove(id) {
     write(read().filter((item) => item.id !== id))
+  },
+  async clear() {
+    localStorage.removeItem(KEY)
+  },
+  // Whether the reader wants sessions at all.
+  async getEnabled() {
+    return localStorage.getItem(OFF) !== "1"
+  },
+  async setEnabled(enabled) {
+    if (enabled) localStorage.removeItem(OFF)
+    else localStorage.setItem(OFF, "1")
+  },
+  // Calls back when another browser tab changed something.
+  onChange(callback) {
+    const listener = ({ key }) => [KEY, ACTIVE, OFF, null].includes(key) && callback()
+    window.addEventListener("storage", listener)
+    return () => window.removeEventListener("storage", listener)
   },
   // Which session is open on this device.
   async getActive() {

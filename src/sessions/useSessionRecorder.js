@@ -1,73 +1,170 @@
-// Saves the open session as the reader works. Called once, in App.vue. It only
-// watches: searching and reading do not know about sessions.
+// Writes down what the reader does. Called once, in App.vue. It only watches:
+// searching and reading do not know about sessions.
 import { onMounted, onUnmounted, watch } from "vue"
-import { useRoute } from "vue-router"
+import { useRoute, useRouter } from "vue-router"
+import { sessionStorageAdapter } from "@/sessions/storage"
 import { useStore } from "@/stores/appStore"
 import { useAssistantStore } from "@/stores/assistantStore"
 import { useSessionStore } from "@/stores/sessionStore"
 import { useTarteelStore } from "@/stores/TarteelStore"
 
-// Pages a session can return to.
-const PLACES = ["sura", "tarteel", "ask", "tafsiri", "word-value", "sura-analysis", "quran-sound", "duality-test"]
+// Changing the sura changes the address and the target one after the other.
+const SETTLE = 150
+// Results that appear while typing count once the reader stays with them.
+const TYPING_SETTLE = 2500
+const ACTIVITY = ["pointerdown", "pointermove", "keydown", "wheel", "touchmove"]
+
+export const SURA_SCROLLER = ".sura-text-container"
 
 export function useSessionRecorder() {
   const route = useRoute()
+  const router = useRouter()
   const app = useStore()
   const assistant = useAssistantStore()
   const sessions = useSessionStore()
   const tarteel = useTarteelStore()
 
-  // The last word searched is part of the place.
-  let lastSearch = null
+  // The word saved from the search being typed now: { draftId, word }.
+  let typed = null
+  let typingTimer = null
+  let placeTimer = null
+  // How far the sura on screen is scrolled, kept until its tab is saved.
+  let scroll = null
+
+  const rememberScroll = () => {
+    const tab = sessions.tabs.find((item) => item.key === sessions.currentTab)
+    if (tab?.kind === "sura" && scroll !== null) tab.scroll = Math.round(scroll)
+    scroll = null
+  }
+
+  const recordDraft = async () => {
+    const draft = tarteel.storedTarteels.find((item) => item.id === tarteel.draftId)
+    const word = draft?.inputText?.trim()
+    if (!word || !draft.results?.length) return
+    const same = typed?.draftId === draft.id
+    if (same && typed.word === word) return
+    const replaces = same && (word.startsWith(typed.word) || typed.word.startsWith(word)) ? typed.word : null
+    typed = { draftId: draft.id, word }
+    await sessions.recordSearch(word, replaces)
+  }
 
   tarteel.$onAction(({ name }) => {
     if (name !== "commitDraft") return
-    const draft = tarteel.storedTarteels.find((item) => item.id === tarteel.draftId)
-    const word = draft?.inputText?.trim()
-    if (!word) return
-    lastSearch = word
-    sessions.recordSearch(word)
-    recordPlace()
+    clearTimeout(typingTimer)
+    // A tab that runs its search again is not a new search.
+    if (!tarteel.restoring) recordDraft()
+    recordPlaceSoon()
   })
 
-  const recordPlace = () => {
-    if (!sessions.active || !PLACES.includes(route.name)) return
-    const place = {
-      name: route.name,
-      path: route.fullPath,
-      search: lastSearch ?? sessions.active.place?.search ?? null,
+  const suraTab = async () => {
+    const sura = Number(app.target.suraNumber)
+    const verse = Number(app.target.verseIndex) || 1
+    if (!sura) return null
+    const name = app.target.suraName
+    await sessions.recordOpened({ sura, verse, name })
+    return {
+      kind: "sura",
+      sura,
+      verse,
+      name,
+      view: app.activeSuraTab,
+      word: app.target.tarteel || "",
+      detail: !!route.query.detail,
     }
-    if (route.name === "sura") {
-      const sura = Number(app.target.suraNumber)
-      const verse = Number(app.target.verseIndex) || 1
-      if (!sura) return
-      place.path = `/sura/${sura}/${verse}`
-      place.tab = app.activeSuraTab
-      sessions.recordOpened(sura, verse)
-    }
-    sessions.recordPlace(place)
+  }
+
+  const searchTab = async () => {
+    const word = tarteel.getSelectedTarteel?.inputText?.trim()
+    if (!route.query.view || !word) return null
+    // Still being typed.
+    if (tarteel.draftId && (typed?.draftId !== tarteel.draftId || typed.word !== word)) return null
+    // Results still loading for this address.
+    if (route.query.q && String(route.query.q).trim() !== word) return null
+    if (!sessions.active?.searches.some((s) => s.word === word)) await sessions.recordSearch(word)
+    return { kind: "search", word, view: route.query.view, form: tarteel.selectedRatl?.word || "" }
+  }
+
+  const recordPlace = async () => {
+    if (!sessions.loaded) return
+    const tab =
+      route.name === "sura" ? await suraTab()
+      : route.name === "tarteel" ? await searchTab()
+      : route.name === "ask" && assistant.messages.length ? { kind: "ask" }
+      : null
+    await sessions.showTab(tab)
+  }
+
+  const recordPlaceSoon = () => {
+    clearTimeout(placeTimer)
+    placeTimer = setTimeout(recordPlace, SETTLE)
   }
 
   watch(
-    () => [route.fullPath, app.target.fileName, app.target.verseIndex, app.activeSuraTab],
-    recordPlace,
+    () => [
+      sessions.loaded,
+      route.fullPath,
+      app.target.fileName,
+      app.target.verseIndex,
+      app.activeSuraTab,
+      tarteel.selectedTarteelId,
+      tarteel.selectedRatl?.word,
+    ],
+    recordPlaceSoon,
   )
+
+  watch(
+    () => [tarteel.draftId, tarteel.getSelectedTarteel?.inputText],
+    () => {
+      clearTimeout(typingTimer)
+      if (!tarteel.draftId) return
+      typingTimer = setTimeout(async () => {
+        if (route.name !== "tarteel" || !tarteel.draftId) return
+        await recordDraft()
+        const word = tarteel.getSelectedTarteel?.inputText?.trim()
+        if (typed?.word === word) await sessions.showTab({ kind: "search", word, view: "list", form: "" })
+      }, TYPING_SETTLE)
+    },
+  )
+
   watch(
     () => [assistant.messages.length, assistant.loading],
-    () => sessions.saveChat(),
-  )
-  // A session opened or started while on a page takes that page as its place.
-  watch(
-    () => sessions.activeId,
-    () => (lastSearch = null),
+    async () => {
+      if (!sessions.loaded) return
+      await sessions.saveChat()
+      if (route.name === "ask") recordPlaceSoon()
+    },
   )
 
-  const onStorage = (event) => {
-    if (event.key === "RusulSessions") sessions.refresh()
+  let touchedAt = 0
+  const onActivity = () => {
+    if (!sessions.loaded || Date.now() - touchedAt < 1000) return
+    touchedAt = Date.now()
+    sessions.touch()
   }
+  const onScroll = (event) => {
+    if (!event.target.matches?.(SURA_SCROLLER)) return
+    scroll = event.target.scrollTop
+  }
+  const onHide = () => {
+    if (document.visibilityState !== "hidden") return
+    rememberScroll()
+    sessions.save()
+  }
+
+  let stopListening
+  const stopGuard = router.beforeEach(rememberScroll)
   onMounted(() => {
-    window.addEventListener("storage", onStorage)
+    ACTIVITY.forEach((name) => window.addEventListener(name, onActivity, { passive: true }))
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true })
+    document.addEventListener("visibilitychange", onHide)
+    stopListening = sessionStorageAdapter.onChange(() => sessions.refresh())
     sessions.load()
   })
-  onUnmounted(() => window.removeEventListener("storage", onStorage))
+  onUnmounted(() => {
+    ACTIVITY.forEach((name) => window.removeEventListener(name, onActivity))
+    document.removeEventListener("scroll", onScroll, { capture: true })
+    document.removeEventListener("visibilitychange", onHide)
+    stopListening?.()
+    stopGuard()
+  })
 }

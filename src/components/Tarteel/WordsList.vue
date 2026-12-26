@@ -104,7 +104,7 @@ onMounted(overviewScroll)
 <style scoped>
 /* Fill the space under the app bar; only the word groups scroll */
 .words-list-page {
-  height: calc(100vh - 92px);
+  height: calc(100vh - 92px - var(--session-tabs, 0px));
   overflow: hidden;
 }
 

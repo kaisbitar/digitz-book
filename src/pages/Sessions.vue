@@ -1,35 +1,43 @@
 <!-- Study sessions: start, reopen, rename, delete and search by title. -->
 <template>
-  <div class="sessions-page overflow-y-auto h-100">
+  <div class="sessions-page overflow-y-auto">
     <v-container style="max-width: 760px">
-      <h1 class="text-h5 mb-1">{{ t("الجلسات") }}</h1>
-      <p class="text-body-2 text-medium-emphasis mb-4">
-        {{ t("تحفظ الجلسة ما بحثت عنه وما فتحته ومحادثتك مع المساعد وموضعك. تُحفظ في هذا المتصفح وحده.") }}
+      <div class="d-flex flex-wrap align-center ga-2 mb-1">
+        <h1 class="text-h5">{{ t("الجلسات") }}</h1>
+        <v-spacer />
+        <v-btn color="primary" variant="tonal" prepend-icon="mdi-plus" :disabled="!store.enabled" @click="startNew">
+          {{ t("جلسة جديدة") }}
+        </v-btn>
+      </div>
+      <p class="text-body-2 text-medium-emphasis mb-2">
+        {{ t("تبدأ الجلسة وحدها حين تبحث أو تفتح سورة أو تسأل، وتنتهي بعد 30 دقيقة دون نشاط. تُحفظ في هذا المتصفح وحده، ويراها كل من يستخدمه.") }}
       </p>
+      <v-switch
+        :model-value="store.enabled"
+        :label="t('احفظ جلساتي')"
+        color="primary"
+        density="compact"
+        hide-details
+        class="mb-2"
+        @update:model-value="store.setEnabled($event)"
+      />
 
       <v-alert v-if="store.saveFailed" type="warning" variant="tonal" class="mb-4">
         {{ t("تعذّر الحفظ في هذا المتصفح. قد تكون مساحته ممتلئة.") }}
       </v-alert>
 
-      <form class="d-flex ga-2 mb-4" @submit.prevent="start">
-        <v-text-field
-          v-model="newTitle"
-          :label="t('عنوان جلسة جديدة')"
-          :dir="newTitle ? 'auto' : undefined"
-          maxlength="80"
-          density="comfortable"
-          variant="outlined"
-          hide-details
-        />
-        <v-btn type="submit" color="primary" size="large" prepend-icon="mdi-play">
-          {{ t("ابدأ") }}
-        </v-btn>
-      </form>
+      <v-tabs v-model="view" color="primary" density="compact" class="mb-4">
+        <v-tab value="list">{{ t("كل الجلسات") }}</v-tab>
+        <v-tab value="overview">{{ t("نظرة عامة") }}</v-tab>
+      </v-tabs>
 
+      <SessionsOverview v-if="view === 'overview'" />
+
+      <template v-else>
       <v-text-field
         v-if="store.sessions.length > 3"
         v-model="query"
-        :label="t('ابحث في العناوين')"
+        :label="t('ابحث في الجلسات')"
         :dir="query ? 'auto' : undefined"
         prepend-inner-icon="mdi-magnify"
         density="compact"
@@ -40,14 +48,14 @@
       />
 
       <p v-if="!shown.length" class="text-medium-emphasis">
-        {{ store.sessions.length ? t("لا توجد جلسة بهذا العنوان.") : t("لا توجد جلسات بعد.") }}
+        {{ store.sessions.length ? t("لا توجد جلسة تطابق بحثك.") : t("لا توجد جلسات بعد.") }}
       </p>
 
       <v-card v-for="session in shown" :key="session.id" variant="outlined" class="mb-3 session">
         <v-card-item>
-          <v-card-title class="text-wrap" dir="auto">{{ session.title }}</v-card-title>
+          <v-card-title class="text-wrap" dir="auto">{{ sessionTitle(session) }}</v-card-title>
           <v-card-subtitle>
-            {{ formatDate(session.updatedAt) }}
+            {{ dateTime(session.spans[0][0]) }} · {{ duration(activeTime(session) || 1) }}
             <v-chip v-if="session.id === store.activeId" size="x-small" color="primary" class="ms-2">
               {{ t("مفتوحة الآن") }}
             </v-chip>
@@ -56,11 +64,11 @@
         <v-card-text class="text-body-2 pb-1">
           <div v-if="session.searches.length" dir="auto">
             {{ t("بحثتَ عن:") }}
-            <span class="arabic">{{ session.searches.slice(0, 6).map((s) => s.word).join(comma) }}</span>
+            <span class="arabic">{{ session.searches.slice(0, 8).map((s) => s.word).join(comma) }}</span>
           </div>
           <div v-if="session.opened.length">
             {{ t("فتحتَ:") }}
-            {{ session.opened.slice(0, 6).map((o) => `${o.sura}:${o.verse}`).join(comma) }}
+            <bdi>{{ suraNames(session) }}</bdi>
           </div>
           <div v-if="questions(session)">
             {{ t("أسئلة للمساعد: {n}", { n: questions(session) }) }}
@@ -69,12 +77,12 @@
         <v-card-actions class="flex-wrap">
           <v-btn
             v-if="session.id === store.activeId"
-            prepend-icon="mdi-pause"
-            @click="store.pause()"
+            prepend-icon="mdi-stop"
+            @click="store.end()"
           >
-            {{ t("أوقفها مؤقتًا") }}
+            {{ t("أنهِ الجلسة") }}
           </v-btn>
-          <v-btn color="primary" variant="tonal" prepend-icon="mdi-book-open-outline" @click="reopen(session.id)">
+          <v-btn color="primary" variant="tonal" prepend-icon="mdi-book-open-outline" @click="resume(session.id)">
             {{ t("تابع") }}
           </v-btn>
           <v-spacer />
@@ -82,7 +90,7 @@
             icon="mdi-pencil-outline"
             size="small"
             :aria-label="t('غيّر العنوان')"
-            @click="editing = { id: session.id, title: session.title }"
+            @click="editing = { id: session.id, title: sessionTitle(session) }"
           />
           <v-btn
             icon="mdi-delete-outline"
@@ -92,6 +100,22 @@
           />
         </v-card-actions>
       </v-card>
+
+      <v-btn v-if="found.length > shown.length" variant="text" block @click="limit += PAGE">
+        {{ t("عرض المزيد") }}
+      </v-btn>
+      <v-btn
+        v-if="store.sessions.length"
+        variant="text"
+        color="error"
+        size="small"
+        class="mt-4"
+        prepend-icon="mdi-delete-outline"
+        @click="deleting = 'all'"
+      >
+        {{ t("احذف كل الجلسات") }}
+      </v-btn>
+      </template>
     </v-container>
 
     <v-dialog :model-value="!!editing" max-width="420" @update:model-value="editing = null">
@@ -118,9 +142,13 @@
     </v-dialog>
 
     <v-dialog :model-value="!!deleting" max-width="420" @update:model-value="deleting = null">
-      <v-card v-if="deleting" :title="t('حذف الجلسة؟')">
+      <v-card v-if="deleting" :title="deleting === 'all' ? t('حذف كل الجلسات؟') : t('حذف الجلسة؟')">
         <v-card-text dir="auto">
-          {{ t("ستُحذف «{title}» نهائيًّا من هذا المتصفح.", { title: deleting.title }) }}
+          {{
+            deleting === "all"
+              ? t("ستُحذف كل جلساتك ({n}) نهائيًّا من هذا المتصفح.", { n: number(store.sessions.length) })
+              : t("ستُحذف «{title}» نهائيًّا من هذا المتصفح.", { title: sessionTitle(deleting) })
+          }}
         </v-card-text>
         <v-card-actions>
           <v-spacer />
@@ -133,61 +161,54 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, ref, watch } from "vue"
 import { useRouter } from "vue-router"
-import { comma, locale, t } from "@/i18n"
-import { useStore } from "@/stores/appStore"
-import { useSessionStore } from "@/stores/sessionStore"
-import { useTarteelStore } from "@/stores/TarteelStore"
+import SessionsOverview from "@/components/Sessions/SessionsOverview.vue"
+import { comma, t } from "@/i18n"
+import { dateTime, duration, number } from "@/sessions/format"
+import { activeTime } from "@/sessions/rules.mjs"
+import { useSessionTabs } from "@/sessions/useSessionTabs"
+import { sessionTitle, useSessionStore } from "@/stores/sessionStore"
+
+const PAGE = 20
 
 const router = useRouter()
-const app = useStore()
 const store = useSessionStore()
-const tarteel = useTarteelStore()
+const { resume } = useSessionTabs()
 
-const newTitle = ref("")
+const view = ref("list")
 const query = ref("")
+const limit = ref(PAGE)
 const editing = ref(null)
+// A session, or "all".
 const deleting = ref(null)
+watch(query, () => (limit.value = PAGE))
 
-// Titles are found with or without vowel marks and hamza.
+// Found with or without vowel marks and hamza.
 const plain = (text) =>
   String(text || "")
     .toLowerCase()
     .replace(/[\u064B-\u065F\u0670]/g, "")
     .replace(/[أإآ]/g, "ا")
 
-const shown = computed(() =>
-  store.newestFirst.filter((s) => plain(s.title).includes(plain(query.value))),
-)
+const suraNames = (session) =>
+  [...new Set(session.opened.map((o) => o.name || o.sura))].slice(0, 8).join(comma)
 
-const formatDate = (time) =>
-  new Date(time).toLocaleString(locale === "en" ? "en-GB" : "ar", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  })
+const found = computed(() =>
+  store.newestFirst.filter((s) =>
+    plain([sessionTitle(s), ...s.searches.map((i) => i.word), ...s.opened.map((o) => o.name)].join(" ")).includes(
+      plain(query.value),
+    ),
+  ),
+)
+const shown = computed(() => found.value.slice(0, limit.value))
 
 const questions = (session) => session.chat.filter((m) => m.role === "user").length
 
-const start = async () => {
-  await store.start(newTitle.value)
-  newTitle.value = ""
+// The next search or sura starts it.
+const startNew = async () => {
+  await store.end()
   router.push({ name: "home" })
-}
-
-// Back to where the reader stopped.
-const reopen = async (id) => {
-  const session = await store.open(id)
-  const place = session?.place
-  if (!place) return router.push({ name: "home" })
-  if (place.tab) app.setActiveSuraTab(place.tab)
-  // The search page rebuilds its results from the word.
-  if (place.name === "tarteel" && place.search) {
-    await router.push({ name: "tarteel" })
-    tarteel.requestSearch(place.search)
-    return
-  }
-  await router.push(place.path)
 }
 
 const saveTitle = async () => {
@@ -196,7 +217,17 @@ const saveTitle = async () => {
 }
 
 const remove = async () => {
-  await store.remove(deleting.value.id)
+  if (deleting.value === "all") await store.removeAll()
+  else await store.remove(deleting.value.id)
   deleting.value = null
 }
 </script>
+
+<style scoped>
+/* The window never scrolls (App.vue), so this page scrolls inside itself.
+   dvh, not vh: on a phone 100vh reaches behind the browser toolbar. */
+.sessions-page {
+  height: calc(100vh - var(--v-layout-top));
+  height: calc(100dvh - var(--v-layout-top));
+}
+</style>

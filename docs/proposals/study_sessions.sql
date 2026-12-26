@@ -9,8 +9,8 @@
 create table if not exists public.study_sessions (
     user_id uuid not null default auth.uid() references auth.users on delete cascade,
     id text not null check (char_length(id) <= 64),  -- made in the browser
-    title text not null check (char_length(title) between 1 and 80),
-    -- searches, opened verses, assistant conversation, place. No Quran text.
+    title text not null default '' check (char_length(title) <= 80),
+    -- tabs, searches, opened verses, active times, conversation. No Quran text.
     data jsonb not null default '{}'::jsonb check (octet_length(data::text) <= 500000),
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now(),
