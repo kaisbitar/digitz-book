@@ -3,7 +3,9 @@
     <v-text-field
       v-bind="$attrs"
       :model-value="modelValue"
-      :label="`${fieldPlaceHolder}`"
+      :placeholder="fieldPlaceHolder"
+      :aria-label="fieldPlaceHolder"
+      single-line
       :color="hasSuccess ? 'success' : 'primary'"
       :error="hasError"
       density="compact"
@@ -23,6 +25,7 @@
           size="x-small"
           variant="text"
           class="close-btn"
+          :aria-label="t('امسح')"
           @click="handleClear"
         />
       </template>
@@ -45,6 +48,8 @@
 </template>
 
 <script setup>
+import { t } from "@/i18n"
+
 const props = defineProps({
   modelValue: {
     type: String,
@@ -70,9 +75,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // Off: a focused field opens the keyboard over the page on a phone.
   autoFocus: {
     type: Boolean,
-    default: true,
+    default: false,
   },
   closable: {
     type: Boolean,
@@ -102,6 +108,6 @@ const handleInput = (value) => {
 <style scoped>
 .close-btn {
   cursor: pointer;
-  margin-right: 8px;
+  margin-inline-start: 4px;
 }
 </style>

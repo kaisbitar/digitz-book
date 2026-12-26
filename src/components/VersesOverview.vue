@@ -3,7 +3,7 @@
     v-if="!isMobileView"
     class="verses-overview mt-1"
     activeItemClass="active-verse-table"
-    :tableHeight="'calc(100vh - 64px - 48px - 150px)'"
+    :tableHeight="'calc(var(--content-height) - 8px)'"
     :tableData="paginatedItems"
     :tableHeaders="versesHeaders"
     :tableInputText="versesInputText"
@@ -73,42 +73,25 @@ onMounted(async () => {
   tablesScroll()
   handleInfiniteScroll()
 })
-const versesHeaders = ref([
-  {
-    title: "Index",
-    key: "index",
-  },
-  {
-    title: t("السورة"),
-    key: "suraName",
-    width: "20px",
-  },
-  {
-    title: t("رقم"),
-    key: "verseIndex",
-    width: "20px",
-  },
-  { title: t("آية"), key: "verseText", width: "1200px" },
-  {
-    title: t("كلمات"),
-    key: "numberOfWords",
-    width: "20px",
-  },
-  {
-    title: t("حروف"),
-    key: "numberOfLetters",
-    width: "20px",
-  },
-  {
-    title: t("مصحف"),
-    key: "verseNumberToQuran",
-    width: "20px",
-  },
-  {
-    title: t("مرقوم"),
-    key: "verseValue",
-    width: "20px",
-  },
+// In one sura the sura name and a second counter would repeat on every line.
+const isWholeQuran = computed(() => store.isWholeQuran)
+const versesHeaders = computed(() => [
+  ...(isWholeQuran.value
+    ? [
+        { title: "#", key: "index" },
+        { title: t("السورة"), key: "suraName" },
+      ]
+    : []),
+  { title: t("رقم"), key: "verseIndex" },
+  { title: t("آية"), key: "verseText", width: "100%", minWidth: "240px" },
+  ...(store.getShowNumbers
+    ? [
+        { title: t("كلمات"), key: "numberOfWords" },
+        { title: t("حروف"), key: "numberOfLetters" },
+        { title: t("مصحف"), key: "verseNumberToQuran" },
+        { title: t("مرقوم"), key: "verseValue" },
+      ]
+    : []),
 ])
 </script>
 

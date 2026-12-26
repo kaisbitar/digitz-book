@@ -1,13 +1,13 @@
-import { Results, VerseObject, FilterOptions } from './types'
+import { Match, Results, VerseObject } from './types'
 
-const TASHKEEL_REGEX = /[\u064B-\u0652\u0670]/g
 const WHITESPACE_REGEX = /\s+/
 
+// Adds the words of one verse that match. `matchOf` runs on the raw word: the
+// marks must stay visible to it.
 export const processVerse = (
   verseObj: VerseObject,
-  searchRegexes: RegExp[],
-  results: Results,
-  options: FilterOptions
+  matchOf: (rawWord: string) => Match | null,
+  results: Results
 ): void => {
   const { verseText, fileName, verseIndex, verseNumberToQuran } = verseObj
 
@@ -21,37 +21,18 @@ export const processVerse = (
     suraName: fileName.replace(/[0-9]/g, "")
   })
 
-  const addMatch = (word: string) => {
-    const existing = results[word]
-    if (!existing) {
-      results[word] = {
-        count: 1,
-        verses: { [verseNumberToQuran]: createVerseEntry() }
-      }
-      return
-    }
+  for (const rawWord of verseText.split(WHITESPACE_REGEX)) {
+    const match = matchOf(rawWord)
+    if (!match) continue
 
-    existing.count++
-    const verseEntry = existing.verses[verseNumberToQuran]
-    if (!verseEntry) {
-      existing.verses[verseNumberToQuran] = createVerseEntry()
-      return
-    }
-    verseEntry.count++
-  }
-
-  // Split each verse once. Regexes run on the raw word (the dagger-alef mark
-  // must stay visible); the result is keyed by the displayed form of the word.
-  const rawWords = verseText.split(WHITESPACE_REGEX)
-  for (const rawWord of rawWords) {
-    const word = options?.removeTashkeel
-      ? rawWord.replace(TASHKEEL_REGEX, "")
-      : rawWord
-
-    for (const regex of searchRegexes) {
-      if (!regex.test(rawWord)) continue
-      addMatch(word)
-      break
-    }
+    const item = (results[match.word] ??= { count: 0, group: match.group, verses: {} })
+    item.count++
+    // Two words can share the letters: السَّلْم before السَّلَٰم.
+    if (match.group === 'exact') item.group = 'exact'
+    // 1 is the nearest; 0 is not near at all.
+    if (match.near && !(item.near && item.near <= match.near)) item.near = match.near
+    const verseEntry = item.verses[verseNumberToQuran]
+    if (verseEntry) verseEntry.count++
+    else item.verses[verseNumberToQuran] = createVerseEntry()
   }
 }

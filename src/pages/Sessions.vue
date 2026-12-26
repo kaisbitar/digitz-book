@@ -59,9 +59,9 @@
       <v-card v-for="session in shown" :key="session.id" variant="outlined" class="mb-3 session">
         <v-card-item>
           <v-card-title class="text-wrap" dir="auto">{{ sessionTitle(session) }}</v-card-title>
-          <v-card-subtitle>
+          <v-card-subtitle class="text-wrap">
             {{ dateTime(session.spans[0][0]) }} · {{ duration(activeTime(session) || 1) }}
-            <v-chip v-if="session.id === store.activeId" size="x-small" color="primary" class="ms-2">
+            <v-chip v-if="session.id === store.activeId" size="x-small" color="primary" variant="flat" class="ms-2">
               {{ t("مفتوحة الآن") }}
             </v-chip>
           </v-card-subtitle>
@@ -166,6 +166,7 @@
 </template>
 
 <script setup>
+import { holds } from "@/utils/looseText"
 import { computed, ref, watch } from "vue"
 import { useRouter } from "vue-router"
 import LoginNotice from "@/components/Auth/LoginNotice.vue"
@@ -192,23 +193,19 @@ const editing = ref(null)
 const deleting = ref(null)
 watch(query, () => (limit.value = PAGE))
 
-// Found with or without vowel marks and hamza.
-const plain = (text) =>
-  String(text || "")
-    .toLowerCase()
-    .replace(/[\u064B-\u065F\u0670]/g, "")
-    .replace(/[أإآ]/g, "ا")
-
 const suraNames = (session) =>
   [...new Set(session.opened.map((o) => o.name || o.sura))].slice(0, 8).join(comma)
 
-const found = computed(() =>
-  store.newestFirst.filter((s) =>
-    plain([sessionTitle(s), ...s.searches.map((i) => i.word), ...s.opened.map((o) => o.name)].join(" ")).includes(
-      plain(query.value),
-    ),
-  ),
-)
+const found = computed(() => {
+  const typed = (query.value || "").trim().toLowerCase()
+  const isWanted = holds(typed)
+  // A title can be in English too, which `holds` does not read.
+  const latin = /[a-z0-9]/.test(typed)
+  return store.newestFirst.filter((s) => {
+    const text = [sessionTitle(s), ...s.searches.map((i) => i.word), ...s.opened.map((o) => o.name)].join(" ")
+    return latin ? text.toLowerCase().includes(typed) : isWanted(text)
+  })
+})
 const shown = computed(() => found.value.slice(0, limit.value))
 
 const questions = (session) => session.chat.filter((m) => m.role === "user").length

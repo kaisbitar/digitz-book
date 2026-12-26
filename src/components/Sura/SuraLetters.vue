@@ -22,7 +22,7 @@
         </tbody>
       </v-table>
     </v-card>
-    <VueApexCharts :series="series" :options="chartOptions" :height="height" />
+    <VueApexCharts v-if="letterOrder.length" :series="series" :options="chartOptions" :height="height" />
   </v-card>
 </template>
 
@@ -33,6 +33,7 @@ import { computed } from "vue"
 import { useTheme } from "vuetify"
 import lettersOptions from "@/assets/lettersOptions"
 import { countLettersInQuran, lettersOf } from "@/utils/letterUtils"
+import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
 
 const props = defineProps({
@@ -40,6 +41,7 @@ const props = defineProps({
   word: String,
 })
 
+const store = useStore()
 const dataStore = useDataStore()
 const theme = useTheme()
 
@@ -89,9 +91,9 @@ const chartOptions = computed(() => {
     ...options.xaxis,
     categories: letterOrder.value,
     min: 0,
-    title: { ...options.xaxis.title, text: t("حروف السورة") },
+    title: { ...options.xaxis.title, text: store.isWholeQuran ? t("حروف الكتاب") : t("حروف السورة") },
   }
-  options.dataLabels = { ...options.dataLabels, enabled: true }
+  options.dataLabels = { ...options.dataLabels }
   options.yaxis = {
     ...options.yaxis,
     max: Math.ceil(Math.max(...counts.value, 0) * 1.1),

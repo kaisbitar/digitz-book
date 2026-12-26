@@ -1,37 +1,16 @@
 import { ref, computed } from "vue"
-import { filterWords } from "@/utils/wordFilter"
 import { useSearchTarteel } from "@/hooks/useSearchTarteel"
-import { fetchWordRoot } from "@/utils/dictionaryUtils.js"
+import { nearWords } from "@/utils/nearWords"
+import { searchLoosely, searchWord, withoutVowels, wordIndex } from "@/utils/typedSearch"
 import { createArabicPattern } from "@/utils/arabicUtils"
+import { cleanSearch, withoutMarks } from "@/utils/searchText"
 import { generateWholeWordRegex } from "@/utils/wordFilter/regexGenerators"
 
 const SUGGESTION_LIMIT = 200
 const VERSE_SUGGESTION_LIMIT = 20000
-let wordIndexFile = null
-let plainIndex = []
-let vocalizedIndex = []
 
 // Strip vowels only. Keep the dagger alif so the suggestion stays the Quran spelling.
-const normalizeWord = (word) => String(word || "").replace(/[\u064B-\u0652]/g, "")
-
-const getWordIndex = (oneQuranFile) => {
-  if (wordIndexFile === oneQuranFile) return
-
-  const plainCounts = new Map()
-  const vocalCounts = new Map()
-  for (const verse of oneQuranFile || []) {
-    for (const raw of String(verse.verseText || "").split(/\s+/)) {
-      const plain = normalizeWord(raw)
-      if (!plain) continue
-      plainCounts.set(plain, (plainCounts.get(plain) || 0) + 1)
-      vocalCounts.set(raw, (vocalCounts.get(raw) || 0) + 1)
-    }
-  }
-
-  wordIndexFile = oneQuranFile
-  plainIndex = [...plainCounts.entries()]
-  vocalizedIndex = [...vocalCounts.entries()]
-}
+const normalizeWord = withoutVowels
 
 const suggestWords = (prefix, entries) => {
   const regex = new RegExp(`^${createArabicPattern(prefix).source}`)
@@ -43,7 +22,12 @@ const suggestWords = (prefix, entries) => {
   }
 
   return matches
-    .sort((a, b) => b.count - a.count || a.word.length - b.word.length)
+    .sort(
+      (a, b) =>
+        (b.word === prefix) - (a.word === prefix) ||
+        b.count - a.count ||
+        a.word.length - b.word.length,
+    )
     .slice(0, SUGGESTION_LIMIT)
     .map((item) => ({
       label: item.word,
@@ -154,49 +138,40 @@ export function useAutoComplete(dataStore, tarteelStore) {
   const hasSuggestions = computed(() => suggestions.value.length > 0)
 
   const menuSuggestions = computed(() => {
-    const raw = tarteel.value || ""
+    const raw = cleanSearch(tarteel.value)
     const text = raw.trim()
     if (!text) return []
 
     const file = dataStore.getOneQuranFile
     if (!file?.length) return []
 
-    if (raw.includes(" "))
-      return suggestVerses(raw, file, exactVerseMatch.value)
+    if (raw.includes(" ")) {
+      const found = suggestVerses(raw, file, exactVerseMatch.value)
+      return found.length ? found : suggestVerses(withoutMarks(raw), file, exactVerseMatch.value)
+    }
 
-    getWordIndex(file)
-    const entries = includeTashkeel.value ? vocalizedIndex : plainIndex
-    return suggestWords(text, entries)
+    const { vocal, plain } = wordIndex(file)
+    const starting = suggestWords(text, includeTashkeel.value ? vocal : plain)
+    if (starting.length || text.length < 3) return starting
+    // No word begins like this: the nearest ones.
+    return nearWords(text, plain).words.map((word) => ({
+      label: word,
+      value: word,
+      count: plain.find(([item]) => item === word)[1],
+    }))
   })
 
   const { setTarteel } = useSearchTarteel()
 
   const updateFilteredWords = async (word) => {
-    const wordRoot = word.length >= 2 ? await fetchWordRoot(word) : null
-    const term = includeTashkeel.value ? normalizeWord(word) : word
-    const wordSearchResults = filterWords(
-      term,
-      dataStore.getOneQuranFile,
-      wordRoot,
-      { removeTashkeel: !includeTashkeel.value },
-    )
-    if (wordSearchResults.suggestions) {
-      suggestions.value = wordSearchResults.suggestions.map((suggestion) =>
-        suggestion.replace(
-          /[\u064B-\u0652\u0670\u0656-\u065F\u0610-\u061A\u06D6-\u06ED]/g,
-          "",
-        ),
-      )
-      filteredList.value = []
-      return
-    }
-
-    suggestions.value = []
-    filteredList.value = wordSearchResults.results.map((item) => ({
-      ...item,
-    }))
-    filteredList.value.wordRoot = wordRoot
+    const { results, root, near } = searchWord(word, dataStore.getOneQuranFile, {
+      withVowels: includeTashkeel.value,
+    })
+    suggestions.value = results.length ? [] : near.words.slice(0, 8)
+    filteredList.value = results.map((item) => ({ ...item }))
+    filteredList.value.wordRoot = root
     filteredList.value.word = word
+    filteredList.value.near = near
   }
 
   const matchesPhrase = (verseText, raw, exact) => {
@@ -268,17 +243,45 @@ export function useAutoComplete(dataStore, tarteelStore) {
   const updateFilteredVerses = (raw) => {
     filteredList.value = []
 
-    const sentence = raw.trim()
     const file = dataStore.getOneQuranFile
-    const filteredVerses = file.filter((verse) =>
-      matchesPhrase(verse.verseText, raw, exactVerseMatch.value),
-    )
+    // The vowels typed count, unless nothing is written with them like that.
+    let phrase = raw
+    const find = (exact) => file.filter((verse) => matchesPhrase(verse.verseText, phrase, exact))
+    let filteredVerses = find(exactVerseMatch.value)
+    if (!filteredVerses.length && withoutMarks(raw) !== raw) {
+      phrase = withoutMarks(raw)
+      filteredVerses = find(exactVerseMatch.value)
+    }
+    const sentence = phrase.trim()
+    // "أولي الأبصار" stands in the text only as لِأولي الأبصار: say so, instead of
+    // saying that it is not there.
+    const attached = !filteredVerses.length && exactVerseMatch.value
+    if (attached) filteredVerses = find(false)
 
-    if (filteredVerses.length === 0) return (filteredList.value = [])
+    if (filteredVerses.length === 0) {
+      const { verses, marked, known } = searchLoosely(sentence, file)
+      suggestions.value = verses.length ? [] : known
+      filteredList.value = verses.length
+        ? [{ ...toPhraseItem(sentence, verses, "exact"), exact: false, loose: true, marked }]
+        : []
+      return
+    }
+    suggestions.value = []
+
+    // Beside "أقيموا الصلاة" stands وأقيموا الصلاة, in more verses: offered, not hidden.
+    const all = exactVerseMatch.value && !attached ? find(false) : []
+    const wider = all.length > filteredVerses.length && {
+      ...toPhraseItem(sentence, all, "exact"),
+      exact: false,
+    }
 
     const firstWord = sentence.split(/\s+/).filter(Boolean)[0]
     filteredList.value = [
-      toPhraseItem(sentence, filteredVerses, "exact"),
+      {
+        ...toPhraseItem(sentence, filteredVerses, "exact"),
+        ...(wider && { wider }),
+        ...(attached && { attached, exact: false }),
+      },
       ...collectSimilarPhrases(firstWord, sentence, file),
     ]
     filteredList.value.word = sentence
@@ -314,7 +317,14 @@ export function useAutoComplete(dataStore, tarteelStore) {
     return handleInputChange(suggestedWord)
   }
 
-  const executeSearch = async (value) => {
+  const executeSearch = async (typed) => {
+    const value = cleanSearch(typed)
+    // Nothing in it that could stand in the text.
+    if (typed && !value.trim()) {
+      filteredList.value = []
+      suggestions.value = []
+      return false
+    }
     try {
       if (value.length === 0) {
         currentLetter.value = value

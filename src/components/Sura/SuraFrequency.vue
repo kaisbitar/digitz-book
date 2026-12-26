@@ -1,8 +1,10 @@
 <template>
   <v-card class="px-4 sura-board-overflow" variant="plain">
-    <v-card-text v-if="verse" class="position-absolute">
+    <v-card-text v-if="verse" class="freq-text">
       <div
         class="freq-verse selected-verse"
+        dir="rtl"
+        lang="ar"
         v-html="highlight(verse.verseText, verse.tarteel)"
       ></div>
       <div class="text-caption text-medium-emphasis mt-1">
@@ -12,6 +14,7 @@
     </v-card-text>
 
     <Chart
+      v-if="pointCount"
       :series="rtlFreqSeries"
       :options="chartOptions"
       :height="height"
@@ -29,6 +32,7 @@ import { useInputFiltering } from "@/mixins/inputFiltering"
 import { useCounting } from "@/mixins/counting"
 import { createArabicPattern } from "@/utils/arabicUtils"
 import { rtlIndex, rtlSeries } from "@/utils/chartRtl"
+import { suraTitle } from "@/utils/suraUtils"
 
 const LONG_SURA = 100
 const LABEL_STEP = 10
@@ -148,8 +152,20 @@ const letterCount = computed(() =>
 )
 const rtlFreqSeries = computed(() => rtlSeries(props.chartFreqSeries))
 
+// One point stands for a verse, or in the whole Quran for a sura.
+const suraOf = (verse) => parseInt(verse?.fileName) - 1
+const pointCount = computed(() =>
+  store.isWholeQuran ? props.chartFreqSeries?.[0]?.data?.length || 0 : props.verses.length,
+)
+const firstVerses = computed(() => {
+  const first = []
+  if (store.isWholeQuran) for (const item of props.verses) first[suraOf(item)] ??= item
+  return first
+})
+
 const selectedPoint = computed(() => {
   const length = props.verses.length
+  if (store.isWholeQuran) return suraOf(props.verses[target.value.verseIndex - 1] || props.verses[0])
   const verseIndex = Number(target.value?.verseIndex)
   if (!length || !verseIndex) return -1
   return verseIndex - 1
@@ -161,12 +177,12 @@ const matchPoints = computed(() => {
   const regex = createArabicPattern(word)
   const points = []
   verses.forEach((item, index) => {
-    if (regex.test(item.verseText)) points.push(index)
+    if (regex.test(item.verseText)) points.push(store.isWholeQuran ? suraOf(item) : index)
   })
-  return points
+  return [...new Set(points)]
 })
 const chartOptions = computed(() => {
-  const length = props.verses.length
+  const length = pointCount.value
   const options = getChartOptions(length)
   const point = selectedPoint.value
   const matches = matchPoints.value
@@ -196,8 +212,16 @@ const chartOptions = computed(() => {
     followCursor: true,
     custom: ({ dataPointIndex }) => {
       const verses = props.verses
-      const verseIndex = rtlIndex(dataPointIndex, verses?.length)
+      const verseIndex = rtlIndex(dataPointIndex, length)
       if (verseIndex < 0) return ""
+      if (store.isWholeQuran) {
+        const sura = firstVerses.value[verseIndex]
+        if (!sura) return ""
+        return `<div class="freq-tip">
+          <div>${verseIndex + 1}. ${suraTitle(sura.suraName)}</div>
+          <div class="freq-tip-stats">${props.chartFreqSeries[0].data[verseIndex]} ${t("كلمة")}</div>
+        </div>`
+      }
       const next = verses[verseIndex]
       if (!next?.verseText) return ""
       const text = highlight(next.verseText, target.value?.tarteel) || next.verseText
@@ -205,12 +229,15 @@ const chartOptions = computed(() => {
       const letters = countVerseLetters(next.verseText)
       const selected = verseIndex === point ? " selected-verse" : ""
       return `<div class="freq-tip${selected}">
-        <div>${text}</div>
+        <div dir="rtl">${text}</div>
         <div class="freq-tip-stats">${t("آية")} ${next.verseIndex} · ${t("مصحف")} ${next.verseNumberToQuran} · ${words} ${t("كلمة")} · ${letters} ${t("حرف")}</div>
       </div>`
     },
   }
 
+  if (store.isWholeQuran) {
+    options.xaxis.title = { ...options.xaxis.title, text: t("عدد كلمات كل سورة") }
+  }
   options.chart.offsetY = 0
   options.grid.padding = {
     ...options.grid.padding,
@@ -287,18 +314,30 @@ const chartOptions = computed(() => {
   }
   return options
 })
-const height = computed(() => Math.max(280, window.innerHeight - 240))
+const height = computed(() => Math.max(220, window.innerHeight - (window.innerWidth <= 600 ? 380 : 240)))
 
 const handleClick = (dataPointIndex) => {
-  const verseIndex = rtlIndex(dataPointIndex, props.verses?.length)
+  const verseIndex = rtlIndex(dataPointIndex, pointCount.value)
   if (verseIndex < 0) return
-  const next = props.verses?.[verseIndex]
+  const next = store.isWholeQuran ? firstVerses.value[verseIndex] : props.verses?.[verseIndex]
   if (!next) return
   store.setTarget(next)
 }
 </script>
 
 <style scoped>
+.freq-text {
+  position: absolute;
+}
+
+/* No room for the verse on top of the curve. */
+@media (max-width: 600px), (max-height: 480px) {
+  .freq-text {
+    position: static;
+    padding: 0;
+  }
+}
+
 .freq-verse {
   font-size: 1.2rem;
   line-height: 1.8;

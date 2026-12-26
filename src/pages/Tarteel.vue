@@ -12,7 +12,7 @@
       <div class="position-absolute w-100 h-100 chart-layer">
         <LettersChart :letter="liveLetter || ''" fill />
       </div>
-      <v-row v-if="historyItems.length" class="history-layer position-relative mt-0">
+      <v-row v-if="historyItems.length" class="history-layer position-relative mt-0 mx-0">
         <v-col cols="12" md="5" class="history-layer">
           <SearchHistory
             class="history-card"
@@ -25,8 +25,15 @@
       </v-row>
     </div>
 
+    <NoResults
+      v-else-if="missing"
+      :word="missing.word"
+      :suggestions="missing.suggestions"
+      @pick="tarteelStore.requestSearch($event)"
+    />
+
     <v-progress-linear
-      v-else-if="tarteelStore.searching"
+      v-else-if="tarteelStore.searching || !selectedTarteel?.results"
       indeterminate
       color="primary"
       :aria-label="t('بحث')"
@@ -58,7 +65,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, nextTick, watch } from "vue"
+import { ref, computed, defineAsyncComponent, onMounted, nextTick, watch } from "vue"
 import { t } from "@/i18n"
 import { useStore } from "@/stores/appStore"
 import { useRouter, useRoute } from "vue-router"
@@ -69,7 +76,10 @@ import WordsOverview from "@/components/Tarteel/WordsOverview.vue"
 import WordsList from "@/components/Tarteel/WordsList.vue"
 import WordVerses from "@/components/Tarteel/WordVerses.vue"
 import SearchHistory from "@/components/SearchHistory.vue"
-import LettersChart from "@/components/LettersChart.vue"
+import NoResults from "@/components/Tarteel/NoResults.vue"
+
+// The chart library is large, and most visits never see a chart.
+const LettersChart = defineAsyncComponent(() => import("@/components/LettersChart.vue"))
 
 const tarteelStore = useTarteelStore()
 const router = useRouter()
@@ -84,8 +94,17 @@ const VIEW_TYPES = {
 
 // No ?view= → chart home. ?view=list|overview|detail → results view.
 const hasView = computed(
-  () => !!route.query.view && (!!selectedTarteel.value || tarteelStore.searching),
+  () =>
+    !!route.query.view &&
+    // With a word in the address there is something to wait for, also while the
+    // text is still loading.
+    (!!route.query.q || !!selectedTarteel.value || tarteelStore.searching || !!missing.value),
 )
+// The address asks for a word that was not found.
+const missing = computed(() => {
+  const { missing } = tarteelStore
+  return missing && missing.word === String(route.query.q || "").trim() ? missing : null
+})
 
 const currentView = computed(() => {
   const view = route.query.view || VIEW_TYPES.LIST
@@ -94,7 +113,7 @@ const currentView = computed(() => {
     [VIEW_TYPES.OVERVIEW]: WordsOverview,
     [VIEW_TYPES.LIST]: WordsList,
     [VIEW_TYPES.DETAIL]: WordVerses,
-  }[view]
+  }[view] || WordsList
 })
 
 const isUserNoteOpen = ref(false)
@@ -143,10 +162,7 @@ const liveLetter = computed(() => tarteelStore.liveLetter)
 
 const openHistoryItem = (item) => {
   document.activeElement?.blur?.()
-  tarteelStore.setSelectedTarteelId(item.id)
-  tarteelStore.setSelectedRatlIndex(0)
-  tarteelStore.setSelectedRatl(item.results?.[0] ?? null)
-  router.push({ name: "tarteel", query: { view: "list", q: (item.inputText || "").trim() } })
+  tarteelStore.showSearch(router, { word: (item.inputText || "").trim() })
 }
 
 const removeHistoryItem = (item) => {
@@ -173,7 +189,7 @@ const handleSelectedVerse = (verse, tarteel) => {
     tarteel,
   })
   router.push({
-    path: `/sura/${verse.fileName.replace(/[ء-٩]/g, "").replace(/\s/g, "")}/${
+    path: `/sura/${parseInt(verse.fileName, 10)}/${
       verse.verseIndex
     }`,
     query: tarteel ? { tarteel } : {},
@@ -206,7 +222,7 @@ const showDetail = () => {
 <style scoped>
 /* Fill the space under the app bar; the chart sits behind the history list */
 .chart-history-page {
-  height: calc(100vh - 92px - var(--session-tabs, 0px));
+  height: calc(100dvh - var(--v-layout-top) - 32px);
 }
 .chart-layer {
   top: 0;

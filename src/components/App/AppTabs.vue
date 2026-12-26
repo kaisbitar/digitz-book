@@ -1,5 +1,5 @@
 <template>
-  <div class="d-flex">
+  <div class="d-flex w-100">
     <v-card elevation="0" class="bg-background w-100">
       <v-tabs
         align-tabs="center"
@@ -14,8 +14,8 @@
           :class="computedTab === item.name ? 'bg-surface' : undefined"
         >
           <v-icon
-            class="ml-2"
-            size="36"
+            class="me-2"
+            size="30"
             v-if="item.icon"
             :icon="computedTab === item.name ? item.activeIcon : item.icon"
           ></v-icon>
@@ -55,10 +55,44 @@ const computedTab = computed({
   opacity: 0.45;
 }
 
-/* Five tabs no longer fit with labels on a phone. */
+/* On a phone the five tabs share the width, each with its name under it. */
 @media (max-width: 600px) {
+  .v-tabs {
+    height: 52px !important;
+  }
+  :deep(.v-slide-group__content) {
+    width: 100%;
+  }
+  :deep(.v-tab) {
+    flex: 1 1 0;
+    min-width: 0 !important;
+    height: 52px !important;
+    padding: 0 2px;
+  }
+  :deep(.v-btn__content) {
+    flex-direction: column;
+    gap: 2px;
+  }
+  :deep(.v-icon) {
+    margin: 0 !important;
+    font-size: 24px;
+  }
   .tab-label {
-    display: none;
+    font-size: 0.7rem;
+    line-height: 1.2;
+  }
+}
+
+/* A phone on its side: leave the height to the text. */
+@media (max-height: 480px) {
+  .v-tabs {
+    height: 36px !important;
+  }
+  :deep(.v-tab) {
+    height: 36px !important;
+  }
+  :deep(.v-icon) {
+    font-size: 22px;
   }
 }
 </style>

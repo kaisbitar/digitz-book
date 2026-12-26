@@ -105,12 +105,38 @@ as the hidden basis of its own answer.
   1. The root in the words of Ibn Faris (see "Dictionaries"), then one line on
      the word itself from the other dictionaries. `src/utils/shortMeaning.js`
      picks that line; it is automatic and can miss.
-  2. Each root letter by its place: first, middle, last
+  2. How often: the word, the whole root, the first place. Shares and values only
+     when the numbers are switched on (see "Calm screens").
+  3. The forms of the root, the most frequent first.
+  4. Folded: each root letter by its place: first, middle, last
      (`src/assets/letterPositions.js`, an agent's draft to be reviewed).
-  3. Numbers: the word, the whole root, its verses, sura and first place, values.
-  4. The forms of the root, the most frequent first.
   The sura text finds the word under the pointer (`src/utils/wordAtPoint.js`)
   instead of wrapping each word in an element, so its layout never changes.
+
+## Calm screens
+
+The study tools are many; the screen shows few at a time, the rest one tap away.
+
+- The verses come first. Nothing that counts or analyses stands above them unfolded.
+- Letters, words, place and value of a verse or word show only when the reader
+  switches the numbers on (`AppNumbersToggle`, `store.getShowNumbers`, remembered).
+- Forms that differ only by what stands in front of them (ورحمة، برحمة) are one line
+  that opens (`src/utils/formGroups.js`). No form is dropped.
+- A word typed in a way the text does not have shows its nearest words, and always
+  says so (`src/utils/nearWords.js`, `typedSearch.js`). Never present a near word as
+  the typed one.
+- In English every verse, or part of one, stands in an element with `dir="rtl"`. Parts
+  side by side in a left-to-right box change the order of the text.
+
+## Layout on phones
+
+- The window never scrolls (`App.vue`). A page scrolls inside itself: give it the
+  class `page-scroll`, or a height from `100dvh` and `--v-layout-top`. Never `100vh`.
+- `SuraBoard.vue` measures its title and tab bar for `--content-height`. Do not
+  put pixel numbers there. It scrolls to the verse again when a late font moves
+  the text, until the reader touches the page.
+- Nothing may cover the text on a phone. Buttons go beside the title.
+- Never type a verse into the code, not even as decoration: take it from the data.
 
 ## Reading a sura and a verse
 
@@ -122,6 +148,61 @@ as the hidden basis of its own answer.
   the reader went on to.
 - Two gestures in the text: a click opens the word summary; a double click, the
   verse number or Enter opens the verse view.
+
+## Bawabat (بوابات)
+
+A gate is two names of Allah side by side at the end of a verse (عزيز حكيم).
+`/bawabat?gate=…` brings the verses of one gate together, `?sura=…` shows the
+gates of a sura in reading order. The page shows counts: suras, with or without
+ال, the reversed order, what leads into the names, returning roots, contexts.
+It never says what a gate means.
+
+- `src/assets/gates.json`: the pairs and their verse numbers, no Quran text.
+  `others` holds the same words said of someone else (Yusuf in 12:55); they are
+  shown apart. An agent's first list, not reviewed by a person yet.
+- After a change run `npm run check:gates`: it compares the list with the text.
+- `src/utils/gates.js` reads the list and finds the patterns.
+- A verse leads to its gate from the verse view and from the word summary, when
+  the word is one of the two names. A note on a gate is a note on its two words.
+
+## Roots and the two-letter roots
+
+`src/utils/roots.js` answers which root a word has, from `roots.json` in the API.
+Always ask it with the word as it stands in the text: the vowels decide (قُلْ is
+قول, قَلَّ is قلل). A typed word has none and gets its likeliest root.
+
+- An entry with a `kind` is not a root but a particle, a name or separate
+  letters. Say so instead of showing "root".
+- The search takes the words of a root from this list. Words that only have the
+  same letters come under "كلمات فيها الحروف نفسها".
+- **كل صور الجذر** (`src/utils/allForms.js`) shows the verses of all forms
+  together, in the order of the Quran.
+- A phrase that is only found with letters attached (لأولي الأبصار) is shown with a
+  note. A word that is not found gets `NoResults.vue`.
+- Readers type everyday spelling, the text has its own: الليل is الَّيل, الصلاة is
+  الصلوٰة, يا أيها is one word. The rules are in `regexGenerators.ts` (words, phrases
+  and highlighting), `rootOfTyped` in `roots.js` (the root of a typed word) and
+  `searchText.js` (pasted marks and punctuation). They only read the text.
+  The assistant has its own copy, `services/assistant/spelling.js` in the API: change
+  both.
+- The browser keeps the searched words, not their verses (`TarteelStore.js`). The
+  search runs again when it is needed.
+- Names, particles and separate letters get no dictionary entries: the
+  dictionaries would answer with a neighbouring word.
+- Under تشابه صوتي the results put the third letter aside: what Ibn Faris says of
+  the two letters alone, and the roots that share them (ع م: عمل، عمر، عمد).
+  `src/utils/rootFamily.js`, `src/components/Tarteel/RootFamily.vue`. Similar
+  sound does not prove similar sense; keep the note that says so.
+
+## Which text to show
+
+`verseText` in the Quran model is a copy made for counting letters: a hamza is
+missing in 504 words (شيء) and some marks sit on the wrong letter. The full text is
+`allVersesWithTashkeel`, in the same order. New views show `shownText(verse)`
+(`src/utils/verseText.js`). Every word that differs: `docs/TEXT-DIFFERENCES.md`
+(`scripts/list-text-differences.mjs`, reads only). Sharing and copying wait for the
+full text and never use the copy. The older views, the sura page among them, still show
+the copy: Husam and Kais decide on the change. Neither file is ever edited.
 
 ## Login
 
@@ -147,11 +228,19 @@ login, and only the accounts made on the server can log in. There is no sign-up.
 - Its text is quoted, never rewritten. The summary is his own opening sentences.
   For some roots `CONTINUE_AT` in `services/maqayisService.js` points to the
   later sentence that has the sense the Quran uses (أرض, ذكر, عذب).
-- 1,569 of our 1,786 roots have an entry. The rest are particles, names and
-  roots the book lacks (رتل, سخط). For those, `src/assets/rootMeanings.js` (an
+- 1,569 of our 1,673 roots have an entry. The rest are roots the book lacks (رتل,
+  سخط). Particles and names have none. For those, `src/assets/rootMeanings.js` (an
   agent's draft) or the other dictionaries fill in.
 - The other dictionaries are read live from a website, so they can be slow or
   missing.
+
+## The whole Quran (المصحف)
+
+- On the sura page it is `000المصحف` (`store.isWholeQuran`), and a verse in it is
+  counted from the first of the Quran: use `versesBasics`, not `verseIndex`, to know
+  its sura. Its title is not "سورة" (`suraTitle`), and its chart has one point a sura.
+- Safari needs seconds to lay out 6236 verses, so `SuraText.vue` adds the suras a few
+  at a time. Never spread its letters into one call (`Math.min(...all)` crashes).
 
 ## Search, ask and language
 
@@ -159,7 +248,10 @@ login, and only the accounts made on the server can log in. There is no sign-up.
   **اسأل** (a question for an assistant, see "The assistant"). It must never
   show a made-up answer.
 - Search results are a workspace (`AutoWordList.vue`): words, verses in the
-  middle, tools. The verses are the main thing.
+  middle, tools. The verses are the main thing. The words have two lists: the forms,
+  and what only sounds or looks alike.
+- The search bar also takes a place: `2:255`, `البقرة 255`, `سورة الكهف`
+  (`placeOf` in `src/utils/looseText.js`). Small filters use `holds` from there.
 - The interface is Arabic with English as an option (`src/i18n`). The language
   switch reloads the page. Quran text, dictionaries, letter meanings, sura
   names and passage titles stay in Arabic.
@@ -427,7 +519,8 @@ are the source of truth: look there for what is open or done.
 - Constraints per area live in `.cursor/rules/`. Read the matching file first.
 - Run: `npm run dev` here (http://localhost:8000/app/) and `npm start` in
   `../digitz-book-express` (port 3000).
-- Check before you finish: `npm run check:contexts` after content changes,
+- Check before you finish: `npm run check:search` after any change to the search,
+  `npm run check:contexts` and `npm run check:gates` after content changes,
   `npm run test:sessions` after changes to sessions, and
   `npx vite build --outDir <a temporary folder>` after code changes. ESLint does
   not run yet: `@vue/eslint-config-typescript` is missing.

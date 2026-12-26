@@ -3,19 +3,31 @@
     <div class="d-flex align-center ga-1">
       <v-btn
         icon="mdi-chevron-up"
+        :aria-label="t('السورة السابقة')"
+        :title="t('السورة السابقة')"
+        :disabled="!hasSura(-1)"
         variant="tonal"
         size="small"
         @click="goToSura(-1)"
       />
       <v-btn
         icon="mdi-chevron-down"
+        :aria-label="t('السورة التالية')"
+        :title="t('السورة التالية')"
+        :disabled="!hasSura(1)"
         variant="tonal"
         size="small"
         @click="goToSura(1)"
       />
-      <span class="font-weight-bold text-h5">{{ t('سورة {name}', { name: target.suraName }) }}</span>
+      <h1 class="font-weight-bold text-h5">{{ suraTitle(target.suraName) }}</h1>
     </div>
-    <div v-if="!hideControls" class="sura-header-input">
+    <slot name="actions" />
+    <div
+      v-if="!hideControls && (!hideSearch || isTyping)"
+      class="sura-header-input"
+      @focusin="isTyping = true"
+      @focusout="isTyping = $event.currentTarget.contains($event.relatedTarget)"
+    >
       <SuraInputField
         :search="search"
         :placeholderText="placeholderText"
@@ -29,7 +41,9 @@
     </div>
     <v-btn
       v-if="searchedWord && !hideControls"
-      icon="mdi-arrow-left"
+      :icon="isEnglish ? 'mdi-arrow-right' : 'mdi-arrow-left'"
+      :aria-label="t('نتائج {word}', { word: searchedWord })"
+      :title="t('نتائج {word}', { word: searchedWord })"
       variant="tonal"
       size="small"
       @click="openSearchedWord"
@@ -38,14 +52,13 @@
 </template>
 
 <script setup>
-import { t } from "@/i18n"
+import { isEnglish, t } from "@/i18n"
 import { computed, ref } from "vue"
 import { useDataStore } from "@/stores/dataStore"
 import { useStore } from "@/stores/appStore"
 import { useTarteelStore } from "@/stores/TarteelStore"
 import { useRouter } from "vue-router"
-import { filterWords } from "@/utils/wordFilter"
-import { fetchWordRoot } from "@/utils/dictionaryUtils.js"
+import { suraTitle } from "@/utils/suraUtils"
 
 const router = useRouter()
 const dataStore = useDataStore()
@@ -58,6 +71,8 @@ const props = defineProps({
   badgeContent: String,
   inputIndex: [String, Number],
   hideControls: Boolean,
+  // The text page shows the search only while a word is marked in it.
+  hideSearch: Boolean,
 })
 
 const emit = defineEmits([
@@ -67,9 +82,16 @@ const emit = defineEmits([
   "enter",
 ])
 
-const goToSura = (offset) => {
+// An emptied field stays while the reader is in it, to type another word.
+const isTyping = ref(false)
+
+const hasSura = (offset) => {
   const next = Number(suraNumber.value) + offset
-  if (next < 1 || !tableQuranIndex.value?.[next]) return
+  return next >= 1 && !!tableQuranIndex.value?.[next]
+}
+const goToSura = (offset) => {
+  if (!hasSura(offset)) return
+  const next = Number(suraNumber.value) + offset
 
   const query = { ...router.currentRoute.value.query }
   router.push({
@@ -79,45 +101,19 @@ const goToSura = (offset) => {
   })
 }
 
-const openSearchedWord = async () => {
+// Back to the search this word came from, or a new search for it.
+const openSearchedWord = () => {
   const word = searchedWord.value.trim()
   if (!word) return
-
-  const items = [...tarteelStore.getStoredTarteels].reverse()
-  const hasWord = (item) =>
-    (item.inputText || "").trim() === word ||
-    item.results?.some((result) => result.word === word)
-
-  let match = items.find(hasWord)
-  if (!match) {
-    const wordRoot = word.length >= 2 ? await fetchWordRoot(word) : null
-    const searched = filterWords(word, dataStore.getOneQuranFile, wordRoot, {
-      removeTashkeel: true,
-    })
-    const results = searched.results || []
-    if (!results.length) return
-    results.wordRoot = wordRoot
-    tarteelStore.setLiveTarteel({ inputText: word, results, wordRoot })
-    match = tarteelStore.getSelectedTarteel
-  }
-  if (!match) return
-
-  const verseId = target.value?.verseNumberToQuran
-  const ratl =
-    match.results?.find((item) => item.word === word) ||
-    match.results?.find((item) =>
-      item.verses?.some((verse) => verse.verseNumberToQuran == verseId),
-    ) ||
-    match.results?.[0] ||
-    null
-
+  const from = [...tarteelStore.getStoredTarteels]
+    .reverse()
+    .find(
+      (item) =>
+        (item.inputText || "").trim() === word ||
+        item.results?.some((result) => result.word === word),
+    )
   tarteelStore.setLiveLetter(null)
-  tarteelStore.setSelectedTarteelId(match.id)
-  tarteelStore.setSelectedRatl(ratl)
-  tarteelStore.setSelectedRatlIndex(
-    ratl ? match.results.findIndex((item) => item.word === ratl.word) : null,
-  )
-  router.push({ name: "tarteel", query: { view: "list" } })
+  tarteelStore.showSearch(router, { word: (from?.inputText || word).trim(), form: word })
 }
 
 const tableQuranIndex = computed(() => dataStore.getQuranIndex)
@@ -150,6 +146,10 @@ const formattedMetrics = computed(() => {
 </script>
 
 <style scoped>
+.sura-header {
+  gap: 4px 8px;
+}
+
 .sura-header-input {
   width: 350px;
   margin-inline-start: auto;
@@ -159,10 +159,11 @@ const formattedMetrics = computed(() => {
 @media (max-width: 600px) {
   .sura-header > .v-btn {
     order: 1;
-    margin-inline-start: auto;
   }
   .sura-header-input {
     order: 2;
+    flex: 1 1 100%;
+    width: 100%;
     margin-inline-start: 0;
   }
 }

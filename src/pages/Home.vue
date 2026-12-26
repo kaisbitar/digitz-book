@@ -1,5 +1,5 @@
 <template>
-  <div class="home">
+  <div class="home page-scroll">
     <div class="lang">
       <LanguageSwitch />
       <AccountMenu />
@@ -27,8 +27,11 @@
         <div v-show="mode === 'search'" @input="onTyped">
           <SearchBar :autoFocus="false" />
         </div>
+        <LoginNotice v-if="mode === 'ask' && !auth.isAuthenticated">
+          {{ t("المساعد متاح بعد تسجيل الدخول.") }}
+        </LoginNotice>
         <v-textarea
-          v-if="mode === 'ask'"
+          v-if="mode === 'ask' && auth.isAuthenticated"
           v-model="question"
           :placeholder="t('كيف ورد مفهوم الحمد في القرآن؟')"
           :aria-label="t('اكتب سؤالك...')"
@@ -53,11 +56,12 @@
       </div>
 
       <div class="hint text-body-2 text-medium-emphasis">
-        <template v-if="mode === 'ask'">
+        <template v-if="mode === 'ask' && !auth.isAuthenticated" />
+        <template v-else-if="mode === 'ask'">
           {{ t("اسأل بلغتك. يجيبك مساعد يعمل بالذكاء الاصطناعي.") }}
         </template>
         <v-btn
-          v-else-if="looksLikeQuestion"
+          v-else-if="looksLikeQuestion && auth.isAuthenticated"
           variant="tonal"
           size="small"
           prepend-icon="mdi-creation-outline"
@@ -70,6 +74,18 @@
         </template>
       </div>
 
+      <v-btn
+        v-if="lastRead"
+        class="mb-5"
+        variant="tonal"
+        color="primary"
+        rounded="pill"
+        prepend-icon="mdi-bookmark-outline"
+        :to="lastRead.to"
+      >
+        {{ t("تابع القراءة: {place}", { place: lastRead.title }) }}
+      </v-btn>
+
       <div class="tools">
         <router-link v-for="tool in tools" :key="tool.route" :to="tool.route" class="tool">
           <v-icon color="primary">{{ tool.icon }}</v-icon>
@@ -77,19 +93,45 @@
           <span class="tool-about">{{ tool.about }}</span>
         </router-link>
       </div>
+      <details class="more">
+        <summary>{{ t("أدوات الأرقام والأصوات") }}</summary>
+        <div class="tools">
+          <router-link v-for="tool in numberTools" :key="tool.route" :to="tool.route" class="tool">
+            <v-icon color="primary">{{ tool.icon }}</v-icon>
+            <span class="tool-name">{{ tool.text }}</span>
+            <span class="tool-about">{{ tool.about }}</span>
+          </router-link>
+        </div>
+      </details>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref } from "vue"
+import { computed, ref } from "vue"
 import { useRouter } from "vue-router"
 import { t } from "@/i18n"
+import { useStore } from "@/stores/appStore"
+import { useAuthStore } from "@/stores/authStore"
+import LoginNotice from "@/components/Auth/LoginNotice.vue"
+import { placeTitle } from "@/utils/suraUtils"
 import SearchBar from "@/components/SearchBar.vue"
 import AccountMenu from "@/components/Auth/AccountMenu.vue"
 import LanguageSwitch from "@/components/App/LanguageSwitch.vue"
 
 const router = useRouter()
+const store = useStore()
+const auth = useAuthStore()
+// Where the reader stopped, once they have read somewhere.
+const lastRead = computed(() => {
+  const { sura, name, verse } = store.getLastRead || {}
+  if (!sura || !name) return null
+  return {
+    title: placeTitle({ name, verse }),
+    to: { name: "sura", params: { suraNumber: sura, verseIndex: verse } },
+  }
+})
+
 const mode = ref("search")
 const question = ref("")
 const typed = ref("")
@@ -116,8 +158,11 @@ const submit = () => {
 const tools = [
   { route: "/sura", icon: "mdi-book-open-outline", text: t("السور"), about: t("اقرأ النص وسياقاته") },
   { route: "/tarteel", icon: "mdi-database-search-outline", text: t("ترتيل"), about: t("تتبّع الكلمة وجذرها") },
+  { route: "/bawabat", icon: "mdi-door-open", text: t("بوابات"), about: t("أسماء تقترن في آخر الآيات") },
   { route: "/tafsiri", icon: "mdi-account-outline", text: t("تدبري"), about: t("ملاحظاتك الخاصة") },
   { route: "/sessions", icon: "mdi-bookmark-multiple-outline", text: t("الجلسات"), about: t("احفظ دراستك وعد إليها") },
+]
+const numberTools = [
   { route: "/word-value", icon: "mdi-numeric", text: t("قيمة الكلمات"), about: t("القيمة العددية") },
   { route: "/sura-analysis", icon: "mdi-chart-box-outline", text: t("تحليل السورة"), about: t("أرقام السورة") },
   { route: "/quran-sound", icon: "mdi-music-note", text: t("صوت القرآن"), about: t("القيم كأصوات") },
@@ -127,8 +172,6 @@ const tools = [
 
 <style scoped>
 .home {
-  height: 100%;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
   padding: 16px;
@@ -162,11 +205,15 @@ const tools = [
   margin: 8px 0 28px;
 }
 .tools {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 10px;
 }
 .tool {
+  flex: 0 1 calc(33.3% - 7px);
+  min-width: 125px;
+  max-width: 200px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -177,9 +224,25 @@ const tools = [
   color: inherit;
   text-decoration: none;
 }
+@media (max-width: 600px) {
+  .tool {
+    flex-basis: calc(50% - 5px);
+    max-width: none;
+  }
+}
 .tool:hover,
 .tool:focus-visible {
   background: rgb(var(--v-theme-active-row));
+}
+.more {
+  margin-top: 20px;
+}
+.more summary {
+  width: fit-content;
+  margin: 0 auto 12px;
+  padding: 8px 12px;
+  cursor: pointer;
+  opacity: 0.75;
 }
 .tool-name {
   font-weight: 700;

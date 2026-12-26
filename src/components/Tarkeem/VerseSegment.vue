@@ -7,7 +7,7 @@
       offset-y="-10"
       class="mb-4"
     >
-      <div class="pa-2 rounded" :class="getSegmentClass">
+      <div class="pa-2 rounded segment" :class="getSegmentClass">
         {{ words.join(" ") }}
       </div>
     </v-badge>
@@ -50,4 +50,10 @@ const getSegmentClass = computed(() => ({
 }))
 </script>
 
-<style scoped></style>
+<style scoped>
+/* Room for the marks above and below the letters. */
+.segment {
+  font-size: 1.1rem;
+  line-height: 1.9;
+}
+</style>

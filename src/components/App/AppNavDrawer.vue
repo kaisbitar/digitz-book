@@ -1,9 +1,9 @@
 <template>
   <v-navigation-drawer>
     <v-list nav>
+      <template v-for="item in navigationItems" :key="item.route">
+      <v-divider v-if="item.startsGroup" class="my-1" />
       <v-list-item
-        v-for="item in navigationItems"
-        :key="item.route"
         :active="activeRoute === item.name"
         color="primary"
         @click="$emit('navigateTo', item.route)"
@@ -15,6 +15,7 @@
         </template>
         <v-list-item-title>{{ item.label }}</v-list-item-title>
       </v-list-item>
+      </template>
 
       <v-divider class="my-1"></v-divider>
     </v-list>

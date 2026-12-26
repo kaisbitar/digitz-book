@@ -2,6 +2,7 @@
   <div class="hums-player d-flex flex-row-reverse align-center ga-2 px-2 py-1">
     <v-btn
       :icon="isPlaying ? 'mdi-pause' : 'mdi-play'"
+      :aria-label="isPlaying ? t('إيقاف') : t('تشغيل')"
       variant="text"
       size="large"
       :disabled="!totalWords"
@@ -22,6 +23,7 @@
     </v-locale-provider>
     <span class="hums-time text-caption">{{ formatTime(total) }}</span>
     <v-btn
+      :aria-label="t('تكرار')"
       icon="mdi-repeat"
       variant="text"
       size="small"
@@ -81,8 +83,11 @@
       :mode="mode"
       :sound-tune="soundTune"
     />
+    <!-- Safari on an iPhone cannot show a part of a page on the full screen. -->
     <v-btn
+      v-if="canFullscreen"
       :icon="isFullscreen ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
+      :aria-label="isFullscreen ? t('إنهاء ملء الشاشة') : t('ملء الشاشة')"
       variant="text"
       size="small"
       @click="$emit('fullscreen')"
@@ -97,6 +102,8 @@ import { LETTER_DIVISOR } from "@/utils/wordTone"
 import { WAV_MAX_SECONDS } from "@/hooks/useHumsAudio"
 import SuraHumsGrainMenu from "./SuraHumsGrainMenu.vue"
 import SuraHumsSettingsMenu from "./SuraHumsSettingsMenu.vue"
+
+const canFullscreen = !!document.fullscreenEnabled
 
 defineProps({
   isFullscreen: Boolean,

@@ -1,0 +1,138 @@
+// The search must find a word however it is typed, and count it rightly.
+// Run: npm run check:search. Reads the text of the API repository beside this one.
+import { build } from "esbuild"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
+
+const app = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
+const data = path.join(app, "../digitz-book-express/storage/deliverables")
+const read = (name) => JSON.parse(readFileSync(path.join(data, name), "utf8"))
+const verses = read("quranModel.json")
+const index = read("quranIndexModel.json")
+globalThis.TEST_STORE = { allWordsRoots: read("roots.json"), getOneQuranFile: verses }
+
+const folder = mkdtempSync(path.join(tmpdir(), "rusul-search-"))
+const outfile = path.join(folder, "search.mjs")
+await build({
+  stdin: {
+    contents: `
+      export { searchWord, searchLoosely } from "@/utils/typedSearch"
+      export { generatePhraseRegex } from "@/utils/wordFilter/regexGenerators"
+      export { nearestForm, cleanSearch, withoutMarks } from "@/utils/searchText"
+      export { holds, placeOf } from "@/utils/looseText"
+      export { rootOf } from "@/utils/roots"
+      export { formGroups } from "@/utils/formGroups"`,
+    resolveDir: app,
+  },
+  bundle: true,
+  format: "esm",
+  outfile,
+  logLevel: "error",
+  plugins: [
+    {
+      name: "app",
+      setup(on) {
+        on.onResolve({ filter: /^@\/stores\// }, () => ({ path: "store", namespace: "test" }))
+        on.onLoad({ filter: /.*/, namespace: "test" }, () => ({
+          contents: "export const useDataStore = () => globalThis.TEST_STORE; export const useStore = () => ({})",
+        }))
+        on.onResolve({ filter: /^@\// }, ({ path: name }) =>
+          on.resolve(`./src/${name.slice(2)}`, { resolveDir: app, kind: "import-statement" }),
+        )
+      },
+    },
+  ],
+})
+const search = await import(pathToFileURL(outfile))
+rmSync(folder, { recursive: true })
+
+const problems = []
+const expect = (ok, message) => ok || problems.push(message)
+const bare = (word) => word.replace(/[\u064B-\u0652\u0670]/g, "")
+
+// Typed today -> how it stands in the text, without vowels.
+const WORDS = {
+  الليل: "اليل", الصلاة: "الصلوة", الزكاة: "الزكوة", الحياة: "الحيوة", الربا: "الربوا", الزنا: "الزنى",
+  البقرة: "بقرة", العصر: "والعصر", داوود: "داود", شيء: "شي", سيئات: "سيات", الصابئين: "والصبين",
+  هداكم: "هديكم", بناها: "بنيها", مناة: "ومنوة", الكتاب: "الكتب", الشيطان: "الشيطن", الرحمان: "الرحمن",
+  ابراهيم: "إبرهيم", القيامه: "القيمة", الموءودة: "الموءدة", المستقيمم: "مستقيم", جهنن: "جهنم",
+}
+for (const [typed, written] of Object.entries(WORDS)) {
+  const { results, near } = search.searchWord(typed, verses)
+  const opened = near?.shown ? results.find((item) => item.group === "exact") : results[search.nearestForm(results, typed)]
+  expect(opened && bare(opened.word) === written, `${typed}: opens ${opened?.word}, not ${written}`)
+}
+
+const PHRASES = {
+  "يا أيها الناس": 20, "يا أيها الذين آمنوا": 89, "يا موسى": 24, "أقيموا الصلاة": 12, "الليل والنهار": 21,
+  "كل شيء": 116, "يمحو الله": 1, "أيها المؤمنون": 1, "التوراة والإنجيل": 8,
+}
+for (const [typed, count] of Object.entries(PHRASES)) {
+  const pattern = search.generatePhraseRegex(typed)
+  const found = verses.filter(({ verseText }) => pattern.test(verseText)).length
+  expect(found === count, `${typed}: ${found} verses, not ${count}`)
+}
+
+const LOOSE = { "ادعوني استجيب لكم": "40:60", "يوم الدين مالك": "1:4", "العسر يسر": "94:5", "كل نفس ذائقه الموتت": "3:185" }
+for (const [typed, ref] of Object.entries(LOOSE)) {
+  const refs = search.searchLoosely(typed, verses).verses.map((v) => `${parseInt(v.fileName, 10)}:${v.verseIndex}`)
+  expect(refs.slice(0, 3).includes(ref), `${typed}: ${refs.slice(0, 3)}, without ${ref}`)
+}
+
+const PLACES = { "2:255": "2:255", "٢:٢٥٥": "2:255", "البقره 255": "2:255", "سورة الكهف": "18:", "ال عمران 3": "3:3", "2:999": null, رحم: null }
+for (const [typed, ref] of Object.entries(PLACES)) {
+  const place = search.placeOf(typed, index)
+  const got = place && `${place.sura}:${place.verse ?? ""}`
+  expect(got === ref, `${typed}: ${got}, not ${ref}`)
+}
+
+for (const [typed, wanted] of [["کتاب", "كتاب"], ["علی", "علي"]]) {
+  expect(search.cleanSearch(typed) === wanted, `${typed}: read as ${search.cleanSearch(typed)}`)
+}
+expect(!search.holds("abc")("عزيز حكيم") && !search.holds("١٩")("عزيز حكيم"), "a filter without letters finds all")
+expect(search.holds("")("عزيز حكيم") && search.holds("حكيم")("عزيز حكيم"), "a filter hides what it should show")
+expect(search.searchWord("ألم", verses).near === null, "ألم stands in the text, but is said to be missing")
+// A long pasted text must not stop the page.
+const pasted = verses.slice(2000, 2040).map(({ verseText }) => bare(verseText).split(/\s+/).at(-1)).join(" ") + " ثلاجة سيارة"
+const start = performance.now()
+search.searchLoosely(pasted, verses)
+expect(performance.now() - start < 1500, `a pasted text took ${Math.round(performance.now() - start)} ms`)
+
+// Counted here without the search, word by word.
+const inVerses = new Map()
+const ofRoot = new Map()
+verses.forEach(({ verseText }, at) => {
+  for (const word of verseText.split(/\s+/)) {
+    const root = search.rootOf(word)
+    for (const [map, key] of [[inVerses, bare(word)], [ofRoot, root]]) {
+      if (!key) continue
+      if (!map.has(key)) map.set(key, new Set())
+      map.get(key).add(at)
+    }
+  }
+})
+const versesOf = (items) => new Set(items.flatMap((item) => item.verses.map((v) => v.verseNumberToQuran))).size
+let checked = 0
+const all = [...inVerses.keys()]
+for (let i = 0; i < all.length; i += 60) {
+  const word = all[i]
+  const { results, root } = search.searchWord(word, verses)
+  const own = versesOf(results.filter((item) => bare(item.word) === word))
+  expect(own === inVerses.get(word).size, `${word}: ${own} verses, not ${inVerses.get(word).size}`)
+  if (root) {
+    const whole = versesOf(results.filter((item) => item.group !== "other"))
+    expect(whole === ofRoot.get(root).size, `root ${root}: ${whole} verses, not ${ofRoot.get(root).size}`)
+    const forms = results.filter((item) => item.group !== "other")
+    const grouped = search.formGroups(forms, root).flatMap((group) => group.items)
+    expect(grouped.length === forms.length, `root ${root}: a form is lost in the groups`)
+  }
+  checked++
+}
+
+if (problems.length) {
+  console.error(`Search: ${problems.length} problems\n${problems.join("\n")}`)
+  process.exit(1)
+}
+console.log(`Search: everyday spelling, phrases and places found; ${checked} words counted rightly.`)

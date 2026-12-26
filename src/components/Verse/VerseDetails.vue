@@ -11,13 +11,24 @@
         <v-icon :icon="isEnglish ? 'mdi-arrow-left' : 'mdi-arrow-right'" />
         <span class="d-none d-sm-inline ms-2">{{ t('العودة إلى السورة') }}</span>
       </v-btn>
-      <h2 class="text-h6 text-truncate">
+      <!-- Two lines on a narrow phone: the verse number must not be cut. -->
+      <h2 class="text-h6 verse-title">
         {{ targetVerse.suraName }} - {{ t('آية') }} {{ targetVerse.verseIndex }}
       </h2>
       <v-chip v-if="inputText" color="primary" variant="tonal">
         {{ inputText }}
       </v-chip>
       <v-spacer />
+      <v-btn
+        :icon="isCopied ? 'mdi-check' : 'mdi-share-variant-outline'"
+        size="small"
+        variant="text"
+        :color="isCopied ? 'success' : undefined"
+        :aria-label="isCopied ? t('تم النسخ') : t('شارك الآية')"
+        :title="t('شارك الآية')"
+        :disabled="!canShare"
+        @click="shareVerse(targetVerse)"
+      />
       <v-btn
         icon="mdi-chevron-up"
         size="small"
@@ -50,14 +61,20 @@
       <div class="text-caption text-medium-emphasis mt-3">
         {{ t('مصحف') }} {{ mushafNumber }} · {{ wordCount }} {{ t('كلمة') }} · {{ letterCount }} {{ t('حرف') }}
       </div>
+      <GateChip v-if="gate" :gate="gate" class="mt-2" />
     </v-card>
 
     <h3 class="text-subtitle-1 mt-4">{{ t('عدد الحروف في كل كلمة') }}</h3>
-    <Chart
-      :series="[{ data: letterSeries }]"
-      :options="chartOptions"
-      height="280"
-    />
+    <!-- A long verse is wider than a phone: the chart scrolls, word by word. -->
+    <div class="word-chart" dir="rtl">
+      <div dir="ltr" :style="{ minWidth: `${verseWords.length * 44 + 60}px` }">
+        <Chart
+          :series="[{ data: letterSeries }]"
+          :options="chartOptions"
+          height="280"
+        />
+      </div>
+    </div>
 
     <WordSummaryMenu
       v-model="isMeaningOpen"
@@ -68,18 +85,24 @@
 </template>
 
 <script setup>
+import { useVerseShare } from "@/hooks/useVerseShare"
+import { defineAsyncComponent } from "vue"
 import { isEnglish, t } from "@/i18n"
 import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
 import { useCounting } from "@/mixins/counting"
 import { isControl } from "@/mixins/window"
 import WordSummaryMenu from "@/components/Word/WordSummaryMenu.vue"
+import GateChip from "@/components/Verse/GateChip.vue"
+import { gateOfVerse } from "@/utils/gates"
 import getChartOptions from "@/assets/frequecyOptions"
 
 const emit = defineEmits(["go-back"])
 const store = useStore()
 const dataStore = useDataStore()
 const { countVerseWords, countVerseLetters } = useCounting()
+
+const Chart = defineAsyncComponent(() => import("@/components/Chart.vue"))
 
 const props = defineProps({
   inputText: String,
@@ -90,6 +113,7 @@ const wordElement = ref(null)
 const isMeaningOpen = ref(false)
 const targetVerse = computed(() => store.target)
 const oneQuranFile = computed(() => dataStore.getOneQuranFile)
+const gate = computed(() => gateOfVerse(targetVerse.value))
 const verseText = computed(() => targetVerse.value?.verseText || "")
 const mushafNumber = computed(() => targetVerse.value?.verseNumberToQuran)
 const wordCount = computed(() => countVerseWords(verseText.value))
@@ -119,6 +143,8 @@ const goToOffset = (offset) => {
   const verse = verseAt(offset)
   if (verse) store.setTarget({ ...verse, tarteel: props.inputText })
 }
+
+const { isCopied, canShare, shareVerse } = useVerseShare()
 
 const onKey = (event) => {
   if (isMeaningOpen.value) return
@@ -150,6 +176,11 @@ watch(verseText, () => {
 </script>
 
 <style lang="scss">
+.word-chart {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
 .verse-details-container {
   overflow: auto;
   height: calc(95vh - 100px);

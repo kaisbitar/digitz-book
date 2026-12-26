@@ -8,18 +8,19 @@
   >
     <div class="d-flex mb-2">
       <v-card-subtitle class="">
-        <v-badge :content="index + 1" offset-x="-10" offset-y="-8"> </v-badge>
-        <span class="mr-10"
-          >{{ suraNumber }} {{ suraName }} - {{ t('آية') }} {{ item.verseIndex }}</span
-        >
+        <v-badge :content="index + 1" inline class="me-2" />
+        <bdi>{{ suraNumber }} {{ suraName }}</bdi> - {{ t('آية') }} {{ item.verseIndex }}
       </v-card-subtitle>
       <v-btn
+        :disabled="!canShare"
         @click.stop.prevent="copyVerseText"
         size="small"
-        class="mr-auto"
+        class="ms-auto"
+        variant="text"
         :color="isCopied ? 'success' : undefined"
+        :aria-label="t('انسخ الآية')"
       >
-        <v-icon class="ml-1" size="small">
+        <v-icon size="small">
           {{ isCopied ? "mdi-check" : "mdi-content-copy" }}</v-icon
         >
         {{ isCopied ? t('تم النسخ') : "" }}
@@ -33,13 +34,13 @@
       </v-btn> -->
     </div>
     <v-card-text
-      class="verse-card-item-text pa-1 mb-3"
+      class="verse-card-item-text pa-1"
       dir="rtl"
       lang="ar"
-      v-html="highlight(displayText, textToHighlight, exact)"
+      v-html="markedText"
     />
 
-    <div class="d-flex flex-row-reverse flex-wrap" dir="rtl" :style="{ maxWidth: '1091px' }">
+    <div v-if="store.getShowNumbers" class="d-flex flex-row-reverse flex-wrap" dir="rtl" :style="{ maxWidth: '1091px' }">
       <AppMetaData :metaData="countData" class="d-flex" />
       <AppMetaData :metaData="indexData" class="d-flex mr-3" />
     </div>
@@ -47,10 +48,13 @@
 </template>
 
 <script setup>
+import { useVerseShare } from "@/hooks/useVerseShare"
+import { useStore } from "@/stores/appStore"
 import { t } from "@/i18n"
 import { useInputFiltering } from "@/mixins/inputFiltering"
 import { useCounting } from "@/mixins/counting"
 
+const store = useStore()
 const { highlight } = useInputFiltering()
 const { calculateValue, countVerseLetters } = useCounting()
 
@@ -61,6 +65,7 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  highlightWords: { type: Array, default: null },
   index: Number,
   active: Boolean,
 })
@@ -70,6 +75,20 @@ const showTashkeel = ref(true)
 const displayText = computed(() => {
   if (showTashkeel.value) return props.item.verseText
   return props.item.verseText.replace(/[\u064B-\u0652\u0670]/g, "")
+})
+
+// Each word stays as it is; the marked ones get a background around them.
+const forms = computed(() => new Set(props.highlightWords || []))
+const markedText = computed(() => {
+  if (!props.highlightWords) return highlight(displayText.value, props.textToHighlight, props.exact)
+  return displayText.value
+    .split(" ")
+    .map((word) =>
+      forms.value.has(word) || forms.value.has(word.replace(/[\u064B-\u0652\u0670]/g, ""))
+        ? `<span class="highlight-match">${word}</span>`
+        : word,
+    )
+    .join(" ")
 })
 
 const toggleTashkeel = () => {
@@ -89,23 +108,8 @@ const handleClick = () => {
   emit("verseClicked")
 }
 
-const isCopied = ref(false)
-
-const copyVerseText = () => {
-  const textToCopy =
-    props.item.verseText +
-    "\n" +
-    "(" +
-    props.item.fileName.replace(/[0-9]/g, "") +
-    ": " +
-    props.item.verseIndex +
-    ")"
-  navigator.clipboard.writeText(textToCopy)
-  isCopied.value = true
-  setTimeout(() => {
-    isCopied.value = false
-  }, 1000)
-}
+const { isCopied, canShare, copyVerse } = useVerseShare()
+const copyVerseText = () => copyVerse(props.item)
 
 const indexData = computed(() => ({
   كلمة: {

@@ -1,23 +1,20 @@
 <template>
-  <v-dialog v-model="isOpen" fullscreen>
+  <v-dialog v-model="isOpen" fullscreen scrollable>
     <v-layout>
       <v-app-bar density="compact">
         <v-app-bar-title>{{ t('تدبري لـ ({word})', { word }) }}</v-app-bar-title>
         <template v-slot:append>
-          <v-btn icon="mdi-close" @click="isOpen = false" />
+          <v-btn icon="mdi-close" :aria-label="t('إغلاق')" @click="isOpen = false" />
         </template>
       </v-app-bar>
 
-      <v-main class="bg-background">
+      <v-main class="bg-background note-page">
         <v-container fluid class="fill-height pa-0">
           <v-row no-gutters style="height: 100%">
             <v-col cols="12" md="6" class="border-e">
-              <WordMeaning
-                :word="word"
-                class="px-4 chat-meaning-overflow"
-                :isWordMeaningOpen="true"
-                @meaningItemClick="handleMeaningItemClick"
-              />
+              <div class="meanings" dir="rtl" lang="ar">
+                <WordMeaning :word="word" :isWordMeaningOpen="true" />
+              </div>
             </v-col>
 
             <v-col cols="12" md="6" class="pa-4" order="first" order-md="last">
@@ -89,16 +86,20 @@ const saveNote = () => {
 }
 
 const day = (date) => new Date(date).toLocaleDateString(locale === "en" ? "en-GB" : "ar")
-
-const handleMeaningItemClick = (item) => {
-  const meaningText = `${item.word}: ${item.meaning} (${item.dictionary})`
-  noteText.value += noteText.value ? `\n\n${meaningText}` : meaningText
-}
 </script>
 
 <style scoped>
-.chat-meaning-overflow {
-  height: calc(100vh - 100px);
-  overflow: auto;
+.note-page {
+  height: 100dvh;
+  overflow-y: auto;
+}
+
+/* Beside the note the dictionaries scroll by themselves; under it, on a phone,
+   the whole window does. */
+@media (min-width: 960px) {
+  .meanings {
+    height: calc(100dvh - 48px);
+    overflow-y: auto;
+  }
 }
 </style>

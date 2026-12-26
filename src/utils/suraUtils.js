@@ -1,7 +1,15 @@
 import { t } from "@/i18n"
 import { useCounting } from "@/mixins/counting"
 
-const { calculateValue } = useCounting()
+const { calculateValue, countVerseLetters } = useCounting()
+
+// The whole Quran is not a sura.
+export const suraTitle = (name) =>
+  name === "المصحف" ? t("المصحف") : t("سورة {name}", { name })
+
+// "سورة البقرة · آية 255"
+export const placeTitle = ({ name, verse }) =>
+  verse ? `${suraTitle(name)} · ${t("آية")} ${verse}` : suraTitle(name)
 
 export const prepareSuraData = ({
   oneQuranFile,
@@ -20,7 +28,7 @@ export const prepareSuraData = ({
     if (index <= startIndex.value - 1 || index >= endIndex.value) return
     versesBasics.value.push(buildVerseObject(item))
     suraTextArray.value.push(item.verseText)
-    letters.push(item.verseText.replace(/ /g, "").length)
+    letters.push(countVerseLetters(item.verseText))
     words.push(item.verseText.split(" ").length)
   })
   letterSeries.value = [{ data: letters }]
@@ -119,7 +127,7 @@ export const buildVerseObject = (item) => ({
   verseIndex: item.verseIndex.toString(),
   verseText: item.verseText,
   numberOfWords: item.verseText.split(" ").length.toString(),
-  numberOfLetters: item.verseText.replace(/ /g, "").length.toString(),
+  numberOfLetters: countVerseLetters(item.verseText).toString(),
   verseNumberToQuran: item.verseNumberToQuran.toString(),
   verseValue: calculateValue(item.verseText),
 })

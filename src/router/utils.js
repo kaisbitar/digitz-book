@@ -10,11 +10,9 @@ export async function processSuraNavigation(to) {
   const oneQuranFile = dataStore.getOneQuranFile
   const verseIndex = to.params.verseIndex || 1
 
-  const verse = oneQuranFile.find(
-    (item) =>
-      Number(item.fileName.replace(/[ء-٩]/g, "").replace(/\s/g, "")) ===
-        Number(to.params.suraNumber) && item.verseIndex === Number(verseIndex)
-  )
+  const sura = oneQuranFile.filter((item) => parseInt(item.fileName) === Number(to.params.suraNumber))
+  // A verse the sura does not have: the sura itself, from its beginning.
+  const verse = sura.find((item) => item.verseIndex === Number(verseIndex)) || sura[0]
   if (verse) {
     store.setTarget({
       ...verse,

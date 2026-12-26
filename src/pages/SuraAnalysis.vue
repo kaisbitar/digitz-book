@@ -1,5 +1,5 @@
 <template>
-  <v-container class="sura-analysis-page py-4 pb-16" fluid>
+  <v-container class="sura-analysis-page page-scroll py-4 pb-16" fluid>
       <v-row justify="center">
         <v-col cols="12" lg="10" xl="8">
           <!-- Header -->
@@ -257,7 +257,7 @@
                           :key="index"
                         >
                           <v-expansion-panel-title>
-                            <div class="d-flex align-center gap-3">
+                            <div class="d-flex align-center ga-3">
                               <v-chip color="primary" variant="flat">
                                 {{ t('القيمة:') }} {{ group.value }}
                               </v-chip>
@@ -389,6 +389,7 @@
 </template>
 
 <script setup>
+import { holds } from "@/utils/looseText"
 import { t } from "@/i18n"
 import { ref, computed, onMounted, watch } from "vue"
 import { useRoute } from "vue-router"
@@ -529,7 +530,8 @@ const wordsAnalysis = computed(() => {
 
 const filteredWordsAnalysis = computed(() => {
   if (!wordSearch.value) return wordsAnalysis.value
-  return wordsAnalysis.value.filter((w) => w.word.includes(wordSearch.value))
+  const isWanted = holds(wordSearch.value)
+  return wordsAnalysis.value.filter((w) => isWanted(w.word))
 })
 
 const lettersAnalysis = computed(() => {
@@ -640,7 +642,8 @@ const loadSuraData = async () => {
   }
 
   // Get sura number from route or default to 113 (Al-Falaq)
-  const suraNum = parseInt(route.params.suraNumber) || 113
+  const asked = parseInt(route.params.suraNumber)
+  const suraNum = asked > 0 && quranIndex[asked] ? asked : 113
   suraNumber.value = suraNum
 
   // Find sura info
@@ -675,12 +678,6 @@ onMounted(() => {
 </script>
 
 <style>
-.sura-analysis-page {
-  height: calc(100vh - 64px);
-  overflow-y: auto !important;
-  overflow-x: hidden;
-}
-
 .sura-analysis-table .v-data-table__td {
   font-family: "Almarai", sans-serif;
 }

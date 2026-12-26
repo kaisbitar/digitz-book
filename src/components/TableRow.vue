@@ -4,11 +4,12 @@
     :class="{ [activeItemClass]: isTargetedRow, 'dim-row': dimmed, 'no-border': hideBorder }"
     @click="$emit('rowClicked', item)"
   >
-    <td>{{ computedIndex }}</td>
+    <td v-if="headerKeys.includes('index')">{{ computedIndex }}</td>
     <template v-for="key in headerKeys" :key="key">
       <td
         v-if="String(key) !== 'index'"
         :class="{ 'font-weight-bold': isIndexItem && key === 'suraName' }"
+        :dir="key === 'verseText' ? 'rtl' : undefined"
         v-html="highlight(item[key], search)"
       ></td>
     </template>
@@ -41,7 +42,8 @@ const props = withDefaults(
 )
 
 const computedIndex = computed(() =>
-  props.isIndexItem ? props.index : props.index + 1
+  // The number of the sura, also when the list is filtered. 0 is the whole Quran.
+  props.isIndexItem ? parseInt(props.item.fileName, 10) || 0 : props.index + 1
 )
 
 const isTargetedRow = computed(() => {

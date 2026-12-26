@@ -4,6 +4,8 @@ export interface CharVariations {
 
 export interface ResultItem {
   count: number
+  group: GroupType
+  near?: number
   verses: {
     [verse: string]: VerseEntry
   }
@@ -25,11 +27,19 @@ export interface Results {
 
 export type GroupType = 'exact' | 'attached' | 'root' | 'phonetic' | 'other'
 
+// How a word of the text answers the search, and the name it is listed under.
+export interface Match {
+  word: string
+  group: GroupType
+  near?: number
+}
+
 export interface SortedResultItem {
   word: string
   count: number
   verses: Record<string, any>
   group: GroupType
+  near?: number
 }
 
 export interface FormattedResult {

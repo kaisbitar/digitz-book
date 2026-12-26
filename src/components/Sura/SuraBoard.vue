@@ -1,19 +1,38 @@
 <template>
   <SuraHeader
+    ref="headerRef"
     class="mb-2 mt-n3"
+    :hideSearch="activeTab === 'suraText' && !inputText"
     :search="inputText"
-    :placeholderText="t('سورة {name}', { name: suraName })"
+    :placeholderText="suraTitle(suraName)"
     :badgeContent="badgeContent"
     :inputIndex="inputIndex"
     @update:search="onInput"
     @enter="onEnter"
     @navigate-up="handleClickUp"
     @navigate-down="handleClickDown"
-  />
+  >
+    <template #actions>
+      <template v-if="activeTab === 'versesTab'">
+        <AppTableToggle />
+        <AppNumbersToggle />
+      </template>
+      <v-btn
+        v-else-if="activeTab === 'suraText' && $vuetify.display.width <= 600"
+        class="ms-auto"
+        icon="mdi-fullscreen"
+        variant="text"
+        size="small"
+        :aria-label="t('ملء الشاشة')"
+        @click="suraTextRef?.startReading()"
+      />
+    </template>
+  </SuraHeader>
 
   <v-window
     v-model="activeTab"
-    :class="activeTab === 'suraText' ? 'sura-text-visible' : 'input-visible'"
+    class="sura-window"
+    :style="{ '--sura-around': `${around}px` }"
     :touch="false"
   >
     <v-window-item value="suraText" @before-enter="scrollToActiveVerse">
@@ -26,7 +45,6 @@
     </v-window-item>
 
     <v-window-item value="versesTab" @before-enter="scrollToActiveVerse">
-      <AppTableToggle class="table-toggle-container" />
       <VersesOverview
         class="px-sm-3"
         ref="VersesOverviewRef"
@@ -55,7 +73,7 @@
   </v-window>
 
   <!-- Sura tab bar pinned to the bottom of the sura column -->
-  <div class="sura-tabs-bar">
+  <div ref="tabsRef" class="sura-tabs-bar">
     <AppTabs
       :tabs="tabs"
       :activeTab="activeTab"
@@ -65,19 +83,26 @@
 </template>
 
 <script setup>
+import { defineAsyncComponent } from "vue"
+import AppNumbersToggle from "@/components/App/AppNumbersToggle.vue"
 import { t } from "@/i18n"
 import { useWindow } from "@/mixins/window"
 import { useStore } from "@/stores/appStore"
 import { useRoute } from "vue-router"
 import { useHideOnScroll } from "@/hooks/useHideOnScroll"
 import { createArabicPattern } from "@/utils/arabicUtils"
+import { suraTitle } from "@/utils/suraUtils"
+
+// Loaded when their tab is opened: the chart library is large.
+const SuraLetters = defineAsyncComponent(() => import("@/components/Sura/SuraLetters.vue"))
+const SuraFrequency = defineAsyncComponent(() => import("@/components/Sura/SuraFrequency.vue"))
+const SuraHums = defineAsyncComponent(() => import("@/components/Sura/SuraHums.vue"))
 
 const route = useRoute()
 const store = useStore()
 const props = defineProps({
   tabs: Array,
   suraName: String,
-  suraWithTashkeel: Array,
   versesBasics: Array,
   chartFreqSeries: Array,
   chartOptions: Object,
@@ -86,6 +111,25 @@ const props = defineProps({
 const emit = defineEmits(["verseSelected"])
 const searchBtnText = ref(`${t("ترتيل")} ${props.suraName}`)
 const inputText = ref("")
+
+// What stands above and below the text. Measured, because the title and the
+// search take one line or two, depending on the screen and the language.
+const headerRef = ref(null)
+const tabsRef = ref(null)
+const around = ref(130)
+let observer = null
+const measure = () => {
+  const header = headerRef.value?.$el?.offsetHeight || 0
+  const tabs = tabsRef.value?.offsetHeight || 0
+  // The page padding above, less what the title is pulled up, and the gap below it.
+  if (header && tabs) around.value = header + tabs + 16 - 12 + 8
+}
+onMounted(() => {
+  measure()
+  observer = new ResizeObserver(() => requestAnimationFrame(measure))
+  for (const element of [headerRef.value?.$el, tabsRef.value]) if (element) observer.observe(element)
+})
+onUnmounted(() => observer?.disconnect())
 const isHeaderVisible = useHideOnScroll()
 
 const filteredVerses = computed(() => {
@@ -221,46 +265,52 @@ const handleLanding = async () => {
   })
 }
 
+// The Arabic font can arrive after the first scroll and moves every line, by many
+// verses in a long sura. Scroll again then, unless the reader has begun to.
+const HANDS = ["wheel", "touchstart", "pointerdown", "keydown"]
+let isReaderMoving = false
+const onHands = () => (isReaderMoving = true)
+let textObserver = null
+let settleTimer = null
+const onTextHeight = () => {
+  clearTimeout(settleTimer)
+  if (!isReaderMoving) settleTimer = setTimeout(scrollToActiveVerse, 100)
+}
+
 onMounted(() => {
   handleLanding()
   scrollToActiveVerse()
+  HANDS.forEach((name) => window.addEventListener(name, onHands, { passive: true }))
+  // The height tells it in every browser; Safari does not report late fonts.
+  const text = document.querySelector(".sura-text-container .verse-container")
+  textObserver = new ResizeObserver(onTextHeight)
+  if (text) textObserver.observe(text)
+})
+onUnmounted(() => {
+  HANDS.forEach((name) => window.removeEventListener(name, onHands))
+  textObserver?.disconnect()
+  clearTimeout(settleTimer)
 })
 
 const setTargetVerse = (verse) => {
+  const { fileName } = store.getTarget
   store.setTarget({
     ...verse,
+    // Searching the whole Quran stays in it, instead of leaving for one sura.
+    ...(store.isWholeQuran && { fileName, verseIndex: Number(verse.verseNumberToQuran) }),
     tarteel: inputText.value,
   })
 }
 </script>
 
 <style scoped>
-.input-visible {
-  /* App bar, page padding, sura title, search row */
-  --content-height: calc(100dvh - var(--v-layout-top) - 16px - 57px - 64px);
-}
-
-.sura-text-visible {
-  --content-height: calc(100dvh - var(--v-layout-top) - 16px - 57px - 48px);
-}
-
-@media (max-width: 600px) {
-  .sura-text-visible,
-  .input-visible {
-    --content-height: calc(100dvh - var(--v-layout-top) - 16px - 40px - 104px);
-  }
+.sura-window {
+  --content-height: calc(100dvh - var(--v-layout-top) - var(--sura-around));
 }
 
 .sura-board-overflow {
   height: var(--content-height);
   overflow: auto;
-}
-
-.table-toggle-container {
-  position: absolute;
-  left: 03px;
-  top: 4px;
-  z-index: 100;
 }
 
 .sura-tabs-bar {

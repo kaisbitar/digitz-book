@@ -16,15 +16,17 @@
     <v-container
       v-if="activeRoute !== 'home'"
       class="py-0 flex-grow-1"
+      :class="{ 'px-1': isPhone }"
       style="max-width: 480px"
       fluid
     >
       <SearchBar :autoFocus="false" />
     </v-container>
 
-    <v-spacer></v-spacer>
+    <v-spacer v-if="!isPhone" />
+    <!-- On a phone the search needs the room; the tabs below show the session. -->
     <v-btn
-      v-if="sessions.active"
+      v-if="sessions.active && !isPhone"
       size="small"
       variant="tonal"
       color="primary"
@@ -36,7 +38,7 @@
       <span v-if="!isMobile" class="session-title text-truncate">{{ sessionTitle(sessions.active) }}</span>
     </v-btn>
     <AppToggleBtn
-      class="mx-2 mx-sm-4"
+      class="mx-0 mx-sm-4"
       :btnText="t('السور')"
       :btnVariant="indexDrawerState ? 'tonal' : 'text'"
       :isActive="indexDrawerState"
@@ -101,6 +103,8 @@ const isMobile = computed(() => {
   return display.smAndDown.value
 })
 
+const isPhone = computed(() => display.xs.value)
+
 // Desktop: always open as a slim rail that expands on hover.
 // Mobile: hidden until the hamburger opens it.
 watch(isMobile, (mobile) => (drawer.value = !mobile), { immediate: true })
@@ -128,6 +132,13 @@ const navigationItems = [
     label: t("ترتيل"),
   },
   {
+    name: "bawabat",
+    route: "/bawabat",
+    icon: "mdi-door",
+    activeIcon: "mdi-door-open",
+    label: t("بوابات"),
+  },
+  {
     name: "sessions",
     route: "/sessions",
     icon: "mdi-bookmark-multiple-outline",
@@ -143,6 +154,8 @@ const navigationItems = [
   },
   {
     name: "word-value",
+    // The tools for numbers and sounds, apart from reading and study.
+    startsGroup: true,
     route: "/word-value",
     icon: "mdi-numeric",
     activeIcon: "mdi-numeric",
@@ -173,6 +186,12 @@ const navigationItems = [
 </script>
 
 <style scoped>
+.brand-title {
+  flex-shrink: 0;
+}
+.brand-title :deep(.v-toolbar-title__placeholder) {
+  overflow: visible;
+}
 .session-title {
   max-width: 140px;
 }

@@ -99,12 +99,12 @@ const handleSelectedVerse = (verse) => {
 
 <style scoped>
 .tarteel-board-overflow {
-  height: calc(100vh - 270px - var(--session-tabs, 0px));
+  height: calc(100dvh - var(--v-layout-top) - 206px);
   overflow: auto;
 }
 /* Without the meaning card (94px) the verse list gets that space back */
 .tarteel-board-overflow-full {
-  height: calc(100vh - 176px - var(--session-tabs, 0px));
+  height: calc(100dvh - var(--v-layout-top) - 112px);
   overflow: auto;
 }
 .fixed-height {

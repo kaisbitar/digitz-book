@@ -2,7 +2,7 @@
   <!-- mousedown.prevent keeps focus in the search box while clicking a row -->
   <v-card variant="flat" class="border rounded-lg" @mousedown.prevent>
     <v-card-title class="d-flex align-center text-subtitle-1">
-      <v-icon icon="mdi-history" size="20" class="ml-2" />
+      <v-icon icon="mdi-history" size="20" class="me-2" />
       {{ t('عمليات البحث') }}
     </v-card-title>
     <v-divider />
@@ -17,12 +17,13 @@
       >
         <template #append>
           <v-chip size="x-small" class="ml-2">
-            {{ item.results?.length || 0 }}
+            {{ item.results?.length ?? item.resultCount ?? 0 }}
           </v-chip>
           <v-btn
             variant="text"
             icon="mdi-close"
-            size="x-small"
+            size="small"
+            :aria-label="t('احذف')"
             @click.stop="emit('remove', item)"
           />
         </template>

@@ -5,7 +5,12 @@ export const lettersPercentLabel = (val, opts) => {
   return `${((val / total) * 100).toFixed(1)}%`
 }
 
+// 28 percentages do not fit beside each other on a phone. The bars and the letters
+// do; a tap shows the number.
+const isNarrow = () => window.innerWidth < 700
+
 export const lettersOptions = () => {
+  const narrow = isNarrow()
   return {
     chart: {
       type: "bar",
@@ -54,7 +59,7 @@ export const lettersOptions = () => {
       },
     },
     dataLabels: {
-      enabled: true,
+      enabled: !narrow,
       offsetY: -25,
       formatter: lettersPercentLabel,
       background: {
@@ -68,7 +73,7 @@ export const lettersOptions = () => {
       },
       style: {
         fontSize: "16px",
-        fontFamily: '"Tajawal", sans-serif !important',
+        fontFamily: "Almarai, sans-serif",
       },
     },
     theme: {
@@ -86,9 +91,9 @@ export const lettersOptions = () => {
       labels: {
         show: true,
         style: {
-          fontSize: "16px",
-          fontFamily: '"Tajawal", sans-serif !important',
-          fontWeight: "bold",
+          fontSize: narrow ? "10px" : "16px",
+          fontFamily: "Almarai, sans-serif",
+          fontWeight: narrow ? "normal" : "bold",
         },
       },
       axisTicks: {
@@ -104,7 +109,7 @@ export const lettersOptions = () => {
         offsetY: 0,
         style: {
           fontSize: "18px",
-          fontFamily: '"Tajawal", sans-serif !important',
+          fontFamily: "Almarai, sans-serif",
         },
       },
       min: 50,

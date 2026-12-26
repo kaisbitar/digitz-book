@@ -8,6 +8,8 @@
     "check:quran": "node scripts/check-quran-text.mjs",
     "test:sessions": "node scripts/test-sessions.mjs",
     "check:contexts": "node scripts/check-contexts.mjs",
+    "check:gates": "node scripts/check-gates.mjs",
+    "check:search": "node scripts/check-search.mjs",
     "lint": "eslint . --fix --ignore-path .gitignore"
   },
   "dependencies": {

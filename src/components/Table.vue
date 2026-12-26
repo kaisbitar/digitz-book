@@ -31,6 +31,8 @@ import { t } from "@/i18n"
 import { ref, watch, onMounted, nextTick, onUnmounted, computed } from "vue"
 import { useInputFiltering } from "@/mixins/inputFiltering"
 import { createArabicPattern } from "@/utils/arabicUtils"
+import { holds, placeOf } from "@/utils/looseText"
+import { nearWords } from "@/utils/nearWords"
 
 interface TableItem {
   [key: string]: any
@@ -76,6 +78,20 @@ const hideBorder = (item: TableItem) => {
 const filteredTableData = computed(() => {
   if (!search.value || !search.value.trim()) {
     return props.tableData
+  }
+
+  // The list of suras: by number, or by name in any spelling.
+  if (props.isIndexItem) {
+    const typed = search.value.trim()
+    if (/^[\d٠-٩]+$/.test(typed)) {
+      const number = placeOf(`سورة ${typed}`, props.tableData)?.sura
+      return props.tableData.filter((item) => Number(item.suraNumber) === number)
+    }
+    const isWanted = holds(typed.replace(/^سور[ةه]\s+/, ""))
+    const found = props.tableData.filter((item) => isWanted(item.suraName))
+    if (found.length) return found
+    const names = nearWords(typed, props.tableData.map((item) => [item.suraName, 1])).words
+    return names.map((name) => props.tableData.find((item) => item.suraName === name))
   }
 
   const pattern = createArabicPattern(search.value)

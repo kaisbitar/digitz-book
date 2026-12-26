@@ -1,5 +1,5 @@
 <template>
-  <v-container>
+  <v-container class="page-scroll">
     <v-card>
       <AnalysisHeader
         :analysis-type="analysisType"
@@ -12,7 +12,6 @@
           :items="tableData"
           hover
           class="elevation-1"
-          :height="560"
         >
           <template v-slot:item.verseText="{ item }">
             <VerseTextDisplay :item="item" />
@@ -46,6 +45,7 @@ const showDivisibilityColumns = computed(() =>
 
 const getHeaders = computed(() => {
   const baseHeaders = [
+    { title: t("السورة"), align: "center", key: "suraName", sortable: false },
     {
       title: t("رقم الآية"),
       align: "center",
@@ -89,6 +89,7 @@ const tableData = computed(() => {
     .flatMap((verse) =>
       verse.patterns.map((pattern) => ({
         verseIndex: verse.verseIndex,
+        suraName: (verse.fileName || "").replace(/[0-9]/g, ""),
         words: verse.verseText.split(" "),
         firstIndices: pattern.firstIndices,
         secondIndices: pattern.secondIndices,
