@@ -1,36 +1,39 @@
 <template>
-  <v-card class="px-4 sura-board-overflow" variant="plain">
-    <v-card-text v-if="verse" class="freq-text">
+  <v-card ref="card" class="px-4 sura-board-overflow bg-background" elevation="0">
+    <v-card-text v-if="verse" ref="text" class="px-0 pb-1">
+      <!-- The chosen verse, and the way to it. -->
       <div
         class="freq-verse selected-verse"
+        role="button"
+        tabindex="0"
+        :title="t('فتح الآية')"
+        @click="openVerse()"
+        @keydown.enter.stop="openVerse()"
         dir="rtl"
         lang="ar"
-        v-html="highlight(verse.verseText, verse.tarteel)"
+        v-html="matcher.mark(verse.verseText || '')"
       ></div>
       <div class="text-caption text-medium-emphasis mt-1">
-        {{ t('آية') }} {{ verse.verseIndex }} · {{ t('مصحف') }} {{ verse.verseNumberToQuran }} ·
-        {{ wordCount }} {{ t('كلمة') }} · {{ letterCount }} {{ t('حرف') }}
+        {{ t('آية') }} {{ verse.verseIndex }} · {{ t('الآية {n} من القرآن', { n: verse.verseNumberToQuran }) }} ·
+        {{ counted(wordCount, 'word') }} · {{ counted(letterCount, 'letter') }}
       </div>
     </v-card-text>
 
-    <Chart
-      v-if="pointCount"
-      :series="rtlFreqSeries"
-      :options="chartOptions"
-      :height="height"
-      @click="handleClick"
-    />
+    <div v-if="pointCount && height" @click="chooseAt" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
+      <!-- Made anew for another height: resized while it is drawing, it stays empty. -->
+      <Chart :key="height" :series="rtlFreqSeries" :options="chartOptions" :height="height" />
+    </div>
   </v-card>
 </template>
 
 <script setup>
 import { t } from "@/i18n"
+import { counted } from "@/utils/counted"
 import { useTheme } from "vuetify"
 import { useStore } from "@/stores/appStore"
 import getChartOptions from "@/assets/frequecyOptions"
-import { useInputFiltering } from "@/mixins/inputFiltering"
 import { useCounting } from "@/mixins/counting"
-import { createArabicPattern } from "@/utils/arabicUtils"
+import { matcherOf } from "@/utils/arabicUtils"
 import { rtlIndex, rtlSeries } from "@/utils/chartRtl"
 import { suraTitle } from "@/utils/suraUtils"
 
@@ -84,12 +87,14 @@ const placeLine = (event, root) => {
 const chartPoints = (chart, root) => {
   const markers = [...(root?.querySelectorAll(".apexcharts-series-markers-wrap .apexcharts-marker") || [])]
   if (markers.length) {
-    return markers.map((marker) => ({
+    return markers.map((marker, at) => ({
+      at: Number(marker.getAttribute("rel") ?? at),
       x: Number(marker.getAttribute("cx")),
       y: Number(marker.getAttribute("cy")),
     }))
   }
-  return (chart?.w?.globals?.pointsArray?.[0] || []).map((point) => ({
+  return (chart?.w?.globals?.pointsArray?.[0] || []).map((point, at) => ({
+    at,
     x: point[0],
     y: point[1],
   }))
@@ -134,12 +139,18 @@ const placeHoverMarker = (event, chart) => {
   host.appendChild(marker)
 }
 
-const { highlight } = useInputFiltering()
 const { countVerseWords, countVerseLetters } = useCounting()
 const props = defineProps({
   chartFreqSeries: Array,
   verses: Array,
 })
+
+const emit = defineEmits(["verseSelected"])
+// From the list: a verse of the whole Quran knows its sura there.
+const openVerse = () => {
+  const item = props.verses[Number(target.value.verseIndex) - 1]
+  if (item) emit("verseSelected", item)
+}
 
 const store = useStore()
 const theme = useTheme()
@@ -170,14 +181,11 @@ const selectedPoint = computed(() => {
   if (!length || !verseIndex) return -1
   return verseIndex - 1
 })
+const matcher = computed(() => matcherOf(target.value?.tarteel, props.verses))
 const matchPoints = computed(() => {
-  const word = target.value?.tarteel?.trim()
-  const verses = props.verses
-  if (!word || !verses?.length) return []
-  const regex = createArabicPattern(word)
   const points = []
-  verses.forEach((item, index) => {
-    if (regex.test(item.verseText)) points.push(store.isWholeQuran ? suraOf(item) : index)
+  props.verses?.forEach((item, index) => {
+    if (matcher.value.test(item.verseText)) points.push(store.isWholeQuran ? suraOf(item) : index)
   })
   return [...new Set(points)]
 })
@@ -189,7 +197,10 @@ const chartOptions = computed(() => {
   const labelColor = theme.themes.value.light.colors.surface
 
   options.chart.events = {
-    mounted: raiseMarker,
+    mounted: (chart) => {
+      shownChart = chart
+      raiseMarker(chart)
+    },
     updated: raiseMarker,
     animationEnd: raiseMarker,
     mouseMove: (event, chart) => {
@@ -208,6 +219,8 @@ const chartOptions = computed(() => {
 
   options.tooltip = {
     ...options.tooltip,
+    // By touch the chosen verse stands above already, and the box would cover the curve.
+    enabled: window.matchMedia("(hover: hover)").matches,
     intersect: false,
     followCursor: true,
     custom: ({ dataPointIndex }) => {
@@ -224,7 +237,7 @@ const chartOptions = computed(() => {
       }
       const next = verses[verseIndex]
       if (!next?.verseText) return ""
-      const text = highlight(next.verseText, target.value?.tarteel) || next.verseText
+      const text = matcher.value.mark(next.verseText)
       const words = countVerseWords(next.verseText)
       const letters = countVerseLetters(next.verseText)
       const selected = verseIndex === point ? " selected-verse" : ""
@@ -235,9 +248,7 @@ const chartOptions = computed(() => {
     },
   }
 
-  if (store.isWholeQuran) {
-    options.xaxis.title = { ...options.xaxis.title, text: t("عدد كلمات كل سورة") }
-  }
+  options.xaxis.title = { ...options.xaxis.title, text: store.isWholeQuran ? t("عدد كلمات كل سورة") : t("عدد كلمات كل آية") }
   options.chart.offsetY = 0
   options.grid.padding = {
     ...options.grid.padding,
@@ -314,7 +325,36 @@ const chartOptions = computed(() => {
   }
   return options
 })
-const height = computed(() => Math.max(220, window.innerHeight - (window.innerWidth <= 600 ? 380 : 240)))
+// The chart takes what the verse leaves of the page.
+const card = ref(null)
+const text = ref(null)
+// 0 until it is measured: a chart that is resized while it is being made stays empty.
+const height = ref(0)
+let sizes = null
+const measure = () => {
+  const room = (card.value?.$el.clientHeight || 0) - (text.value?.$el.offsetHeight || 0) - 24
+  if (room > 0 && Math.abs(room - height.value) > 8) height.value = Math.max(200, room)
+}
+onMounted(() => {
+  sizes = new ResizeObserver(() => requestAnimationFrame(measure))
+  for (const part of [card.value?.$el, text.value?.$el]) if (part) sizes.observe(part)
+})
+onUnmounted(() => sizes?.disconnect())
+
+// The point nearest to the pointer is meant. A finger on the curve is no click everywhere.
+let shownChart = null
+let touched = null
+const onTouchStart = ({ touches }) => (touched = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY } : null)
+const onTouchEnd = ({ changedTouches }) => {
+  const from = touched
+  touched = null
+  const [{ clientX, clientY }] = changedTouches
+  if (from && Math.hypot(clientX - from.x, clientY - from.y) <= 10) chooseAt({ clientX })
+}
+const chooseAt = ({ clientX }) => {
+  const point = shownChart && nearestPoint({ clientX }, shownChart)
+  if (point) handleClick(point.at)
+}
 
 const handleClick = (dataPointIndex) => {
   const verseIndex = rtlIndex(dataPointIndex, pointCount.value)
@@ -326,19 +366,10 @@ const handleClick = (dataPointIndex) => {
 </script>
 
 <style scoped>
-.freq-text {
-  position: absolute;
-}
-
-/* No room for the verse on top of the curve. */
-@media (max-width: 600px), (max-height: 480px) {
-  .freq-text {
-    position: static;
-    padding: 0;
-  }
-}
-
 .freq-verse {
+  max-height: 26dvh;
+  overflow-y: auto;
+  cursor: pointer;
   font-size: 1.2rem;
   line-height: 1.8;
 }
@@ -354,6 +385,13 @@ const handleClick = (dataPointIndex) => {
   border-radius: 4px;
   padding: 8px 12px;
   max-width: 320px;
+}
+
+:deep(.freq-tip > div:first-child) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
 }
 
 :deep(.freq-tip-stats) {

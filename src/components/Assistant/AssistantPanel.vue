@@ -7,7 +7,7 @@
     <LoginNotice>{{ t("المساعد متاح بعد تسجيل الدخول.") }}</LoginNotice>
   </div>
   <div v-else class="assistant d-flex flex-column h-100">
-    <div ref="scroller" class="flex-grow-1 overflow-y-auto pa-3 d-flex flex-column ga-3">
+    <div ref="scroller" class="conversation flex-grow-1 overflow-y-auto pa-3 d-flex flex-column ga-3">
       <v-alert
         v-if="store.connected === false"
         type="info"
@@ -22,7 +22,7 @@
         <div v-if="message.role === 'user'" class="question align-self-start" dir="auto">
           {{ message.content }}
         </div>
-        <div v-else class="flex-shrink-0">
+        <div v-else class="flex-shrink-0" :style="i === store.messages.length - 1 ? { minHeight: `${room}px` } : undefined">
           <AssistantAnswer
             v-if="message.content"
             :content="message.content"
@@ -52,6 +52,10 @@
           >
             {{ t("أعد المحاولة") }}
           </v-btn>
+          <div v-if="store.loading && i === store.messages.length - 1" class="d-flex align-center ga-2 text-body-2 text-medium-emphasis mt-1">
+            <v-progress-circular indeterminate size="16" width="2" />
+            {{ progress }}
+          </div>
         </div>
       </template>
 
@@ -67,15 +71,8 @@
         {{ t("أعد المحاولة") }}
       </v-btn>
 
-      <div
-        class="d-flex align-center ga-2 text-body-2 text-medium-emphasis"
-        role="status"
-      >
-        <template v-if="store.loading">
-          <v-progress-circular indeterminate size="16" width="2" />
-          {{ progress }}
-        </template>
-      </div>
+      <!-- Always there, so that a screen reader hears the change. -->
+      <div class="d-sr-only" role="status">{{ store.loading ? progress : "" }}</div>
 
       <template v-if="!store.messages.length">
         <div class="text-body-2 text-medium-emphasis">
@@ -94,8 +91,15 @@
       </template>
     </div>
 
+    <div v-if="store.putAside" class="d-flex align-center ga-2 px-3 text-body-2">
+      {{ t("بدأتَ محادثة جديدة.") }}
+      <v-btn size="small" variant="tonal" @click="store.bringBack()">{{ t("أعد السابقة") }}</v-btn>
+    </div>
+    <div v-if="store.waiting" class="px-3 text-body-2 text-medium-emphasis" aria-live="polite">
+      {{ t("يُرسَل بعد هذا الجواب:") }} <bdi>{{ store.waiting }}</bdi>
+    </div>
     <div v-if="store.messages.length" class="d-flex justify-end px-2">
-      <v-btn size="small" variant="text" prepend-icon="mdi-plus" @click="store.load()">
+      <v-btn size="small" variant="text" prepend-icon="mdi-plus" @click="store.startAnew()">
         {{ t("محادثة جديدة") }}
       </v-btn>
     </div>
@@ -110,9 +114,10 @@
       rows="1"
       max-rows="4"
       auto-grow
-      :maxlength="MAX_QUESTION"
+      :counter="isLong ? MAX_QUESTION : false"
+      :error-messages="draft.length > MAX_QUESTION ? t('السؤال أطول من المسموح.') : ''"
       :dir="draft ? 'auto' : undefined"
-      hide-details
+      :hide-details="!isLong"
       @keydown.enter.exact="onEnter"
     >
       <template #append-inner>
@@ -129,7 +134,7 @@
           icon="mdi-send"
           size="x-small"
           variant="text"
-          :disabled="!draft.trim() || store.connected === false"
+          :disabled="!canSend || store.connected === false"
           :aria-label="t('إرسال')"
           @click="send(draft)"
         />
@@ -140,14 +145,13 @@
 
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from "vue"
+import { useReturn } from "@/hooks/useWayBack"
 import { t } from "@/i18n"
+import { MAX_QUESTION } from "@/utils/questions"
 import { useAssistantStore } from "@/stores/assistantStore"
 import { useAuthStore } from "@/stores/authStore"
 import LoginNotice from "@/components/Auth/LoginNotice.vue"
 import AssistantAnswer from "@/components/Assistant/AssistantAnswer.vue"
-
-// The server's default limit (AI_MAX_QUESTION_CHARS).
-const MAX_QUESTION = 1000
 
 // The word the reader is looking at, when the panel sits beside search results.
 const props = defineProps({ word: { type: String, default: "" } })
@@ -155,6 +159,9 @@ const props = defineProps({ word: { type: String, default: "" } })
 const store = useAssistantStore()
 const auth = useAuthStore()
 const draft = ref("")
+// The count shows only when it matters.
+const isLong = computed(() => draft.value.length > MAX_QUESTION * 0.8)
+const canSend = computed(() => !!draft.value.trim() && draft.value.length <= MAX_QUESTION)
 const scroller = ref(null)
 
 const examples = computed(() => [
@@ -177,6 +184,7 @@ const progress = computed(() => PROGRESS[store.tool] || t("يكتب…"))
 const ERRORS = {
   not_connected: t("المساعد غير متصل بعد."),
   unreachable: t("تعذّر الوصول إلى الخادم. تحقّق من اتصالك."),
+  server: t("في الخادم خللٌ الآن. حاول لاحقًا."),
   rate_limited: t("بلغتَ حدّ الأسئلة الآن. حاول لاحقًا."),
   too_long: t("السؤال أطول من المسموح."),
   timeout: t("تأخّر الجواب كثيرًا."),
@@ -185,7 +193,7 @@ const ERRORS = {
 const errorText = (code) => ERRORS[code] || t("تعذّر الحصول على جواب من مزوّد الخدمة.")
 
 const send = (value) => {
-  if (!String(value).trim() || store.loading) return
+  if (!String(value).trim() || String(value).length > MAX_QUESTION || store.waiting) return
   draft.value = ""
   store.ask(value)
 }
@@ -197,16 +205,26 @@ const onEnter = (event) => {
   send(draft.value)
 }
 
-// Show the newest question; the reader scrolls through the answer themselves.
+// The newest question goes to the top, and the answer grows under it in sight; the
+// reader scrolls on themselves. `room` is the space left there for the answer.
+const room = ref(0)
+const LINE = 40
 watch(
   () => store.messages.length,
-  async () => {
+  async (now, before) => {
+    if (now < before) room.value = 0
     await nextTick()
-    const questions = scroller.value?.querySelectorAll(".question")
-    questions?.[questions.length - 1]?.scrollIntoView({ block: "nearest" })
+    const box = scroller.value
+    const question = [...(box?.querySelectorAll(".question") || [])].at(-1)
+    if (!question) return
+    if (before) room.value = Math.max(0, box.clientHeight - question.offsetHeight - LINE)
+    await nextTick()
+    box.scrollTo({ top: question.offsetTop - box.offsetTop - 8, behavior: before ? "smooth" : "auto" })
   },
 )
 
+// From a verse of the answer back to the answer.
+useReturn("assistant", { scroll: [".conversation"], state: { draft } })
 onMounted(store.checkConnection)
 </script>
 

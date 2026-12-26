@@ -1,7 +1,7 @@
 <template>
   <v-card variant="outlined" class="pill-group verses-tile d-flex flex-column">
     <v-card-title class="d-flex align-center flex-wrap ga-2 text-medium-emphasis text-subtitle-1 text-wrap">
-      {{ title || t("آيات {word} ({n})", { word, n: verseCount }) }}
+      {{ title || t("آيات {word} ({n})", { word: name || word, n: verseCount }) }}
       <v-spacer />
       <slot name="actions" />
       <AppNumbersToggle />
@@ -64,6 +64,8 @@ const props = defineProps({
     type: Number,
     default: 0,
   },
+  // The word as the text writes it.
+  name: { type: String, default: "" },
   // In place of "verses of {word}".
   title: { type: String, default: "" },
   // Mark these words instead of the text above.
@@ -136,6 +138,12 @@ watch(
     userScrolled = false
     alignedTo.value = ""
     retries = 0
+    // Another list begins at its first verse, or at the verse the reader was at.
+    if (overflow.value?.scrollTop) {
+      locking = true
+      overflow.value.scrollTop = 0
+      requestAnimationFrame(() => (locking = false))
+    }
     scrollToActive()
   },
 )

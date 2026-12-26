@@ -8,7 +8,7 @@ import {
 } from "@/utils/wordFilter/regexGenerators"
 import { nearWords, spelledPlainly } from "@/utils/nearWords"
 import { kindOf, rootOf, rootOfTyped } from "@/utils/roots"
-import { FRONT, nearestForm, withoutMarks } from "@/utils/searchText"
+import { endingOf, FRONT, nearestForm, withoutMarks } from "@/utils/searchText"
 
 // Vowels only: the small alef stays, as in the Quran spelling.
 export const withoutVowels = (word) => String(word || "").replace(/[\u064B-\u0652]/g, "")
@@ -37,6 +37,23 @@ export const wordIndex = (verses) => {
 
 const sameLetters = (a, b) => spelledPlainly(a) === spelledPlainly(b)
 
+const isTyped = (word, typed) => sameLetters(word, typed) && endingOf(word) === endingOf(typed)
+// The results are listed without the small alef: الصلوة. In its verse the word has it,
+// and only so is it the typed الصلاة.
+const inVerse = ({ word, verses }) => {
+  const bare = (text) => withoutVowels(text).replace(/\u0670/g, "")
+  return withoutVowels(verses[0]?.verseText.split(/\s+/).find((other) => bare(other) === bare(word)) || word)
+}
+
+// The form that opens stands first in the list, and the typed word is told apart from
+// what only counts as the same (رحمت for رحمة).
+const openedFirst = (results, typed) => {
+  for (const item of results) if (item.group === "exact") item.typed = isTyped(inVerse(item), typed)
+  const at = nearestForm(results, typed)
+  if (at <= 0 || results[at].group !== "exact") return results
+  return [results[at], ...results.filter((_, i) => i !== at)]
+}
+
 const MOST_NEAR = 24
 
 // One word: { results, root, near }. `near` is null when the word itself stands in
@@ -44,28 +61,47 @@ const MOST_NEAR = 24
 // results these are, `words` are others the reader may have meant.
 export const searchWord = (typed, verses, { withVowels = false } = {}) => {
   const { plain, words } = wordIndex(verses)
-  const run = (word) => {
-    const root = word.length >= 2 ? rootOfTyped(word, words) : null
+  const run = (word, ofRoot) => {
+    const root = ofRoot ?? (word.length >= 2 ? rootOfTyped(word, words) : null)
     const term = withVowels ? withoutVowels(word) : word
     const { results } = filterWords(term, verses, root, { removeTashkeel: !withVowels })
-    return { results, root }
+    return { results: openedFirst(results, word), root }
   }
 
-  const found = run(typed)
+  const bareLetters = (word) => withoutMarks(word).replace(/\u0670/g, "")
+  // ألم looks like the root of أليم, but stands in the text as أَلَمْ, under another root:
+  // the word itself comes first.
+  const runMeant = () => {
+    const found = run(typed)
+    const own = bareLetters(typed)
+    const isOwn = ({ word }) => bareLetters(word) === own
+    if (own.length < 2 || found.results.some((item) => item.group !== "other" && isOwn(item))) return found
+    // The root stands more often than the word that only looks like it: يسر is meant.
+    const ofRoot = found.results.filter(({ group }) => group !== "other").flatMap(({ verses: at }) => at)
+    const alike = found.results.find(isOwn)
+    if (alike && alike.verses.length <= new Set(ofRoot.map((verse) => verse.verseNumberToQuran)).size) return found
+    const inText = words.find((word) => bareLetters(word) === own && rootOf(word))
+    const other = inText && run(typed, rootOf(inText))
+    return other?.results.some(({ word }) => bareLetters(word) === own) ? other : found
+  }
+
+  const found = runMeant()
   if (found.results.some(({ group }) => group === "exact")) return { ...found, near: null }
 
   // والقلم for قلم: the word, with something in front of it.
   if (nearestForm(found.results, typed) >= 0) return { ...found, near: null }
 
   // أَلَمْ for الم: it stands there with these letters, only under another root.
-  const letters = withoutMarks(typed).replace(/\u0670/g, "")
-  const stands = ({ word }) => withoutMarks(word).replace(/\u0670/g, "") === letters
+  const letters = bareLetters(typed)
+  const stands = ({ word }) => bareLetters(word) === letters
   if (found.results.some(stands)) return { ...found, near: null }
 
   const near = nearWords(typed, plain, MOST_NEAR)
   if (!found.results.length && near.sure) {
     const [shown, ...others] = near.words
-    return { ...run(shown.replace(/\u0670/g, "")), near: { typed, shown, words: others } }
+    // الموءدة is how the text writes الموءودة: the same word, nothing to explain.
+    const isSame = sameLetters(shown, typed)
+    return { ...run(shown.replace(/\u0670/g, "")), near: isSame ? null : { typed, shown, words: others } }
   }
   // The word may be part of others, or share only a root with them.
   const listed = (word) => found.results.slice(0, 60).some((item) => sameLetters(item.word, word))

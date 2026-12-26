@@ -2,7 +2,8 @@
   <v-app-bar :elevation="0" density="comfortable" location="top">
     <v-app-bar-nav-icon
       :aria-label="t('القائمة')"
-      @click="drawer = !drawer"
+      :aria-expanded="isMobile ? drawer : isPinned"
+      @click="toggleMenu"
       :class="isPhone ? undefined : 'me-2'"
     />
     <AppBack />
@@ -36,9 +37,10 @@
       to="/sessions"
     >
       <v-icon :class="{ 'me-1': !isMobile }">mdi-record-circle-outline</v-icon>
-      <span v-if="!isMobile" class="session-title text-truncate">{{ sessionTitle(sessions.active) }}</span>
+      <span v-if="!isMobile" class="session-title text-truncate">{{ sessionTitle(sessions.active, 1) }}</span>
     </v-btn>
     <AppToggleBtn
+      id="suras-toggle"
       class="mx-0 mx-sm-4"
       :btnText="t('السور')"
       :btnVariant="indexDrawerState ? 'tonal' : 'text'"
@@ -46,6 +48,7 @@
       inActiveIcon="mdi-book-open-outline"
       activeIcon="mdi-book-open"
       size="default"
+      :aria-expanded="indexDrawerState"
       @toggle="toggleIndexDrawer"
     />
     <!-- On a phone it stands in the menu: the search needs the room. -->
@@ -58,23 +61,26 @@
 
   <AppNavDrawer
     v-model="drawer"
-    :rail="!isMobile"
+    :rail="!isMobile && !isPinned"
     :permanent="!isMobile"
-    :location="isEnglish ? 'left' : 'right'"
+    location="start"
     :temporary="isMobile"
     :navigationItems="navigationItems"
     :activeRoute="activeRoute"
-    :expand-on-hover="!isMobile"
+    :expand-on-hover="!isMobile && !isPinned && canHover"
     :withAccount="isPhone"
+    :inert="isMobile && !drawer"
     @navigateTo="handleNavigation"
+    @widen="pin(true)"
   />
 </template>
 
 <script setup>
-import { isEnglish, t } from "@/i18n"
+import { t } from "@/i18n"
 import { ref, computed, watch } from "vue"
 import { useRouter } from "vue-router"
 import { useDisplay } from "vuetify"
+import { useBackCloses } from "@/hooks/useWayBack"
 import { useStore } from "@/stores/appStore"
 import { useSessionStore } from "@/stores/sessionStore"
 import { sessionTitle } from "@/stores/sessionStore"
@@ -89,13 +95,23 @@ const activeRoute = computed(() => router.currentRoute.value.name)
 
 const drawer = ref(false)
 
-const handleNavigation = (route) => {
-  router.push(route)
-  if (isMobile.value) drawer.value = false
-}
-
 const store = useStore()
 const sessions = useSessionStore()
+
+// On a wide screen the menu is a slim bar of icons. Hovering shows the names; the three
+// lines keep them open. A touch screen has no hovering: there it closes after a choice.
+const canHover = window.matchMedia("(hover: hover)").matches
+const isPinned = computed(() => !!store.userPreferences.menuOpen)
+const pin = (menuOpen) => store.updatePreferences({ menuOpen })
+const toggleMenu = () => (isMobile.value ? (drawer.value = !drawer.value) : pin(!isPinned.value))
+
+const handleNavigation = (route) => {
+  // Already in the text: the same page again would only be a step that Back has to undo.
+  const { name, query } = router.currentRoute.value
+  if (route !== "/sura" || name !== "sura" || query.detail) router.push(route)
+  if (isMobile.value) drawer.value = false
+  else if (!canHover) pin(false)
+}
 
 const indexDrawerState = computed(() => store.getIndexDrawer)
 
@@ -112,6 +128,10 @@ const isPhone = computed(() => display.xs.value)
 // Desktop: always open as a slim rail that expands on hover.
 // Mobile: hidden until the hamburger opens it.
 watch(isMobile, (mobile) => (drawer.value = !mobile), { immediate: true })
+useBackCloses(() => isMobile.value && drawer.value, () => (drawer.value = false))
+// One panel over the page is enough.
+watch(drawer, (isOpen) => isOpen && isMobile.value && store.setIndexDrawer(false))
+watch(indexDrawerState, (isOpen) => isOpen && isMobile.value && (drawer.value = false))
 
 const navigationItems = [
   {
@@ -141,6 +161,13 @@ const navigationItems = [
     icon: "mdi-door",
     activeIcon: "mdi-door-open",
     label: t("بوابات"),
+  },
+  {
+    name: "ask",
+    route: "/ask",
+    icon: "mdi-creation-outline",
+    activeIcon: "mdi-creation",
+    label: t("المساعد"),
   },
   {
     name: "sessions",

@@ -73,6 +73,6 @@ const getVerseSegments = (item) => {
     })
   }
 
-  return segments
+  return segments.filter(({ words }) => words.length)
 }
 </script>

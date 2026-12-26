@@ -6,7 +6,7 @@
       <v-list-item prepend-icon="mdi-account-circle">
         <bdi class="text-body-2">{{ auth.email }}</bdi>
       </v-list-item>
-      <v-list-item prepend-icon="mdi-logout" :title="t('تسجيل الخروج')" @click="auth.signOut()" />
+      <v-list-item prepend-icon="mdi-logout" :title="t('تسجيل الخروج')" @click="leave" />
     </template>
   </template>
   <v-btn
@@ -34,7 +34,7 @@
         <bdi>{{ auth.email }}</bdi>
       </v-list-item>
       <v-divider />
-      <v-list-item prepend-icon="mdi-logout" :title="t('تسجيل الخروج')" @click="auth.signOut()" />
+      <v-list-item prepend-icon="mdi-logout" :title="t('تسجيل الخروج')" @click="leave" />
     </v-list>
   </v-menu>
 </template>
@@ -43,11 +43,17 @@
 import { computed } from "vue"
 import { useRoute } from "vue-router"
 import { t } from "@/i18n"
+import { useStore } from "@/stores/appStore"
 import { useAuthStore } from "@/stores/authStore"
 
 defineProps({ asList: { type: Boolean, default: false } })
 
 const auth = useAuthStore()
 const route = useRoute()
+const store = useStore()
+const leave = () => {
+  auth.signOut()
+  store.notice = t("سُجّل خروجك. ملاحظاتك محفوظة في هذا المتصفح.")
+}
 const login = computed(() => ({ name: "Login", query: { redirect: route.fullPath } }))
 </script>

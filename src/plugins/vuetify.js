@@ -15,6 +15,8 @@ import { locale } from "@/i18n"
 
 // https://vuetifyjs.com/en/introduction/why-vuetify/#feature-guides
 export default createVuetify({
+  // White on almost black, in the light and in the dark theme.
+  defaults: { VSnackbar: { color: "grey-darken-4" } },
   icons: {
     defaultSet: "mdi",
   },
@@ -37,7 +39,7 @@ export default createVuetify({
           "secondary-highlight": "#90EE90", // Light green
           "on-highlight": "#060603",
           "active-row": "#e4e4e4",
-          "count-key-item": "#878787",
+          "count-key-item": "#6B6B6B", // Dark enough to read, also as a number in white
           "verse-count": "#3F51B5D9", // Deeper indigo with 85% opacity
           "word-count": "#4CAF5096", // Deeper green with 85% opacity
           "letter-count": "#FF9800D9", // Deeper amber with 85% opacity
@@ -58,7 +60,8 @@ export default createVuetify({
           "on-match": "#060603",
           "secondary-highlight": "#2F4F4F", // Dark slate gray
           "active-row": "#2f2f2f",
-          "count-key-item": "#919191",
+          "count-key-item": "#A3A3A3",
+          "on-count-key-item": "#060603",
           "verse-count": "#3f2f6b", // Brighter purple with 85% opacity
           "word-count": "#185031", // Brighter green with 85% opacity
           "letter-count": "#FFAB00D9", // Brighter amber with 85% opacity
@@ -117,7 +120,11 @@ export default createVuetify({
   locale: {
     locale,
     fallback: "ar",
-    messages: { ar, en },
+    messages: {
+      // Two names that Vuetify has only in English.
+      ar: { ...ar, open: "افتح", close: "أغلق", input: { ...ar.input, clear: "امسح {0}" } },
+      en,
+    },
     rtl: { ar: true, en: false },
   },
 })

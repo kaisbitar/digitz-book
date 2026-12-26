@@ -4,6 +4,7 @@ import {
   generatePrefixedWordRegex,
   generateWholeWordRegex,
 } from "@/utils/wordFilter/regexGenerators"
+import { fullWord } from "@/utils/writtenForm"
 
 const NOT_A_LETTER = /[^\u0621-\u063A\u0641-\u0652\u0653-\u065F\u0670\u0671\u06D6-\u06DC\u06DF-\u06E8\u06EA-\u06ED\u08D3-\u08FF\s]/g
 
@@ -44,14 +45,41 @@ export const meantForms = (typed) => {
   return patterns
 }
 
+const letters = (word) => withoutMarks(word).replace(/\u0670/g, "")
+
 // Which of the found forms to open for a typed word: the same one, or the nearest,
 // والعصر for العصر and بقرة for البقرة. -1 when none is near.
 export const nearestForm = (results, typed) => {
-  const same = results.findIndex((item) => item.group === "exact" || item.word === typed)
-  if (same >= 0) return same
+  // Picked or typed with its vowels: مَن is not مِن.
+  if (/[\u064B-\u0652]/.test(typed)) {
+    const very = results.findIndex(({ word }) => word === typed || fullWord(word) === typed)
+    if (very >= 0) return very
+  }
+  const same = results.flatMap(({ group, word }, at) => (group === "exact" || word === typed ? [at] : []))
+  if (same.length) {
+    // رحمت counts as رحمة too: the one with the letters that were typed comes first,
+    // else the one that stands most often. A final ه is also how ة is typed.
+    const written = /[هة]?$/.exec(letters(typed))[0] === "ه" ? -1 : same.findIndex((at) => letters(results[at].word) === letters(typed))
+    if (written >= 0) return same[written]
+    // The text also writes ة as ت (ابنت عمران); with ه it is another word, his son.
+    const likely = /ة$/.test(letters(typed)) ? same.filter((at) => !/ه$/.test(letters(results[at].word))) : same
+    return (likely.length ? likely : same).reduce((best, at) => (results[at].verses.length > results[best].verses.length ? at : best))
+  }
+  // ألم stands in the text, only not as a form of the root ألم. A root that is not a word
+  // itself opens its own forms, unless the other word is the more frequent: يسر.
+  const own = results.findIndex(({ word }) => letters(word) === letters(typed))
+  if (own >= 0) {
+    const { group, verses } = results[own]
+    const ofRoot = results.filter((item) => item.group !== "other").flatMap((item) => item.verses)
+    if (group !== "other" || verses.length > new Set(ofRoot.map((verse) => verse.verseNumberToQuran)).size) return own
+  }
   let best = -1
   results.forEach(({ near }, at) => {
     if (near && (best < 0 || near < results[best].near)) best = at
   })
   return best
 }
+
+// The letters at the end that a search takes for one another tell words apart:
+// رحمة is not رَحِمَهُ, علي is not على.
+export const endingOf = (word) => /[ةهتىي]?$/.exec(withoutMarks(word).replace(/[\u0670ء]$/, ""))[0]

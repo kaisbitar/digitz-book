@@ -22,8 +22,9 @@
               <!-- Sura Selection -->
               <v-col cols="12" md="6">
                 <v-autocomplete
-                  v-model="selectedSura"
+                  :model-value="selectedSura"
                   :items="suraList"
+                  :custom-filter="(title, typed) => title.startsWith(typed.trim()) || holds(typed)(title)"
                   item-title="name"
                   item-value="number"
                   :label="t('اختر السورة')"
@@ -31,7 +32,7 @@
                   prepend-inner-icon="mdi-book-open-page-variant"
                   dir="rtl"
                   :loading="isLoading"
-                  @update:model-value="loadSuraVerses"
+                  @update:model-value="chooseSura"
                 />
               </v-col>
 
@@ -187,25 +188,29 @@
         <v-card v-if="currentVerseText" class="mb-6" elevation="2" rounded="lg">
           <v-card-title class="pa-4">
             <v-icon start color="primary">mdi-text-box</v-icon>
-            {{ t('نص الآية') }}
+            {{ selectedVerse === 'all' ? t('نص السورة') : t('نص الآية') }}
           </v-card-title>
           <v-divider />
           <v-card-text class="pa-6">
             <div class="text-h5 text-center" dir="rtl" style="line-height: 2.5">
-              <template v-for="(word, index) in currentWords" :key="index">
+              <template v-for="{ word, index } in shownWords" :key="index">
                 <span
                   :class="{
                     'current-word': currentWordIndex === index,
                     'played-word': currentWordIndex > index,
-                    'phrase-end': (index + 1) % phraseLength === 0 && !word.isVerseEnd,
+                    'phrase-end': word.place % phraseLength === 0 && !word.isVerseEnd,
                   }"
                   class="word-span mx-1"
                   @click="playWord(index)"
                 >
-                  {{ word.text }}
-                </span>
-                <span v-if="word.isVerseEnd" class="verse-marker mx-2">۝</span>
+                  {{ word.text }}</span>{{ " " }}<span v-if="word.isVerseEnd" class="verse-marker mx-2">۝</span>
               </template>
+            </div>
+            <!-- A long sura in parts: thousands of words at once stop the page and the sound. -->
+            <div v-if="parts > 1" class="d-flex justify-center align-center ga-2 mt-3">
+              <v-btn size="small" variant="tonal" :disabled="!part" @click="part--">{{ t("السابق") }}</v-btn>
+              <span class="text-body-2">{{ t("{count} من {total}", { count: part + 1, total: parts }) }}</span>
+              <v-btn size="small" variant="tonal" :disabled="part >= parts - 1" @click="part++">{{ t("التالي") }}</v-btn>
             </div>
           </v-card-text>
         </v-card>
@@ -221,16 +226,16 @@
             <!-- Frequency Bars -->
             <div class="frequency-visualizer">
               <div
-                v-for="(word, index) in currentWords"
+                v-for="{ word, index } in shownWords"
                 :key="index"
                 class="frequency-bar-container"
-                :style="{ width: `${100 / currentWords.length}%` }"
+                :style="{ width: `${100 / shownWords.length}%` }"
               >
                 <div
                   class="frequency-bar"
                   :class="{ active: currentWordIndex === index, played: currentWordIndex > index }"
                   :style="{
-                    height: `${Math.min((word.value / maxWordValue) * 100, 100)}%`,
+                    height: `calc((100% - 28px) * ${word.value / maxWordValue})`,
                     backgroundColor: getColorForValue(word.value),
                   }"
                 />
@@ -254,7 +259,7 @@
               </thead>
               <tbody>
                 <tr
-                  v-for="(word, index) in currentWords"
+                  v-for="{ word, index } in shownWords"
                   :key="index"
                   :class="{
                     'bg-primary-lighten': currentWordIndex === index,
@@ -322,10 +327,15 @@
 
 <script setup>
 import { t } from "@/i18n"
-import { ref, computed, onMounted, onUnmounted, watch } from "vue"
+import { shownText } from "@/utils/verseText"
+import { ref, computed, nextTick, onMounted, onUnmounted, watch } from "vue"
+import { holds } from "@/utils/looseText"
+import { useReturn } from "@/hooks/useWayBack"
+import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
 import { calculateValue } from "@/mixins/counting"
 
+const store = useStore()
 const dataStore = useDataStore()
 
 // State
@@ -346,10 +356,13 @@ const phraseLength = ref(3)
 const phrasePause = ref(0.3)
 const versePause = ref(0.8)
 
+const kept = useReturn("sound", {
+  page: "quran-sound",
+  state: { selectedSura, selectedVerse, waveType, scaleType, tempo, volume, baseFrequency, phraseLength, phrasePause, versePause },
+})
+
 // Audio context
 let audioContext = null
-let currentOscillator = null
-let gainNode = null
 let playbackTimeout = null
 
 // Options
@@ -403,41 +416,40 @@ const currentVerseText = computed(() => {
   return suraVerses.value[selectedVerse.value]?.verseText || ""
 })
 
+// Each word as it is written, and beside it its value: that is counted from its letters.
 const currentWords = computed(() => {
-  if (selectedVerse.value === "all" && suraVerses.value.length) {
-    // Process all verses, marking verse endings
-    const words = []
-    suraVerses.value.forEach((verse, verseIdx) => {
-      const cleanText = verse.verseText.replace(
-        /[\u064B-\u0652\u0670\u0656-\u065F\u0610-\u061A\u06D6-\u06ED]/g,
-        ""
-      )
-      const verseWords = cleanText.split(/\s+/).filter(Boolean)
-      verseWords.forEach((word, wordIdx) => {
-        words.push({
-          text: word,
-          value: calculateValue(word),
-          verseIndex: verseIdx + 1,
-          isVerseEnd: wordIdx === verseWords.length - 1,
-        })
-      })
-    })
-    return words
-  }
+  const chosen = selectedVerse.value === "all" ? suraVerses.value : [suraVerses.value[selectedVerse.value]]
+  return chosen.filter(Boolean).flatMap((verse, at) => {
+    const written = shownText(verse).trim().split(/\s+/)
+    const counting = verse.verseText.split(/\s+/).filter(Boolean)
+    const letters = counting.map((word) => word.replace(/[\u064B-\u0652\u0670\u0656-\u065F\u0610-\u061A\u06D6-\u06ED]/g, ""))
+    return letters.map((word, index) => ({
+      text: written[index] || counting[index],
+      letters: word.length,
+      place: index + 1,
+      value: calculateValue(word),
+      verseIndex: selectedVerse.value === "all" ? at + 1 : Number(selectedVerse.value) + 1,
+      isVerseEnd: index === counting.length - 1,
+    }))
+  })
+})
 
-  // Single verse
-  if (!currentVerseText.value) return []
-  const cleanText = currentVerseText.value.replace(
-    /[\u064B-\u0652\u0670\u0656-\u065F\u0610-\u061A\u06D6-\u06ED]/g,
-    ""
-  )
-  const words = cleanText.split(/\s+/).filter(Boolean)
-  return words.map((word, idx) => ({
-    text: word,
-    value: calculateValue(word),
-    verseIndex: selectedVerse.value + 1,
-    isVerseEnd: idx === words.length - 1,
-  }))
+const PART = 300
+const part = ref(0)
+const parts = computed(() => Math.ceil(currentWords.value.length / PART))
+const shownWords = computed(() =>
+  currentWords.value.slice(part.value * PART, (part.value + 1) * PART).map((word, at) => ({ word, index: part.value * PART + at })),
+)
+watch(currentWords, () => (part.value = 0))
+// The page follows the word that sounds.
+watch(currentWordIndex, async (index) => {
+  if (index < 0) return
+  part.value = Math.floor(index / PART)
+  if (!isPlaying.value) return
+  await nextTick()
+  const word = document.querySelector(".quran-sound-page .current-word")
+  const { top = 0, bottom = 0 } = word?.getBoundingClientRect() || {}
+  if (word && (top < 80 || bottom > window.innerHeight - 20)) word.scrollIntoView({ block: "center", behavior: "smooth" })
 })
 
 const maxWordValue = computed(() => {
@@ -467,8 +479,11 @@ const getFrequencyForValue = (value) => {
   const octave = Math.floor(value / scale.length)
   const frequency = baseFrequency.value * scale[degree] * Math.pow(2, octave)
 
-  // Keep frequency in audible range
-  return Math.min(Math.max(frequency, 100), 2000)
+  // Into the audible range by whole octaves: the note stays the same. Cut off at the top,
+  // two thirds of all words would sound alike.
+  let heard = frequency
+  while (heard > 2000) heard /= 2
+  return Math.max(heard, 100)
 }
 
 const getColorForValue = (value) => {
@@ -509,9 +524,16 @@ const playTone = (frequency, duration = 0.5, attack = 0.05, release = 0.1) => {
 const playWord = (index) => {
   if (index < 0 || index >= currentWords.value.length) return
 
+  // While the sura sounds, it goes on from the chosen word.
+  if (isPlaying.value) {
+    stopPlayback()
+    return playSequence(index)
+  }
+  stoppedAt = index
+
   const word = currentWords.value[index]
   const frequency = getFrequencyForValue(word.value)
-  const duration = (0.3 + word.text.length * 0.1) / tempo.value
+  const duration = (0.3 + word.letters * 0.1) / tempo.value
 
   currentWordIndex.value = index
   playTone(frequency, duration)
@@ -540,7 +562,7 @@ const playSequence = async (startIndex = 0) => {
     const frequency = getFrequencyForValue(word.value)
     
     // Shorter, more rhythmic duration for beat-like feel
-    const baseDuration = 0.15 + word.text.length * 0.05
+    const baseDuration = 0.15 + word.letters * 0.05
     const duration = baseDuration / tempo.value
 
     currentWordIndex.value = index
@@ -575,26 +597,38 @@ const playSequence = async (startIndex = 0) => {
   playNext(startIndex, 0)
 }
 
+// Stopped in the middle, it goes on there.
+let stoppedAt = 0
 const togglePlay = () => {
-  if (isPlaying.value) {
-    stopPlayback()
-  } else {
-    playSequence(Math.max(0, currentWordIndex.value))
-  }
+  if (!isPlaying.value) return playSequence(stoppedAt < currentWords.value.length - 1 ? stoppedAt : 0)
+  const at = currentWordIndex.value
+  stopPlayback()
+  stoppedAt = Math.max(0, at)
 }
 
-const playAll = () => {
+// The whole sura from its beginning, also when one verse was chosen.
+const playAll = async () => {
+  selectedVerse.value = "all"
+  await nextTick()
   stopPlayback()
   playSequence(0)
 }
 
 const stopPlayback = () => {
+  stoppedAt = 0
   isPlaying.value = false
   currentWordIndex.value = -1
   if (playbackTimeout) {
     clearTimeout(playbackTimeout)
     playbackTimeout = null
   }
+}
+
+// An emptied field is on the way to another sura: the one on screen stays.
+const chooseSura = (number) => {
+  if (!number) return
+  selectedSura.value = number
+  loadSuraVerses()
 }
 
 const loadSuraVerses = async () => {
@@ -628,9 +662,11 @@ onMounted(async () => {
   await dataStore.getQuranData()
   isLoading.value = false
 
-  // Default to Al-Falaq
-  selectedSura.value = 113
+  // Where the reader left this page, or the sura they were last in.
+  if (!selectedSura.value) selectedSura.value = Number(store.getLastRead?.sura) || 1
+  const verse = selectedVerse.value
   await loadSuraVerses()
+  if (kept) selectedVerse.value = verse
 })
 
 onUnmounted(() => {

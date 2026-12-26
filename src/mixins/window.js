@@ -5,12 +5,32 @@ import { useGoTo } from "vuetify"
 // page scrolls to its verse as it opens, so this has to win over that.
 let pending = null
 const applyPending = () => {
+  if (pending.isTaken) return
   const element = document.querySelector(pending.container)
   if (element) element.scrollTop = pending.top
 }
-export const restoreScroll = (container, top) => {
-  const mine = { container, top }
+// The last place that was restored, until the reader scrolls: a font that arrives late
+// moves the lines, and the place has to be found again.
+let restored = null
+// `of`: what stands in the container, the sura. Another one has its own place.
+export const restoreAgain = (container, of) => {
+  if (restored?.container !== container || restored.isTaken || restored.of !== of) return false
+  restoreScroll(container, restored.top, of)
+  return true
+}
+const HANDS = ["wheel", "touchstart", "pointerdown", "keydown"]
+export const restoreScroll = (container, top, of) => {
+  const mine = { container, top, of }
   pending = mine
+  // The reader has begun to scroll: from then on the place is theirs. It stays pending, so
+  // that the page does not go to its verse instead.
+  const takeOver = () => {
+    mine.isTaken = true
+    HANDS.forEach((name) => window.removeEventListener(name, takeOver))
+  }
+  HANDS.forEach((name) => window.addEventListener(name, takeOver, { passive: true }))
+  mine.since = Date.now()
+  restored = mine
   setTimeout(() => pending === mine && applyPending(), 350)
   setTimeout(() => {
     if (pending !== mine) return
@@ -19,9 +39,9 @@ export const restoreScroll = (container, top) => {
   }, 900)
 }
 
-// Something that uses the keyboard itself: a field, a button, a menu or a dialog.
+// Something that uses the keyboard itself: a field, a button, a menu, a list or a dialog.
 export const isControl = (element) =>
-  !!element?.closest?.("input, textarea, select, button, a, [contenteditable], [role=button], .v-overlay")
+  !!element?.closest?.("input, textarea, select, button, a, summary, nav, [contenteditable], [role=button], .v-list-item, .v-overlay")
 
 export function useWindow(elementRef) {
   const goTo = useGoTo()
@@ -30,6 +50,8 @@ export function useWindow(elementRef) {
     await nextTick()
     setTimeout(() => {
       if (pending?.container === container) return applyPending()
+      // Just brought back to where the reader was: it stays there.
+      if (restored?.container === container && !restored.isTaken && Date.now() - restored.since < 2500) return
       const activeVerseItem = document.querySelector(activeItem)
       const scrollContainer = document.querySelector(container)
       // A missing container falls back to the page. On a phone that scrolls

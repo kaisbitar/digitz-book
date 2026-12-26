@@ -7,7 +7,7 @@
 </template>
 
 <script setup>
-import { onMounted } from "vue"
+import { onMounted, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import AssistantPanel from "@/components/Assistant/AssistantPanel.vue"
 import { useAssistantStore } from "@/stores/assistantStore"
@@ -21,15 +21,19 @@ const sessions = useSessionStore()
 
 // A question from Home is asked once and taken out of the address, so a reload
 // does not ask it again. Outside a session it starts a new conversation.
-onMounted(async () => {
+// Also when the page is open already, and the question comes from the search field.
+const askFromAddress = async () => {
+  if (route.name !== "ask") return
   const question = String(route.query.q || "").trim()
   // Without a login it stays in the address, and is asked after the login.
   if (!question || !useAuthStore().isAuthenticated) return
   await router.replace({ query: {} })
   if (!sessions.loaded) await sessions.load()
-  if (!sessions.active) assistant.load()
+  if (!sessions.active && !assistant.loading) assistant.startAnew()
   assistant.ask(question)
-})
+}
+watch(() => route.query.q, askFromAddress)
+onMounted(askFromAddress)
 </script>
 
 <style scoped>

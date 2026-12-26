@@ -30,13 +30,18 @@
           class="label"
           :class="{ 'label-active': active?.key === slice.key }"
         >
-          {{ slice.name }}
+          <tspan
+            v-for="(line, i) in linesOf(slice.name)"
+            :key="i"
+            :x="slice.labelX"
+            :y="slice.labelY + (i - (linesOf(slice.name).length - 1) / 2) * 12"
+          >{{ line }}</tspan>
         </text>
       </g>
       <text :x="WIDTH / 2" :y="height / 2 - 7" text-anchor="middle" class="total">
         {{ active ? percent(active) : total }}
       </text>
-      <text :x="WIDTH / 2" :y="height / 2 + 13" text-anchor="middle" class="label share">
+      <text :x="WIDTH / 2" :y="height / 2 + 13" text-anchor="middle" class="label share" :direction="isEnglish ? 'ltr' : 'rtl'">
         {{ active ? t('{count} من {total}', { count: active.count, total }) : t('آية') }}
       </text>
     </svg>
@@ -69,7 +74,7 @@
 </template>
 
 <script setup>
-import { t } from "@/i18n"
+import { isEnglish, t } from "@/i18n"
 import { computed, ref } from "vue"
 
 const canHover = window.matchMedia("(hover: hover)").matches
@@ -80,7 +85,16 @@ const emit = defineEmits(["go-to-verse"])
 const WIDTH = 360
 const OUTER = 68
 const INNER = 38
-const ROW = 21
+// English names are longer: they stand in two lines.
+const ROW = isEnglish ? 27 : 21
+const MOST_LETTERS = 14
+const linesOf = (name) => {
+  if (!isEnglish || name.length <= MOST_LETTERS) return [name]
+  const words = name.split(" ")
+  const first = []
+  while (words.length > 1 && [...first, words[0]].join(" ").length <= MOST_LETTERS) first.push(words.shift())
+  return first.length ? [first.join(" "), words.join(" ")] : [name]
+}
 const FULL_TURN = Math.PI * 2
 
 const previewKey = ref(null)
@@ -212,10 +226,6 @@ const slices = computed(() => {
 
 .label-active {
   font-weight: 700;
-}
-
-.share {
-  direction: rtl;
 }
 
 .total {

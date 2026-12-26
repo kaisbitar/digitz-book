@@ -3,7 +3,9 @@
 // (sessionStore), otherwise it ends with the page.
 import { defineStore } from "pinia"
 import { askAssistant, fetchAssistantStatus } from "@/api/assistant"
-import { locale } from "@/i18n"
+import { locale, t } from "@/i18n"
+import { useStore } from "@/stores/appStore"
+import { MAX_QUESTION } from "@/utils/questions"
 import { useAuthStore } from "@/stores/authStore"
 
 // The server reads no more than this of the conversation, and refuses a body
@@ -23,6 +25,10 @@ export const useAssistantStore = defineStore("assistant", {
     tool: null,
     // null until the server has been asked.
     connected: null,
+    // A question that came while an answer was being written: it is asked after it.
+    waiting: "",
+    // The conversation that was just put aside, to be brought back.
+    putAside: null,
   }),
 
   actions: {
@@ -36,7 +42,9 @@ export const useAssistantStore = defineStore("assistant", {
 
     async ask(question) {
       const content = String(question || "").trim()
-      if (!content || this.loading || !useAuthStore().isAuthenticated) return
+      if (!content || !useAuthStore().isAuthenticated) return
+      if (this.loading) return (this.waiting = content)
+      this.putAside = null
       this.messages.push({ role: "user", content, at: Date.now() })
       await this.answer()
     },
@@ -50,7 +58,8 @@ export const useAssistantStore = defineStore("assistant", {
 
     async answer() {
       const history = this.messages
-        .filter((m) => m.content && !m.error)
+        // One question that was too long would make every later one fail as well.
+        .filter((m) => m.content && !m.error && !(m.role === "user" && m.content.length > MAX_QUESTION))
         .slice(-HISTORY_MESSAGES)
         .map(({ role, content }) => ({ role, content: content.slice(0, HISTORY_CHARS) }))
       this.messages.push({ role: "assistant", content: "" })
@@ -82,7 +91,10 @@ export const useAssistantStore = defineStore("assistant", {
       } catch (error) {
         if (!controller.signal.aborted) reply.error = error.message
         if (reply.error === "not_connected") this.connected = false
-        if (reply.error === "login_required") useAuthStore().signOut()
+        if (reply.error === "login_required") {
+          useStore().notice = t("انتهى تسجيل دخولك. سجّل الدخول من جديد، ومحادثتك محفوظة.")
+          useAuthStore().signOut()
+        }
       } finally {
         if (request === controller) {
           request = null
@@ -90,6 +102,23 @@ export const useAssistantStore = defineStore("assistant", {
           this.tool = null
         }
       }
+      const next = this.waiting
+      this.waiting = ""
+      if (!next || this.loading) return
+      // The login has ended meanwhile: the question stands there, to be asked again.
+      if (useAuthStore().isAuthenticated) await this.ask(next)
+      else this.messages.push({ role: "user", content: next, at: Date.now() })
+    },
+
+    startAnew() {
+      const { messages } = this
+      this.load()
+      this.putAside = messages.length ? messages : null
+    },
+    bringBack() {
+      const messages = this.putAside
+      this.putAside = null
+      if (messages && !this.messages.length) this.messages = messages
     },
 
     stop() {
@@ -106,6 +135,8 @@ export const useAssistantStore = defineStore("assistant", {
       request = null
       this.loading = false
       this.tool = null
+      this.waiting = ""
+      this.putAside = null
       this.messages = messages.map((message) => ({ ...message }))
     },
   },

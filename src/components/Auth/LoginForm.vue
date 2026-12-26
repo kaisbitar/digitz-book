@@ -41,6 +41,7 @@
 import { ref } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { t } from "@/i18n"
+import { useStore } from "@/stores/appStore"
 import { useAuthStore } from "@/stores/authStore"
 
 const ERRORS = {
@@ -57,6 +58,7 @@ const router = useRouter()
 const email = ref("")
 const password = ref("")
 const error = ref("")
+const store = useStore()
 const loading = ref(false)
 
 const submit = async () => {
@@ -74,7 +76,12 @@ const submit = async () => {
   // Only a page of this app.
   const back = String(route.query.redirect || "")
   // Where the reader came from: back to it, as they left it.
-  if (back && window.history.state?.back === back) return router.back()
+  const { open = "", ...query } = router.resolve(/^\/(?!\/)/.test(back) ? back : "/").query
+  const before = back && router.resolve({ path: back.split("?")[0], query }).fullPath
+  if (before && window.history.state?.back === before) {
+    store.opens = open
+    return router.back()
+  }
   await router.replace(/^\/(?!\/)/.test(back) ? back : { name: "home" })
 }
 </script>

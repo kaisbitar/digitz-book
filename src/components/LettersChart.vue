@@ -9,6 +9,8 @@
       <span class="text-h4 ml-4"
         >{{ selectedLetter.count }}<span class="text-caption">{{ t('مرة') }}</span></span
       >
+      <!-- ة is counted with ه, and every hamza with its letter: say so. -->
+      <div v-if="letter !== selectedLetter.letter" class="text-caption">{{ t("تُعدّ «{typed}» هنا مع «{letter}».", { typed: letter, letter: selectedLetter.letter }) }}</div>
     </v-card-text>
     <!-- Not before the text is here: the chart cannot be drawn from nothing. -->
     <VueApexCharts
@@ -27,6 +29,7 @@ import { t } from "@/i18n"
 import VueApexCharts from "vue3-apexcharts"
 
 import { useDataStore } from "@/stores/dataStore"
+import { getBaseChar } from "@/utils/letterUtils"
 import { computed, ref, onMounted, watch, nextTick } from "vue"
 import lettersOptions, { lettersPercentLabel } from "@/assets/lettersOptions"
 
@@ -93,19 +96,24 @@ const letters = computed(() => {
   }
 })
 
+// The chart only toggles: the bar marked before has to be let go.
+let marked = -1
 const selectDataPoint = (letterIndex) => {
-  if (chartRef.value && chartRef.value.chart) {
-    chartRef.value.chart.toggleDataPointSelection(0, letterIndex)
-  }
+  const chart = chartRef.value?.chart
+  if (!chart || marked === letterIndex) return
+  if (marked >= 0) chart.toggleDataPointSelection(0, marked)
+  if (letterIndex >= 0) chart.toggleDataPointSelection(0, letterIndex)
+  marked = letterIndex
 }
 
 const showTooltipForLetter = () => {
   if (!chartRef.value) return
   const letterIndex = letters.value.categories.findIndex(
-    (cat) => cat === props.letter
+    (cat) => cat === getBaseChar(props.letter)
   )
   if (letterIndex === -1) {
     selectedLetter.value = null
+    selectDataPoint(-1)
     return
   }
 
@@ -122,6 +130,7 @@ watch(
   (newLetter) => {
     if (!newLetter) {
       selectedLetter.value = null
+      selectDataPoint(-1)
       return
     }
     nextTick(() => {

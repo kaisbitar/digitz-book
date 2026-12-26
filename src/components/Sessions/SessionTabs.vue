@@ -1,7 +1,7 @@
 <!-- The tabs of the open session: one for each word, sura or conversation. -->
 <template>
   <v-app-bar v-if="sessions.tabs.length" :height="HEIGHT" :elevation="0" class="border-b">
-    <nav ref="strip" class="strip d-flex align-center h-100 px-2" :aria-label="t('تبويبات الجلسة')">
+    <nav ref="strip" class="strip d-flex align-center h-100 ps-2 flex-shrink-1" :aria-label="t('تبويبات الجلسة')" @wheel.passive="onWheel">
       <div
         v-for="tab in sessions.tabs"
         :key="tab.key"
@@ -30,22 +30,22 @@
           <v-icon size="14">mdi-close</v-icon>
         </v-btn>
       </div>
-      <v-btn
+    </nav>
+    <v-btn
         icon="mdi-plus"
         size="28"
         variant="text"
-        class="flex-shrink-0 ms-1"
+        class="flex-shrink-0 mx-1"
         :aria-label="t('تبويب جديد')"
         :title="t('تبويب جديد')"
         to="/"
       />
-    </nav>
   </v-app-bar>
 </template>
 
 <script setup>
 import { nextTick, onUnmounted, ref, watch } from "vue"
-import { t } from "@/i18n"
+import { isEnglish, t } from "@/i18n"
 import { tabIcon, tabLabel, useSessionTabs } from "@/sessions/useSessionTabs"
 import { useSessionStore } from "@/stores/sessionStore"
 
@@ -54,6 +54,11 @@ const HEIGHT = 40
 const sessions = useSessionStore()
 const { show, close } = useSessionTabs()
 const strip = ref(null)
+
+// A mouse has only one wheel, and the strip only one direction.
+const onWheel = ({ deltaX, deltaY }) => {
+  if (Math.abs(deltaY) > Math.abs(deltaX)) strip.value.scrollLeft += isEnglish ? deltaY : -deltaY
+}
 
 // Pages that measure the screen themselves leave room for the strip.
 const setRoom = (height) =>
@@ -78,7 +83,7 @@ watch(
 <style scoped>
 .strip {
   gap: 4px;
-  width: 100%;
+  min-width: 0;
   overflow-x: auto;
   scrollbar-width: thin;
 }

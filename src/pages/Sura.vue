@@ -1,6 +1,8 @@
 <template>
   <v-container fluid class="main-column sura-page px-2">
     <div class="sura-stage">
+      <!-- Under an open verse the sura can neither be reached nor read out. -->
+      <div class="sura-under" :inert="isVerseOpen">
       <SuraBoard
         ref="board"
         :tabs="tabs"
@@ -9,11 +11,14 @@
         :chartFreqSeries="chartFreqSeries"
         @verseSelected="openVerse"
       />
+      </div>
       <transition name="verses-slide">
         <VerseDetails
           v-if="isVerseOpen"
           :inputText="targetTarteel"
+          :verses="versesBasics"
           @go-back="closeVerse"
+          @open-in-sura="openInSura"
         />
       </transition>
     </div>
@@ -22,13 +27,14 @@
 
 <script setup>
 import { t } from "@/i18n"
-import { ref, computed, watch, onMounted } from "vue"
+import { ref, computed, nextTick, watch, onMounted } from "vue"
 import { useRoute } from "vue-router"
 import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
 import { getMushafChartOptions } from "@/assets/mushafChartOptions"
 import { prepareSuraData, prepareMushafData } from "@/utils/suraUtils"
 import { useSuraAddress } from "@/hooks/useSuraAddress"
+import { useReturn } from "@/hooks/useWayBack"
 
 const props = defineProps(["suraInputText"])
 const route = useRoute()
@@ -75,11 +81,20 @@ const fetchSuraDetails = async () => {
 }
 
 const board = ref(null)
-const { isVerseOpen, openVerse, closeVerse } = useSuraAddress({
+const { isVerseOpen, openVerse, closeVerse, openInSura } = useSuraAddress({
   onArrive: () => board.value?.scrollToActiveVerse(),
 })
 
-const isMobileView = computed(() => store.getVersesMobileView)
+// Back from another page: the tab the reader was on, though a search opens the text.
+const tab = computed({ get: () => store.getActiveSuraTab, set: (name) => store.setActiveSuraTab(name) })
+useReturn("sura-tab", { page: "sura", state: { tab } })
+
+// The verse view is closed: the keyboard goes on in the text.
+watch(isVerseOpen, async (isOpen) => {
+  if (isOpen) return
+  await nextTick()
+  document.querySelector(".sura-text-container")?.focus({ preventScroll: true })
+})
 
 const tabs = computed(() => [
   {
@@ -182,6 +197,10 @@ onMounted(() => {
   max-height: calc(100dvh - var(--v-layout-top));
   padding-bottom: 0;
   overflow: hidden;
+}
+
+.sura-under {
+  display: contents;
 }
 
 .sura-stage {

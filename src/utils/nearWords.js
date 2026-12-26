@@ -7,6 +7,7 @@ import { withoutMarks, FRONT } from "@/utils/searchText"
 // هداكم become the same. Only to compare, never shown.
 export const spelledPlainly = (word) =>
   withoutMarks(word)
+    .replace(/ىٰ$/, "ى")
     .replace(/وٰ(?=[ةه]|ا?$)/g, "ا")
     .replace(/[ىي]ٰ(?=(?:ة|ك|كم|كما|كن|ه|ها|هم|هما|هن|ني|نا)$)/g, "ا")
     .replace(/[أإآٱٰ]/g, "ا")

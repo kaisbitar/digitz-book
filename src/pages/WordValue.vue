@@ -16,7 +16,7 @@
         </div>
 
         <!-- Tabs -->
-        <v-tabs v-model="activeTab" centered color="primary" class="mb-6">
+        <v-tabs v-model="activeTab" :grow="$vuetify.display.xs" :stacked="$vuetify.display.width < 380" align-tabs="center" color="primary" class="mb-6">
           <v-tab value="calculator">
             <v-icon start>mdi-calculator</v-icon>
             {{ t('حاسبة القيمة') }}
@@ -43,7 +43,9 @@
                       rows="3"
                       auto-grow
                       dir="rtl"
-                      hide-details
+                      max-rows="8"
+                      :messages="isWithoutLetters ? t('اكتب حروفًا عربية لتظهر قيمتها.') : ''"
+                      :hide-details="!isWithoutLetters"
                       class="mb-4"
                       @input="calculateAll"
                     />
@@ -54,7 +56,7 @@
                         size="large"
                         class="flex-grow-1"
                         @click="calculateAll"
-                        :disabled="!inputText.trim()"
+                        :disabled="!inputText.trim() || isWithoutLetters"
                       >
                         <v-icon start>mdi-calculator</v-icon>
                         {{ t('احسب القيمة') }}
@@ -98,7 +100,7 @@
                         <div class="text-subtitle-2 text-medium-emphasis mb-3">
                           {{ t('تفصيل الكلمات') }}
                         </div>
-                        <v-chip-group>
+                        <div class="d-flex flex-wrap">
                           <v-chip
                             v-for="(word, index) in wordBreakdown"
                             :key="index"
@@ -107,14 +109,14 @@
                             size="large"
                             class="ma-1"
                           >
-                            <span class="font-weight-bold ml-2">{{
+                            <span class="font-weight-bold me-2">{{
                               word.text
                             }}</span>
                             <span class="text-medium-emphasis"
                               >= {{ word.value }}</span
                             >
                           </v-chip>
-                        </v-chip-group>
+                        </div>
                       </div>
 
                       <!-- Letter Breakdown -->
@@ -160,6 +162,7 @@
                       {{ t('جدول قيم الحروف') }}
                     </v-expansion-panel-title>
                     <v-expansion-panel-text>
+                      <p class="text-body-2 mb-3">{{ t("قيمة الحرف ترتيبه بحسب كثرته في القرآن: الألف 1، وهي الأكثر، والظاء 28. ليست هذه حساب الجمّل. تُحسب أ إ آ ء ى ألفًا، وة هاءً، وؤ واوًا، وئ ياءً، ولا تُحسب الحركات.") }}</p>
                       <v-row dense>
                         <v-col
                           v-for="(value, letter) in letterValues"
@@ -217,7 +220,7 @@
                     <div class="text-h4 font-weight-bold">
                       {{ matchingValuesCount.toLocaleString() }}
                     </div>
-                    <div class="text-caption">{{ t('قيم متشابهة (أكثر من كلمة)') }}</div>
+                    <div class="text-caption">{{ t('قيم تشترك فيها أكثر من كلمة') }}</div>
                   </v-card-text>
                 </v-card>
               </v-col>
@@ -288,7 +291,7 @@
                   v-model="viewMode"
                   mandatory
                   density="compact"
-                  class="mr-4"
+                  class="ms-4"
                 >
                   <v-btn value="grouped" size="small">
                     <v-icon>mdi-group</v-icon>
@@ -327,9 +330,11 @@
                         variant="tonal"
                         size="small"
                         class="flex-grow-1"
+                        :color="word.isHit ? 'primary' : undefined"
+                        :to="linkTo(word.text)"
                       >
                         {{ word.text }}
-                        <span class="text-caption text-medium-emphasis mr-1"
+                        <span class="text-caption text-medium-emphasis ms-1"
                           >({{ word.count }})</span
                         >
                       </v-chip>
@@ -367,7 +372,7 @@
                     </v-chip>
                   </template>
                   <template v-slot:item.word="{ item }">
-                    <span class="text-h6">{{ item.word }}</span>
+                    <router-link class="text-h6" :to="linkTo(item.word)">{{ item.word }}</router-link>
                   </template>
                   <template v-slot:item.matchingWords="{ item }">
                     <div class="d-flex flex-wrap ga-1">
@@ -380,12 +385,14 @@
                       >
                         {{ match }}
                       </v-chip>
-                      <span
+                      <v-chip
                         v-if="item.matchingWords.length > 5"
-                        class="text-caption"
+                        variant="outlined"
+                        size="x-small"
+                        @click="showAllWords({ value: item.value, words: groupedByValue[item.value] })"
                       >
-                        +{{ item.matchingWords.length - 5 }}
-                      </span>
+                        {{ t('+{n} المزيد', { n: item.matchingWords.length - 5 }) }}
+                      </v-chip>
                     </div>
                   </template>
                 </v-data-table>
@@ -402,7 +409,7 @@
         <v-card-title class="d-flex align-center">
           <span>{{ t('كلمات بقيمة {n}', { n: selectedValueGroup?.value }) }}</span>
           <v-spacer />
-          <v-btn icon variant="text" @click="showWordsDialog = false">
+          <v-btn icon variant="text" :aria-label="t('إغلاق')" @click="showWordsDialog = false">
             <v-icon>mdi-close</v-icon>
           </v-btn>
         </v-card-title>
@@ -413,9 +420,10 @@
             :key="idx"
             variant="tonal"
             class="ma-1"
+            :to="linkTo(word.text)"
           >
             {{ word.text }}
-            <span class="text-caption text-medium-emphasis mr-1"
+            <span class="text-caption text-medium-emphasis ms-1"
               >({{ word.count }})</span
             >
           </v-chip>
@@ -429,8 +437,12 @@
 import { holds, toLatinDigits } from "@/utils/looseText"
 import { t } from "@/i18n"
 import { ref, computed, onMounted } from "vue"
+import { useReturn } from "@/hooks/useWayBack"
 import { useDataStore } from "@/stores/dataStore"
-import { calculateValue } from "@/mixins/counting"
+import { isSameWord } from "@/utils/sameWord"
+import { withoutVowels } from "@/utils/typedSearch"
+import { shownText } from "@/utils/verseText"
+import { baseLetter as getBaseChar, calculateValue, letterValues } from "@/mixins/counting"
 
 const dataStore = useDataStore()
 
@@ -440,6 +452,7 @@ const activeTab = ref("calculator")
 // Calculator state
 const inputText = ref("")
 const totalValue = ref(0)
+const isWithoutLetters = computed(() => !!inputText.value.trim() && !totalValue.value)
 const wordBreakdown = ref([])
 const letterBreakdown = ref([])
 
@@ -453,50 +466,6 @@ const searchQuery = ref("")
 const viewMode = ref("grouped")
 const showWordsDialog = ref(false)
 const selectedValueGroup = ref(null)
-
-const letterValues = {
-  ا: 1,
-  ل: 2,
-  ن: 3,
-  م: 4,
-  و: 5,
-  ي: 6,
-  ه: 7,
-  ر: 8,
-  ب: 9,
-  ت: 10,
-  ك: 11,
-  ع: 12,
-  ف: 13,
-  ق: 14,
-  س: 15,
-  د: 16,
-  ذ: 17,
-  ح: 18,
-  ج: 19,
-  خ: 20,
-  ش: 21,
-  ص: 22,
-  ض: 23,
-  ز: 24,
-  ث: 25,
-  ط: 26,
-  غ: 27,
-  ظ: 28,
-}
-
-const calculationVariations = {
-  أ: "ا",
-  إ: "ا",
-  آ: "ا",
-  ء: "ا",
-  ؤ: "و",
-  ى: "ا",
-  ئ: "ي",
-  ة: "ه",
-}
-
-const getBaseChar = (char) => calculationVariations[char] || char
 
 // Stats computed
 const totalUniqueWords = computed(() => quranWordsData.value.length)
@@ -520,7 +489,7 @@ const flatHeaders = [
   { title: t("الكلمة"), key: "word", width: "150px" },
   { title: t("القيمة"), key: "value", width: "100px", align: "center" },
   { title: t("التكرار"), key: "count", width: "100px", align: "center" },
-  { title: t("كلمات مشابهة"), key: "matchingWords", sortable: false },
+  { title: t("كلمات بالقيمة نفسها"), key: "matchingWords", sortable: false },
 ]
 
 // Filtered data computed
@@ -529,7 +498,7 @@ const filteredGroupedData = computed(() => {
     .map(([value, words]) => ({
       value: parseInt(value),
       count: words.length,
-      words: words.sort((a, b) => b.count - a.count),
+      words: [...words].sort((a, b) => b.count - a.count),
     }))
     .sort((a, b) => b.count - a.count)
 
@@ -538,11 +507,20 @@ const filteredGroupedData = computed(() => {
   const query = searchQuery.value.trim()
   const numQuery = parseInt(toLatinDigits(query))
 
+  if (!isNaN(numQuery)) return data.filter((item) => item.value === numQuery)
+  // The words that were searched come first in their group, and the group with the very
+  // word before the others.
   const isWanted = holds(query)
-  return data.filter((item) => {
-    if (!isNaN(numQuery)) return item.value === numQuery
-    return item.words.some((w) => isWanted(w.text))
-  })
+  const isVery = ({ text }) => isSameWord(text, query)
+  const found = []
+  for (const item of data) {
+    const hits = item.words.filter((w) => isWanted(w.text))
+    if (!hits.length) continue
+    const rest = item.words.filter((w) => !hits.includes(w))
+    const words = [...hits.filter(isVery), ...hits.filter((w) => !isVery(w))].map((w) => ({ ...w, isHit: true }))
+    found.push({ ...item, words: [...words, ...rest], rank: (hits.some(isVery) ? 1e6 : 0) + hits.reduce((sum, w) => sum + w.count, 0) })
+  }
+  return found.sort((a, b) => b.rank - a.rank)
 })
 
 const filteredFlatData = computed(() => {
@@ -560,11 +538,10 @@ const filteredFlatData = computed(() => {
   const query = searchQuery.value.trim()
   const numQuery = parseInt(toLatinDigits(query))
 
+  if (!isNaN(numQuery)) return data.filter((item) => item.value === numQuery)
   const isWanted = holds(query)
-  return data.filter((item) => {
-    if (!isNaN(numQuery)) return item.value === numQuery
-    return isWanted(item.word)
-  })
+  const rank = ({ word }) => (isSameWord(word, query) ? 0 : 1)
+  return data.filter((item) => isWanted(item.word)).sort((a, b) => rank(a) - rank(b))
 })
 
 // Calculator methods
@@ -644,18 +621,16 @@ const processQuranWords = async () => {
         ""
       )
       const words = cleanText.split(/\s+/).filter(Boolean)
+      // Counted by its letters, shown as it is mostly written: الصلوٰة, شيء.
+      const written = shownText(verse).trim().split(/\s+/).map(withoutVowels)
 
-      for (const word of words) {
-        if (wordMap.has(word)) {
-          wordMap.get(word).count++
-        } else {
-          wordMap.set(word, {
-            word,
-            value: calculateValue(word),
-            count: 1,
-          })
-        }
-      }
+      words.forEach((word, at) => {
+        if (!wordMap.has(word)) wordMap.set(word, { word, value: calculateValue(word), count: 0, forms: new Map() })
+        const item = wordMap.get(word)
+        const form = written[at] || word
+        item.count++
+        item.forms.set(form, (item.forms.get(form) || 0) + 1)
+      })
     }
 
     processingProgress.value = Math.min(
@@ -666,7 +641,11 @@ const processQuranWords = async () => {
   }
 
   // Convert to array
-  quranWordsData.value = Array.from(wordMap.values())
+  quranWordsData.value = [...wordMap.values()].map(({ value, count, forms }) => ({
+    word: [...forms].sort((a, b) => b[1] - a[1])[0][0],
+    value,
+    count,
+  }))
 
   // Group by value
   const grouped = {}
@@ -682,9 +661,21 @@ const processQuranWords = async () => {
   isProcessed.value = true
 }
 
+const linkTo = (word) => ({ name: "tarteel", query: { view: "list", q: word } })
+
 const showAllWords = (item) => {
   selectedValueGroup.value = item
   showWordsDialog.value = true
+}
+
+// Back to this page: the same text, the same list.
+const kept = useReturn("word-value", {
+  page: "word-value",
+  state: { activeTab, inputText, searchQuery, viewMode, isProcessed },
+})
+if (kept) {
+  calculateAll()
+  if (isProcessed.value) processQuranWords()
 }
 
 onMounted(() => {
@@ -695,6 +686,11 @@ onMounted(() => {
 <style>
 .word-value-table .v-data-table__td {
   font-family: "Almarai", sans-serif;
+}
+
+/* Safari leaves a cell shorter than its row otherwise. */
+.word-value-table tbody td {
+  height: 100%;
 }
 
 .pills-container {

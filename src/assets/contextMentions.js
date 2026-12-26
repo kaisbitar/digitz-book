@@ -70,6 +70,18 @@ export const ADDRESSEES = {
   maryam: "مريم",
 }
 
+// How a name reads after إلى, من and ذكر: بنو إسرائيل, but إلى بني إسرائيل. In English the
+// names stay as they are.
+const AFTER = [
+  [/^بنو /, "بني "],
+  [/^أولو /, "أولي "],
+  [/^ذو /, "ذي "],
+  [/^الحواريون$/, "الحواريين"],
+  [/^رجلٌ مؤمن$/, "رجلٍ مؤمن"],
+  [/^نفرٌ /, "نفرٍ "],
+]
+export const afterPreposition = (name) => AFTER.reduce((text, [from, to]) => text.replace(from, to), String(name || ""))
+
 export const SPEAKERS = {
   allah: "الله",
   rasul: "الرسول",

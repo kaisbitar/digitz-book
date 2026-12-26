@@ -8,6 +8,12 @@ export const suraTitle = (name) =>
   name === "المصحف" ? t("المصحف") : t("سورة {name}", { name })
 
 // "سورة البقرة · آية 255"
+// Why a typed place leads nowhere (`noSuchPlace`).
+export const whyNowhere = ({ suras, name, verses }) =>
+  suras
+    ? t("في القرآن {n} سورة.", { n: suras })
+    : t("آخر آية في {sura} هي الآية {n}.", { sura: suraTitle(name), n: verses })
+
 export const placeTitle = ({ name, verse }) =>
   verse ? `${suraTitle(name)} · ${t("آية")} ${verse}` : suraTitle(name)
 

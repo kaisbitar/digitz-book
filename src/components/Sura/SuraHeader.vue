@@ -33,6 +33,7 @@
         :placeholderText="placeholderText"
         :badgeContent="badgeContent"
         :inputIndex="inputIndex"
+        :isPart="isPart"
         @update:search="emit('update:search', $event)"
         @enter="emit('enter')"
         @navigate-up="emit('navigate-up')"
@@ -72,6 +73,7 @@ const props = defineProps({
   placeholderText: String,
   badgeContent: String,
   inputIndex: [String, Number],
+  isPart: Boolean,
   hideControls: Boolean,
   // The text page shows the search only while a word is marked in it.
   hideSearch: Boolean,
@@ -104,7 +106,14 @@ const goToSura = (offset) => {
 }
 
 // The way back in the header leads to these results already.
-const isFromResults = computed(() => before.value.name === "tarteel" && !!before.value.query.q)
+const isFromResults = computed(() => {
+  const { name, query } = before.value
+  const word = searchedWord.value.trim()
+  if (name !== "tarteel" || !query.q) return false
+  if (word === query.q || word === query.form) return true
+  const from = tarteelStore.getStoredTarteels.find((item) => (item.inputText || "").trim() === query.q)
+  return !!from?.results?.some((result) => result.word === word)
+})
 
 // To the search this word came from, or a new search for it.
 const openSearchedWord = () => {
@@ -118,7 +127,7 @@ const openSearchedWord = () => {
         item.results?.some((result) => result.word === word),
     )
   tarteelStore.setLiveLetter(null)
-  tarteelStore.showSearch(router, { word: (from?.inputText || word).trim(), form: word })
+  tarteelStore.showSearch(router, { word: (from?.inputText || word).trim(), form: word, marks: !!from?.marks })
 }
 
 const tableQuranIndex = computed(() => dataStore.getQuranIndex)

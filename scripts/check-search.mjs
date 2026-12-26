@@ -19,10 +19,12 @@ await build({
   stdin: {
     contents: `
       export { searchWord, searchLoosely } from "@/utils/typedSearch"
-      export { generatePhraseRegex } from "@/utils/wordFilter/regexGenerators"
+      export { generatePhraseRegex, generateWholeWordRegex } from "@/utils/wordFilter/regexGenerators"
       export { nearestForm, cleanSearch, withoutMarks } from "@/utils/searchText"
-      export { holds, placeOf } from "@/utils/looseText"
+      export { holds, noSuchPlace, placeOf } from "@/utils/looseText"
       export { rootOf } from "@/utils/roots"
+      export { matcherOf } from "@/utils/arabicUtils"
+      export { isPassage, versesHolding } from "@/utils/passages"
       export { formGroups } from "@/utils/formGroups"`,
     resolveDir: app,
   },
@@ -58,6 +60,10 @@ const WORDS = {
   البقرة: "بقرة", العصر: "والعصر", داوود: "داود", شيء: "شي", سيئات: "سيات", الصابئين: "والصبين",
   هداكم: "هديكم", بناها: "بنيها", مناة: "ومنوة", الكتاب: "الكتب", الشيطان: "الشيطن", الرحمان: "الرحمن",
   ابراهيم: "إبرهيم", القيامه: "القيمة", الموءودة: "الموءدة", المستقيمم: "مستقيم", جهنن: "جهنم",
+  // Of several spellings the typed one opens, not the first in the Quran.
+  رحمة: "رحمة", رحمت: "رحمت", رحمه: "رحمة", جنة: "جنة", كلمة: "كلمة", امرأة: "امرأة", ابنة: "ابنت", علي: "علي", على: "على",
+  // A final hamza that the copy has lost.
+  ألم: "ألم", الم: "الم", أليم: "أليم", بريء: "بري", النسيء: "النسي", يضيء: "يضي", سيء: "سي", تبرأ: "تبرأ", السيئ: "السيئ",
 }
 for (const [typed, written] of Object.entries(WORDS)) {
   const { results, near } = search.searchWord(typed, verses)
@@ -65,7 +71,22 @@ for (const [typed, written] of Object.entries(WORDS)) {
   expect(opened && bare(opened.word) === written, `${typed}: opens ${opened?.word}, not ${written}`)
 }
 
+// With تشكيل the picked word opens, not another with the same letters.
+for (const typed of ["مَن", "مِن", "قُلْ", "قَلَّ", "رَحْمَةً", "عَلِمَ", "آَمِنُوا"]) {
+  const clean = search.cleanSearch(typed)
+  const { results } = search.searchWord(clean, verses, { withVowels: true })
+  const opened = results[search.nearestForm(results, clean)]
+  expect(opened?.word === clean, `${typed} with vowels: opens ${opened?.word}`)
+}
+// A root that is no word itself opens its own forms, not a word that only looks like it.
+for (const typed of ["يسر", "يتم", "نقص", "نشأ"]) {
+  const { results } = search.searchWord(typed, verses)
+  const at = search.nearestForm(results, typed)
+  expect(at < 0 || results[at].group !== "other", `${typed}: opens ${results[at]?.word}, of another root`)
+}
+
 const PHRASES = {
+  "إبراهيم": 63,
   "يا أيها الناس": 20, "يا أيها الذين آمنوا": 89, "يا موسى": 24, "أقيموا الصلاة": 12, "الليل والنهار": 21,
   "كل شيء": 116, "يمحو الله": 1, "أيها المؤمنون": 1, "التوراة والإنجيل": 8,
 }
@@ -94,6 +115,15 @@ for (const [typed, wanted] of [["کتاب", "كتاب"], ["علی", "علي"]]) 
 expect(!search.holds("abc")("عزيز حكيم") && !search.holds("١٩")("عزيز حكيم"), "a filter without letters finds all")
 expect(search.holds("")("عزيز حكيم") && search.holds("حكيم")("عزيز حكيم"), "a filter hides what it should show")
 expect(search.searchWord("ألم", verses).near === null, "ألم stands in the text, but is said to be missing")
+expect(search.searchWord("الموءودة", verses).near === null, "الموءودة is only another spelling of الموءدة")
+// Every word with a hamza at its end is found by its own letters.
+const withHamza = new Set(verses.flatMap(({ verseText }) => verseText.split(/\s+/)).filter((word) => /..[ءأؤئ]$/.test(bare(word))))
+for (const word of withHamza) {
+  expect(search.generateWholeWordRegex(bare(word)).test(word), `${bare(word)} does not find ${word}`)
+}
+// Only the typed word is called the same, not what also counts as it (رَحِمَهُ).
+const same = search.searchWord("رحمة", verses).results.filter((item) => item.typed).map((item) => item.word)
+expect(same.join() === "رحمة", `called the same as رحمة: ${same}`)
 // A long pasted text must not stop the page.
 const pasted = verses.slice(2000, 2040).map(({ verseText }) => bare(verseText).split(/\s+/).at(-1)).join(" ") + " ثلاجة سيارة"
 const start = performance.now()
@@ -130,6 +160,31 @@ for (let i = 0; i < all.length; i += 60) {
   }
   checked++
 }
+
+// What a word marks in a sura: [sura, word, verses, only as a part of other words].
+for (const [sura, word, count, isPart] of [
+  [2, "إبراهيم", 12, false], [81, "الموءودة", 1, false], [15, "فأسقيناكموه", 1, false], [2, "الم", 1, false], [15, "الم", 18, true],
+  [2, "موسىٰ", 11, false], [2, "الصلاة", 6, false], [2, "رحمة", 2, false], [18, "قل", 6, false], [2, "تلفزيون", 0, true],
+]) {
+  const inSura = verses.filter(({ fileName }) => parseInt(fileName, 10) === sura)
+  const matcher = search.matcherOf(word, inSura)
+  const found = inSura.filter(({ verseText }) => matcher.test(verseText)).length
+  expect(found === count && matcher.isPart === isPart, `${word} in sura ${sura}: ${found} verses, part ${matcher.isPart}`)
+}
+
+// A verse pasted from a printed text is found, though the copy for counting lacks hamzas.
+const printed = JSON.parse(readFileSync(path.join(data, "../resources/allVersesWithTashkeel.json"), "utf8"))
+printed.forEach((text, at) => {
+  if (!search.isPassage(text)) return
+  expect(search.versesHolding(text, verses, printed).includes(verses[at]), `pasted, not found: ${verses[at].fileName}:${verses[at].verseIndex}`)
+})
+const place = (typed) => search.placeOf(typed, index)
+for (const [typed, sura, verse] of [["2-255", 2, 255], ["2:255-257", 2, 255], ["18", 18, null], ["٢:٢٥٥", 2, 255], ["2/255", 2, 255]]) {
+  expect(place(typed)?.sura === sura && place(typed)?.verse === verse, `place ${typed}: ${JSON.stringify(place(typed))}`)
+}
+for (const typed of ["114:9", "115:1", "2:0", "الكهف 200", "115", "رحمة", "قل 3"]) expect(!place(typed), `no place, but found: ${typed}`)
+for (const typed of ["114:9", "115:1", "2:0", "الكهف 200", "115"]) expect(search.noSuchPlace(typed, index), `no answer for ${typed}`)
+for (const typed of ["2:255", "رحمة", "قل 3", "18"]) expect(!search.noSuchPlace(typed, index), `answer for ${typed}`)
 
 if (problems.length) {
   console.error(`Search: ${problems.length} problems\n${problems.join("\n")}`)

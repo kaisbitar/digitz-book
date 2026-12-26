@@ -1,35 +1,26 @@
 <template>
-  <v-card variant="plain" class="sura-board-overflow position-relative">
-    <v-card
-      v-if="wordReport.length"
-      variant="outlined"
-      class="letters-report bg-background"
-    >
-      <v-table density="compact" class="bg-background">
-        <thead>
-          <tr>
-            <th class="text-center">{{ t('ترتيب') }}</th>
-            <th class="text-center">{{ t('حرف') }}</th>
-            <th class="text-center">{{ t('مرة') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="item in wordReport" :key="item.letter">
-            <td class="text-center">{{ item.index + 1 }}</td>
-            <td class="text-center text-h6 font-weight-bold">{{ item.letter }}</td>
-            <td class="text-center">{{ item.count }}</td>
-          </tr>
-        </tbody>
-      </v-table>
-    </v-card>
-    <VueApexCharts v-if="letterOrder.length" :series="series" :options="chartOptions" :height="height" />
+  <v-card elevation="0" class="sura-board-overflow bg-background">
+    <!-- Above the bars, so that it hides none of them. -->
+    <div v-if="wordReport.length" class="d-flex flex-wrap ga-1 px-3 pt-2" dir="rtl">
+      <v-chip v-for="item in wordReport" :key="item.letter" size="small" variant="tonal">
+        <span class="font-weight-bold me-2" lang="ar">{{ item.letter }}</span>{{ item.count }}
+      </v-chip>
+    </div>
+    <p class="text-caption text-medium-emphasis px-3 pt-2 mb-0" aria-live="polite">
+      <template v-if="tapped"><strong lang="ar">{{ tapped.letter }}</strong> {{ counted(tapped.count, "time") }} · </template>
+      {{ t("الحروف مرتّبة بحسب كثرتها في القرآن كله.") }}
+    </p>
+    <div v-if="letterOrder.length" @touchend.passive="onTouch">
+      <VueApexCharts :series="series" :options="chartOptions" :height="height" />
+    </div>
   </v-card>
 </template>
 
 <script setup>
 import { t } from "@/i18n"
 import VueApexCharts from "vue3-apexcharts"
-import { computed } from "vue"
+import { computed, ref, watch } from "vue"
+import { counted } from "@/utils/counted"
 import { useTheme } from "vuetify"
 import lettersOptions from "@/assets/lettersOptions"
 import { countLettersInQuran, lettersOf } from "@/utils/letterUtils"
@@ -70,6 +61,16 @@ const counts = computed(() =>
   letterOrder.value.map((letter) => suraCounts.value[letter] || 0),
 )
 
+// By touch the chart says nothing itself: the bar under the finger is named above it.
+const tapped = ref(null)
+watch(() => props.verses, () => (tapped.value = null))
+const onTouch = ({ currentTarget, changedTouches }) => {
+  const plot = currentTarget.querySelector(".apexcharts-grid")?.getBoundingClientRect()
+  const at = plot && Math.floor(((changedTouches[0].clientX - plot.left) / plot.width) * letterOrder.value.length)
+  const letter = letterOrder.value[at]
+  if (letter) tapped.value = { letter, count: counts.value[at] || 0 }
+}
+
 const wordLetters = computed(() => lettersOf(props.word))
 
 const wordReport = computed(() => {
@@ -77,7 +78,7 @@ const wordReport = computed(() => {
   for (const letter of wordLetters.value) {
     const index = letterOrder.value.indexOf(letter)
     if (index < 0) continue
-    report.push({ letter, index, count: counts.value[index] || 0 })
+    report.push({ letter, count: counts.value[index] || 0 })
   }
   return report
 })
@@ -119,16 +120,6 @@ const chartOptions = computed(() => {
   return options
 })
 
-const height = computed(() => Math.max(320, window.innerHeight - 280))
+const height = computed(() => Math.max(300, window.innerHeight - 320))
 </script>
 
-<style scoped>
-.letters-report {
-  position: absolute;
-  z-index: 4;
-  top: 8px;
-  inset-inline-start: 12px;
-  width: max-content;
-  pointer-events: none;
-}
-</style>

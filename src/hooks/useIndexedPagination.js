@@ -49,6 +49,11 @@ export function useIndexedPagination(
     currentPage.value = 1
   }
 
+  // Loads as far as this item, for whoever wants to see it now.
+  const showUntil = (index) => {
+    currentPage.value = Math.max(currentPage.value, Math.floor(index / itemsPerPage) + 1)
+  }
+
   const handleInfiniteScroll = (event) => {
     loadMoreItems()
   }
@@ -67,6 +72,7 @@ export function useIndexedPagination(
     currentPage,
     paginatedItems,
     loadMoreItems,
+    showUntil,
     resetPagination,
     handleInfiniteScroll,
     isLoading,

@@ -52,5 +52,5 @@ export const familyOf = (root) => {
       verses: verses.size,
       forms: [...forms].sort((a, b) => b[1] - a[1]).map(([word]) => word),
     }))
-    .sort((a, b) => b.count - a.count)
+    .sort((a, b) => b.verses - a.verses)
 }

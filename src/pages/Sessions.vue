@@ -69,7 +69,7 @@
         <v-card-text class="text-body-2 pb-1">
           <div v-if="session.searches.length" dir="auto">
             {{ t("بحثتَ عن:") }}
-            <span class="arabic">{{ session.searches.slice(0, 8).map((s) => s.word).join(comma) }}</span>
+            <span class="arabic">{{ some(session.searches.map((s) => s.word)) }}</span>
           </div>
           <div v-if="session.opened.length">
             {{ t("فتحتَ:") }}
@@ -167,10 +167,12 @@
 
 <script setup>
 import { holds } from "@/utils/looseText"
+import { suraTitle } from "@/utils/suraUtils"
 import { computed, ref, watch } from "vue"
 import { useRouter } from "vue-router"
 import LoginNotice from "@/components/Auth/LoginNotice.vue"
 import SessionsOverview from "@/components/Sessions/SessionsOverview.vue"
+import { useReturn } from "@/hooks/useWayBack"
 import { comma, t } from "@/i18n"
 import { dateTime, duration, number } from "@/sessions/format"
 import { activeTime } from "@/sessions/rules.mjs"
@@ -191,10 +193,13 @@ const limit = ref(PAGE)
 const editing = ref(null)
 // A session, or "all".
 const deleting = ref(null)
+useReturn("sessions", { page: "sessions", scroll: [".sessions-page"], state: { view, query, limit } })
 watch(query, () => (limit.value = PAGE))
 
-const suraNames = (session) =>
-  [...new Set(session.opened.map((o) => o.name || o.sura))].slice(0, 8).join(comma)
+const MOST = 8
+const some = (names) =>
+  names.slice(0, MOST).join(comma) + (names.length > MOST ? ` ${t("و{n} أخرى", { n: names.length - MOST })}` : "")
+const suraNames = (session) => some([...new Set(session.opened.map((o) => o.name || o.sura))])
 
 const found = computed(() => {
   const typed = (query.value || "").trim().toLowerCase()
@@ -202,7 +207,7 @@ const found = computed(() => {
   // A title can be in English too, which `holds` does not read.
   const latin = /[a-z0-9]/.test(typed)
   return store.newestFirst.filter((s) => {
-    const text = [sessionTitle(s), ...s.searches.map((i) => i.word), ...s.opened.map((o) => o.name)].join(" ")
+    const text = [sessionTitle(s), ...s.searches.map((i) => i.word), ...s.opened.map((o) => o.name && suraTitle(o.name)), ...s.chat.filter((m) => m.role === "user").map((m) => m.content)].join(" ")
     return latin ? text.toLowerCase().includes(typed) : isWanted(text)
   })
 })

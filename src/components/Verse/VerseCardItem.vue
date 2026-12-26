@@ -7,9 +7,12 @@
     variant="outlined"
   >
     <div class="d-flex mb-2">
-      <v-card-subtitle class="">
-        <v-badge :content="index + 1" inline class="me-2" />
-        <bdi>{{ suraNumber }} {{ suraName }}</bdi> - {{ t('آية') }} {{ item.verseIndex }}
+      <v-card-subtitle>
+        <!-- The way to the verse for the keyboard; the click goes on to the card. -->
+        <button type="button" class="place">
+          <v-badge :content="index + 1" inline color="count-key-item" class="me-2" role="img" aria-live="off" :aria-label="String(index + 1)" />
+          <bdi>{{ suraNumber }} {{ suraName }}</bdi> - {{ t('آية') }} {{ item.verseIndex }}
+        </button>
       </v-card-subtitle>
       <v-btn
         :disabled="!canShare"
@@ -66,6 +69,8 @@ const props = defineProps({
     default: false,
   },
   highlightWords: { type: Array, default: null },
+  // Or: whoever shows the card marks the text.
+  mark: { type: Function, default: undefined },
   index: Number,
   active: Boolean,
 })
@@ -77,14 +82,19 @@ const displayText = computed(() => {
   return props.item.verseText.replace(/[\u064B-\u0652\u0670]/g, "")
 })
 
-// Each word stays as it is; the marked ones get a background around them.
+// Each word stays as it is; the marked ones get a background around them. `not` are
+// words with the same letters that are another word: مَنَّ beside مِن.
 const forms = computed(() => new Set(props.highlightWords || []))
+const others = computed(() => new Set(props.highlightWords?.not || []))
+const isMarked = (word) =>
+  forms.value.has(word) || (forms.value.has(word.replace(/[\u064B-\u0652\u0670]/g, "")) && !others.value.has(word))
 const markedText = computed(() => {
+  if (props.mark) return props.mark(displayText.value)
   if (!props.highlightWords) return highlight(displayText.value, props.textToHighlight, props.exact)
   return displayText.value
     .split(" ")
     .map((word) =>
-      forms.value.has(word) || forms.value.has(word.replace(/[\u064B-\u0652\u0670]/g, ""))
+      isMarked(word)
         ? `<span class="highlight-match">${word}</span>`
         : word,
     )
@@ -133,4 +143,9 @@ const countData = computed(() => ({
   },
 }))
 </script>
-<style scoped></style>
+<style scoped>
+.place {
+  font: inherit;
+  color: inherit;
+}
+</style>

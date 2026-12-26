@@ -48,6 +48,11 @@ const fixedLetterValues = {
   ظ: 28, // 853
 }
 
+// The values, and the letter under which each other one is counted, for whoever shows them.
+export const letterValues = fixedLetterValues
+export const baseLetter = (letter) =>
+  letter === "ٱ" ? "ا" : fixedLetterValues[letter] ? letter : calculationVariations[letter]?.[0] || letter
+
 export const calculateValue = (text) => {
   if (!text) return 0
   text = text
@@ -73,7 +78,6 @@ const calculateSingleWordValue = (word) => {
       }
     }
 
-    console.warn(`No value found for letter: ${letter}`)
     return sum
   }, 0)
 }

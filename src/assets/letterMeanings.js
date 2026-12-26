@@ -209,10 +209,6 @@ const charsOf = (text) =>
     .map(toRootChar)
     .filter((key) => letterByChar[key])
 
-// The letters of a root (or of a word without one), once each, with meanings.
-export const lettersOf = (root) =>
-  [...new Set(charsOf(root))].map((key) => letterByChar[key])
-
 // The letters of a root in order, each read by its place: first, middle or last.
 // A letter that repeats next to itself (ربب) is one row with both places.
 export const lettersByPlace = (root) => {
@@ -233,6 +229,7 @@ export const lettersByPlace = (root) => {
       key,
       from: i + 1,
       to: i + 1,
+      place,
       text: LETTER_POSITIONS[key][place],
     })
   })

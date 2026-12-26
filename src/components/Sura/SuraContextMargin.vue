@@ -13,7 +13,7 @@
       @click="open(mark, $event)"
       @keydown.enter.stop
     >
-      <span class="mark-name">{{ mark.label }}</span>
+      <span v-if="mark.height >= LEAST_FOR_NAME" class="mark-name">{{ mark.label }}</span>
     </button>
 
     <v-menu
@@ -44,9 +44,9 @@
               variant="outlined"
               @click="follow(mention)"
             >
-              {{ mention.type === "to" ? t('إلى {name}', { name: mention.name }) : mention.name }}
+              {{ mention.type === "to" ? t('إلى {name}', { name: afterPreposition(mention.name) }) : mention.name }}
               <span class="text-medium-emphasis ms-1">
-                <template v-if="mention.byName">· {{ t('من {name}', { name: mention.byName }) }}</template>
+                <template v-if="mention.byName">· {{ t('من {name}', { name: afterPreposition(mention.byName) }) }}</template>
                 · {{ mention.range }}
               </span>
             </v-chip>
@@ -63,8 +63,9 @@
 
 <script setup>
 import { comma, t } from "@/i18n"
+import { useBackCloses } from "@/hooks/useWayBack"
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from "vue"
-import { inThread } from "@/assets/contextMentions"
+import { afterPreposition, inThread } from "@/assets/contextMentions"
 
 const props = defineProps({
   passages: { type: Array, required: true },
@@ -75,6 +76,8 @@ const props = defineProps({
 const emit = defineEmits(["follow"])
 
 const MIN_HEIGHT = 14
+// Below this only the first letters would show. The name stands in the tooltip and the menu.
+const LEAST_FOR_NAME = 34
 
 const namesOf = (passage, type) => [
   ...new Set(passage.mentions.filter((m) => m.type === type).map((m) => m.name)),
@@ -82,7 +85,7 @@ const namesOf = (passage, type) => [
 const labelOf = (passage) =>
   [
     namesOf(passage, "prophet").join(comma),
-    namesOf(passage, "to").map((name) => t("إلى {name}", { name })).join(comma),
+    namesOf(passage, "to").map((name) => t("إلى {name}", { name: afterPreposition(name) })).join(comma),
   ]
     .filter(Boolean)
     .join(" · ")
@@ -148,6 +151,7 @@ onUnmounted(() => {
 })
 
 const isOpen = ref(false)
+useBackCloses(() => isOpen.value, () => (isOpen.value = false))
 const target = ref(undefined)
 const selected = shallowRef(null)
 const groups = computed(() =>
@@ -190,8 +194,8 @@ const follow = ({ type, key }) => {
 
 @media (max-width: 600px) {
   .context-margin {
-    right: -15px;
-    width: 14px;
+    right: -16px;
+    width: 16px;
   }
 }
 
@@ -218,7 +222,7 @@ const follow = ({ type, key }) => {
   overflow: hidden;
   text-overflow: ellipsis;
   max-height: 100%;
-  line-height: 1;
+  line-height: 16px;
 }
 
 .mark.followed {

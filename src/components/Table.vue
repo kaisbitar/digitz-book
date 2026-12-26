@@ -1,24 +1,25 @@
+<!-- The verses of a sura as a table. -->
 <template>
   <v-data-table
     ref="tableRef"
     :headers="tableHeaders"
-    :items="filteredTableData"
+    :header-props="{ tabindex: 0, onKeydown: (event: KeyboardEvent) => onHeaderKey(event) }"
+    :items="tableData"
     :loading-text="t('تنزيل الكتاب..')"
+    :no-data-text="t('لا آية فيها هذه الكلمة.')"
     :fixed-header="true"
     :height="tableHeight"
     items-per-page="-1"
     hide-default-footer
+    @update:sort-by="$emit('sort', $event)"
   >
     <template v-slot:item="{ item, index }">
       <TableRow
         :item="item"
         :index="index"
-        :isIndexItem="isIndexItem"
-        :search="search"
+        :mark="mark"
         :activeItemKey="activeItemKey"
         :activeItemClass="activeItemClass"
-        :dimmed="isDimmed(item)"
-        :hideBorder="hideBorder(item)"
         :headerKeys="tableHeaders.map((header) => header.key)"
         @rowClicked="$emit('rowClicked', item)"
       />
@@ -28,97 +29,42 @@
 
 <script setup lang="ts">
 import { t } from "@/i18n"
-import { ref, watch, onMounted, nextTick, onUnmounted, computed } from "vue"
-import { useInputFiltering } from "@/mixins/inputFiltering"
-import { createArabicPattern } from "@/utils/arabicUtils"
-import { holds, placeOf } from "@/utils/looseText"
-import { nearWords } from "@/utils/nearWords"
+import { ref, onMounted } from "vue"
 
 interface TableItem {
   [key: string]: any
   verseNumberToQuran?: string | number
-  isIndexItem?: boolean
 }
-const props = defineProps<{
+defineProps<{
   tableData: TableItem[]
   tableHeaders: any[]
-  tableInputText?: string
+  // Marks the searched word in the text of a verse.
+  mark?: (text: string) => string
   activeItemKey: string | number
   activeItemClass: string
-  isIndexItem?: boolean
   tableHeight?: string
-  dimFileNames?: Set<string> | null
 }>()
 
 const tableRef = ref(null)
 
-const { search } = useInputFiltering()
-
 const emit = defineEmits<{
   (e: "rowClicked", item: TableItem): void
   (e: "scroll", event: Event): void
+  // [{ key, order }]: only a part of the verses is in the table, the owner sorts them all.
+  (e: "sort", by: { key: string; order: string }[]): void
 }>()
 
-const handleScroll = (event: Event) => {
-  emit("scroll", event)
+const onHeaderKey = (event: KeyboardEvent) => {
+  if (event.key !== "Enter") return
+  // For the header alone: on the page Enter opens the chosen verse.
+  event.stopPropagation()
+  ;(event.currentTarget as HTMLElement).click()
 }
 
-const isDimmed = (item: TableItem) => {
-  const names = props.dimFileNames
-  if (!names) return false
-  if (item.fileName === "000المصحف") return names.size === 0
-  return !names.has(item.fileName)
-}
-
-const hideBorder = (item: TableItem) => {
-  if (!props.dimFileNames) return false
-  return !isDimmed(item)
-}
-
-const filteredTableData = computed(() => {
-  if (!search.value || !search.value.trim()) {
-    return props.tableData
-  }
-
-  // The list of suras: by number, or by name in any spelling.
-  if (props.isIndexItem) {
-    const typed = search.value.trim()
-    if (/^[\d٠-٩]+$/.test(typed)) {
-      const number = placeOf(`سورة ${typed}`, props.tableData)?.sura
-      return props.tableData.filter((item) => Number(item.suraNumber) === number)
-    }
-    const isWanted = holds(typed.replace(/^سور[ةه]\s+/, ""))
-    const found = props.tableData.filter((item) => isWanted(item.suraName))
-    if (found.length) return found
-    const names = nearWords(typed, props.tableData.map((item) => [item.suraName, 1])).words
-    return names.map((name) => props.tableData.find((item) => item.suraName === name))
-  }
-
-  const pattern = createArabicPattern(search.value)
-  return props.tableData.filter((item) => {
-    // Search in all text fields of the item
-    return Object.values(item).some((value) => {
-      if (value === null || value === undefined) return false
-      return pattern.test(String(value))
-    })
-  })
-})
-
-watch(
-  () => props.tableInputText,
-  (newValue) => {
-    search.value = newValue || ""
-  },
-  { immediate: true }
-)
-
-onMounted(async () => {
-  search.value = props.tableInputText
-
-  const scrollContainer = tableRef.value.$el.querySelector(".v-table__wrapper")
-  if (scrollContainer) {
-    scrollContainer.addEventListener("scroll", handleScroll)
-  }
+onMounted(() => {
+  tableRef.value.$el
+    .querySelector(".v-table__wrapper")
+    ?.addEventListener("scroll", (event: Event) => emit("scroll", event), { passive: true })
 })
 </script>
 

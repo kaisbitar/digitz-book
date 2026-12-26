@@ -1,5 +1,5 @@
 <template>
-  <div class="hums-player d-flex flex-row-reverse align-center ga-2 px-2 py-1">
+  <div class="hums-player d-flex align-center ga-2 px-2 py-1" :class="{ 'flex-row-reverse': !isEnglish }">
     <v-btn
       :icon="isPlaying ? 'mdi-pause' : 'mdi-play'"
       :aria-label="isPlaying ? t('إيقاف') : t('تشغيل')"
@@ -21,7 +21,7 @@
         @update:model-value="$emit('seek', $event)"
       />
     </v-locale-provider>
-    <span class="hums-time text-caption">{{ formatTime(total) }}</span>
+    <span class="hums-time text-caption"><span v-if="$vuetify.display.xs">/ </span>{{ formatTime(total) }}</span>
     <v-btn
       :aria-label="t('تكرار')"
       icon="mdi-repeat"
@@ -96,7 +96,7 @@
 </template>
 
 <script setup>
-import { t } from "@/i18n"
+import { isEnglish, t } from "@/i18n"
 import { computed } from "vue"
 import { LETTER_DIVISOR } from "@/utils/wordTone"
 import { WAV_MAX_SECONDS } from "@/hooks/useHumsAudio"
@@ -146,3 +146,39 @@ const formatTime = (seconds) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
 }
 </script>
+
+<style scoped>
+.hums-player {
+  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+}
+
+.hums-time {
+  min-width: 3px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.hums-hint {
+  max-width: 40vw;
+}
+
+/* Phone: the buttons alone fill the bar, so give the scrubber its own row
+   instead of letting it collapse to nothing. The locale provider is
+   display:contents, so the slider itself is the flex item to size. */
+@media (max-width: 600px) {
+  .hums-player {
+    flex-wrap: wrap;
+    gap: 4px !important;
+  }
+
+  .hums-player .v-slider {
+    order: -1;
+    flex: 0 0 100%;
+    margin-inline: 0;
+  }
+
+  .hums-hint {
+    display: none;
+  }
+}
+</style>
