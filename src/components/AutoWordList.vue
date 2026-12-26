@@ -161,7 +161,7 @@
           <LetterMeanings :root="root || word" />
         </div>
         <div v-show="tool === 'assistant'" class="tool-body">
-          <AssistantPanel />
+          <AssistantPanel :word="selectedWord || word" />
         </div>
       </aside>
     </div>

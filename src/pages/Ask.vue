@@ -1,20 +1,30 @@
 <template>
   <v-container class="ask-page pa-2">
     <v-card variant="outlined" class="h-100 d-flex flex-column">
-      <AssistantPanel :question="question" @asked="onAsked" />
+      <AssistantPanel />
     </v-card>
   </v-container>
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { onMounted } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import AssistantPanel from "@/components/Assistant/AssistantPanel.vue"
+import { useAssistantStore } from "@/stores/assistantStore"
 
 const route = useRoute()
 const router = useRouter()
-const question = computed(() => String(route.query.q || ""))
-const onAsked = (q) => router.replace({ query: { q } })
+const assistant = useAssistantStore()
+
+// A question from Home is asked once and taken out of the address, so a reload
+// does not ask it again. It starts a new conversation.
+onMounted(async () => {
+  const question = String(route.query.q || "").trim()
+  if (!question) return
+  await router.replace({ query: {} })
+  assistant.load()
+  assistant.ask(question)
+})
 </script>
 
 <style scoped>
