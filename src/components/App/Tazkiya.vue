@@ -169,20 +169,21 @@ const isConnected = ref(null)
 // What is being written outlives a reload, as the change of language is one. In this tab
 // only, and only for who wrote it.
 const DRAFT = "RusulTazkiya"
-const draft = (() => {
+const readDraft = () => {
   try {
     const kept = JSON.parse(sessionStorage.getItem(DRAFT) || "null")
-    return kept?.email === auth.email ? kept : null
+    return kept && kept.email === auth.email ? kept : null
   } catch {
     return null
   }
-})()
+}
+const draft = readDraft()
 const kind = ref(draft?.kind || "fault")
 const text = ref(draft?.text || "")
 watch([kind, text], () => {
   try {
     if (text.value.trim() && auth.email) sessionStorage.setItem(DRAFT, JSON.stringify({ email: auth.email, kind: kind.value, text: text.value }))
-    else sessionStorage.removeItem(DRAFT)
+    else if (auth.email) sessionStorage.removeItem(DRAFT)
   } catch {
     // Then it only does not outlive the reload.
   }
@@ -282,6 +283,12 @@ watch(
       sent.value = null
     }
     writer = email
+    // After a reload without a login: what this person had written before.
+    const kept = !text.value && readDraft()
+    if (kept) {
+      kind.value = kept.kind
+      text.value = kept.text
+    }
   },
 )
 // The same report sent twice, because an answer got lost, stays one: a mark for as long as
