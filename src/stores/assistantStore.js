@@ -4,6 +4,7 @@
 import { defineStore } from "pinia"
 import { askAssistant, fetchAssistantStatus } from "@/api/assistant"
 import { locale } from "@/i18n"
+import { useAuthStore } from "@/stores/authStore"
 
 // The server reads no more than this of the conversation, and refuses a body
 // that grows without end.
@@ -35,7 +36,7 @@ export const useAssistantStore = defineStore("assistant", {
 
     async ask(question) {
       const content = String(question || "").trim()
-      if (!content || this.loading) return
+      if (!content || this.loading || !useAuthStore().isAuthenticated) return
       this.messages.push({ role: "user", content, at: Date.now() })
       await this.answer()
     },
@@ -62,6 +63,7 @@ export const useAssistantStore = defineStore("assistant", {
         await askAssistant({
           messages: history,
           locale,
+          token: useAuthStore().token,
           signal: controller.signal,
           onEvent: (event) => {
             if (event.type === "status") this.tool = event.tool
@@ -80,6 +82,7 @@ export const useAssistantStore = defineStore("assistant", {
       } catch (error) {
         if (!controller.signal.aborted) reply.error = error.message
         if (reply.error === "not_connected") this.connected = false
+        if (reply.error === "login_required") useAuthStore().signOut()
       } finally {
         if (request === controller) {
           request = null

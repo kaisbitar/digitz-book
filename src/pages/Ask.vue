@@ -11,6 +11,7 @@ import { onMounted } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import AssistantPanel from "@/components/Assistant/AssistantPanel.vue"
 import { useAssistantStore } from "@/stores/assistantStore"
+import { useAuthStore } from "@/stores/authStore"
 import { useSessionStore } from "@/stores/sessionStore"
 
 const route = useRoute()
@@ -22,7 +23,8 @@ const sessions = useSessionStore()
 // does not ask it again. Outside a session it starts a new conversation.
 onMounted(async () => {
   const question = String(route.query.q || "").trim()
-  if (!question) return
+  // Without a login it stays in the address, and is asked after the login.
+  if (!question || !useAuthStore().isAuthenticated) return
   await router.replace({ query: {} })
   if (!sessions.loaded) await sessions.load()
   if (!sessions.active) assistant.load()

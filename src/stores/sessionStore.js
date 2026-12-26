@@ -2,7 +2,7 @@
 // search, sura or question, and is over after 30 minutes without activity. It
 // keeps its tabs, what was searched and opened, the conversation with the
 // assistant and when the reader was active. It never keeps search results or
-// Quran text: those come from the data again.
+// Quran text: those come from the data again. Without a login it is not saved.
 import { defineStore } from "pinia"
 import { sessionStorageAdapter as storage } from "@/sessions/storage"
 import { activeTime, complete, isOver, lastActive, putTab, tabKey } from "@/sessions/rules.mjs"
@@ -66,6 +66,23 @@ export const useSessionStore = defineStore("sessions", {
       if (this.active && isOver(this.active)) await this.endIdle()
       if (this.active) this.showChat(this.active.chat)
       this.loaded = true
+    },
+
+    // Someone logged in or out. What was done before a login is kept with it.
+    async changeOwner(email) {
+      useAssistantStore().stop()
+      await this.save()
+      const guest = storage.getOwner() ? null : { sessions: this.sessions, active: this.activeId }
+      this.loaded = false
+      storage.setOwner(email)
+      if (email && guest) {
+        for (const session of guest.sessions) await this.write(JSON.parse(JSON.stringify(session)))
+        if (guest.active) await storage.setActive(guest.active)
+      }
+      if (!guest?.active || !email) this.currentTab = null
+      this.endedId = null
+      this.showChat()
+      await this.load()
     },
 
     async read() {

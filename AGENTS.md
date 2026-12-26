@@ -123,6 +123,22 @@ as the hidden basis of its own answer.
 - Two gestures in the text: a click opens the word summary; a double click, the
   verse number or Enter opens the verse view.
 
+## Login
+
+The app is open to everyone. The assistant and saving (sessions, notes) need a
+login, and only the accounts made on the server can log in. There is no sign-up.
+
+- Accounts: `npm run user -- add <email>` in the API repo. Never write an email
+  address or a password into the code or into git: this repository is public.
+- API: `services/auth.js`, `requireLogin` on `POST /api/assistant`. The server
+  decides; hiding a button in the app protects nothing.
+- App: `src/stores/authStore.js`, `src/components/Auth/`. Use `LoginNotice.vue`
+  in place of a feature that needs a login.
+- Sessions and notes stay in the browser, for each account apart. They are not
+  encrypted: someone with access to the browser's files can still read them.
+- Supabase is no longer used: its project address does not exist any more
+  (checked 23 December 2026). `supabase/` is kept until the database is decided.
+
 ## Dictionaries
 
 - **معجم مقاييس اللغة** by Ibn Faris (d. 395 AH) is the main one: it states the
@@ -184,6 +200,7 @@ In the app: `src/components/Assistant/`, `src/stores/assistantStore.js`,
 A session starts by itself with the first search, sura or question, and is over
 after 30 minutes without activity (`IDLE_LIMIT`). The reader can continue it,
 rename it, delete it, or turn sessions off. Everything stays in the browser.
+Without a login the session and its tabs live in memory until the page closes.
 
 | Where | What |
 | --- | --- |

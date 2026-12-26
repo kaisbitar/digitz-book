@@ -45,7 +45,7 @@
       size="default"
       @toggle="toggleIndexDrawer"
     />
-    <!-- <UserAvatar /> -->
+    <AccountMenu />
   </v-app-bar>
 
   <SessionTabs />
@@ -75,6 +75,7 @@ import { useSessionStore } from "@/stores/sessionStore"
 import { sessionTitle } from "@/stores/sessionStore"
 import SearchBar from "@/components/SearchBar.vue"
 import SessionTabs from "@/components/Sessions/SessionTabs.vue"
+import AccountMenu from "@/components/Auth/AccountMenu.vue"
 
 const router = useRouter()
 const display = useDisplay()

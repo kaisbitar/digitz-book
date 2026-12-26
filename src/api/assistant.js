@@ -9,12 +9,12 @@ export async function fetchAssistantStatus() {
 }
 
 // Calls onEvent for each event. Throws an Error whose message is an error code.
-export async function askAssistant({ messages, locale, signal, onEvent }) {
+export async function askAssistant({ messages, locale, token, signal, onEvent }) {
   let response
   try {
     response = await fetch(url(), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ messages, locale }),
       signal,
     })

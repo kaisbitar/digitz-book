@@ -1,156 +1,76 @@
 <template>
-  <v-container fluid>
-    <v-row justify="center">
-      <v-col cols="12" sm="8" md="6" lg="4">
-        <v-card class="pa-4">
-          <v-form @submit.prevent="handleSubmit">
-            <v-text-field
-              v-model="email"
-              :label="t('البريد الإلكتروني')"
-              type="email"
-              autocomplete="email"
-              required
-            ></v-text-field>
-
-            <v-text-field
-              v-model="password"
-              :label="t('كلمة المرور')"
-              type="password"
-              autocomplete="current-password"
-              required
-            ></v-text-field>
-
-            <v-btn
-              type="submit"
-              color="primary"
-              block
-              :loading="authStore.loading"
-            >
-              {{ t('تسجيل الدخول') }}
-            </v-btn>
-
-            <div class="mt-4 text-center">
-              {{ t('ليس لديك حساب؟') }}
-              <v-btn
-                variant="text"
-                color="primary"
-                @click="router.push('/register')"
-                :disabled="authStore.loading"
-              >
-                {{ t('انشاء حساب') }}
-              </v-btn>
-            </div>
-
-            <v-alert v-if="error" type="error" class="mt-3">
-              {{ error }}
-            </v-alert>
-          </v-form>
-
-          <v-divider class="my-4">
-            <v-chip variant="text">or</v-chip>
-          </v-divider>
-
-          <v-btn
-            block
-            variant="outlined"
-            color="primary"
-            :disabled="authStore.loading"
-            @click="handleGoogleLogin"
-            class="mb-4"
-          >
-            <v-icon start icon="mdi-google" class="mr-2"></v-icon>
-            <!-- {{ authStore.loading ? "Signing in..." : " Google" }} -->
-            {{ " Google" }}
-          </v-btn>
-
-          <!-- <v-btn
-            block
-            variant="outlined"
-            color="primary"
-            :loading="authStore.loading"
-            :disabled="authStore.loading"
-            @click="handleFacebookLogin"
-            class="mb-4"
-          >
-            <v-icon start icon="mdi-facebook" class="mr-2"></v-icon>
-            {{ authStore.loading ? "Signing in..." : " Facebook" }}
-          </v-btn> -->
-
-          <v-btn
-            color="warning"
-            variant="text"
-            size="small"
-            @click="handleReset"
-            class="mt-4"
-          >
-            {{ t('مشكلة بتسجيل الدخول؟ انقر هنا') }}
-          </v-btn>
-        </v-card>
-      </v-col>
-    </v-row>
+  <v-container max-width="460">
+    <v-card class="pa-4 mt-4" variant="outlined">
+      <h1 class="text-h5 mb-2">{{ t("تسجيل الدخول") }}</h1>
+      <p class="text-body-2 text-medium-emphasis mb-4">
+        {{ t("القراءة والبحث مفتوحان للجميع. المساعد وحفظ الجلسات والملاحظات لفريق رُسُل وحده الآن.") }}
+      </p>
+      <v-form @submit.prevent="submit">
+        <v-text-field
+          v-model="email"
+          :label="t('البريد الإلكتروني')"
+          type="email"
+          autocomplete="username"
+          dir="ltr"
+          variant="outlined"
+          required
+        />
+        <v-text-field
+          v-model="password"
+          :label="t('كلمة المرور')"
+          type="password"
+          autocomplete="current-password"
+          dir="ltr"
+          variant="outlined"
+          required
+        />
+        <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mb-4">
+          {{ ERRORS[error] || ERRORS.unreachable }}
+        </v-alert>
+        <v-btn type="submit" color="primary" block :loading="loading" :disabled="!email || !password">
+          {{ t("تسجيل الدخول") }}
+        </v-btn>
+      </v-form>
+    </v-card>
   </v-container>
 </template>
 
 <script setup>
-import { t } from "@/i18n"
 import { ref } from "vue"
+import { useRoute, useRouter } from "vue-router"
+import { t } from "@/i18n"
 import { useAuthStore } from "@/stores/authStore"
-import { useRouter } from "vue-router"
 
-const authStore = useAuthStore()
+const ERRORS = {
+  wrong_login: t("البريد الإلكتروني أو كلمة المرور غير صحيحة."),
+  too_many_attempts: t("محاولات كثيرة. حاول بعد ربع ساعة."),
+  no_accounts: t("لا توجد حسابات على الخادم بعد."),
+  unreachable: t("تعذّر الوصول إلى الخادم. تحقّق من اتصالك."),
+}
+
+const auth = useAuthStore()
+const route = useRoute()
 const router = useRouter()
 
 const email = ref("")
 const password = ref("")
 const error = ref("")
-const showResetButton = ref(false)
+const loading = ref(false)
 
-const handleSubmit = async () => {
+const submit = async () => {
+  if (loading.value) return
   error.value = ""
-  const { data, error: authError } = await authStore.signIn(
-    email.value,
-    password.value
-  )
-  if (authError) {
-    error.value = authError.message
-    console.log(authError)
+  loading.value = true
+  try {
+    await auth.signIn(email.value, password.value)
+  } catch (failure) {
+    error.value = failure.message
     return
+  } finally {
+    loading.value = false
   }
-  router.push("/tafsiri")
-}
-
-const handleGoogleLogin = async () => {
-  try {
-    const { error } = await authStore.signInWithProvider("google", {})
-    if (error) throw error
-  } catch (error) {
-    console.error("Google sign-in error:", error)
-  }
-}
-
-const handleFacebookLogin = async () => {
-  try {
-    const { error } = await authStore.signInWithProvider("facebook")
-    if (error) throw error
-  } catch (error) {
-    console.error("Facebook sign-in error:", error)
-  }
-}
-
-// Show reset button after a failed login attempt
-const handleLoginError = () => {
-  showResetButton.value = true
-}
-
-const handleReset = async () => {
-  try {
-    await authStore.forceRefresh()
-  } catch (error) {
-    console.error("Reset error:", error)
-    // As a last resort, redirect to login with a clean slate
-    window.location.href = "/login"
-  }
+  // Only a page of this app.
+  const back = String(route.query.redirect || "")
+  await router.replace(/^\/(?!\/)/.test(back) ? back : { name: "home" })
 }
 </script>
-
-<style scoped></style>

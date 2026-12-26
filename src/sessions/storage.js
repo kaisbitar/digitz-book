@@ -4,17 +4,48 @@ const KEY = "RusulSessions"
 const ACTIVE = "RusulSessionActive"
 const OFF = "RusulSessionsOff"
 
+const KEYS = [KEY, ACTIVE, OFF]
+
+// Without a login nothing is written down: the session lives in memory, and ends
+// with the page. Each account on this browser has its own sessions.
+let owner = null
+let memory = {}
+const nameOf = (key) => `${key}:${owner}`
+const get = (key) => (owner ? localStorage.getItem(nameOf(key)) : memory[key] ?? null)
+const set = (key, value) => {
+  if (owner) localStorage.setItem(nameOf(key), value)
+  else memory[key] = value
+}
+const drop = (key) => {
+  if (owner) localStorage.removeItem(nameOf(key))
+  else delete memory[key]
+}
+
 const read = () => {
   try {
-    const list = JSON.parse(localStorage.getItem(KEY))
+    const list = JSON.parse(get(KEY))
     return Array.isArray(list) ? list : []
   } catch {
     return []
   }
 }
-const write = (list) => localStorage.setItem(KEY, JSON.stringify(list))
+const write = (list) => set(KEY, JSON.stringify(list))
 
 export const sessionStorageAdapter = {
+  getOwner: () => owner,
+  // `email`: the account to save for, or null for nobody.
+  setOwner(email) {
+    owner = email || null
+    memory = {}
+    if (!owner) return
+    // Sessions saved before accounts go to the first one that logs in here.
+    for (const key of KEYS) {
+      const old = localStorage.getItem(key)
+      if (old === null) continue
+      if (get(key) === null) set(key, old)
+      localStorage.removeItem(key)
+    }
+  },
   async list() {
     return read()
   },
@@ -26,28 +57,29 @@ export const sessionStorageAdapter = {
     write(read().filter((item) => item.id !== id))
   },
   async clear() {
-    localStorage.removeItem(KEY)
+    drop(KEY)
   },
   // Whether the reader wants sessions at all.
   async getEnabled() {
-    return localStorage.getItem(OFF) !== "1"
+    return get(OFF) !== "1"
   },
   async setEnabled(enabled) {
-    if (enabled) localStorage.removeItem(OFF)
-    else localStorage.setItem(OFF, "1")
+    if (enabled) drop(OFF)
+    else set(OFF, "1")
   },
   // Calls back when another browser tab changed something.
   onChange(callback) {
-    const listener = ({ key }) => [KEY, ACTIVE, OFF, null].includes(key) && callback()
+    const listener = ({ key }) =>
+      owner && (key === null || KEYS.some((name) => nameOf(name) === key)) && callback()
     window.addEventListener("storage", listener)
     return () => window.removeEventListener("storage", listener)
   },
   // Which session is open on this device.
   async getActive() {
-    return localStorage.getItem(ACTIVE)
+    return get(ACTIVE)
   },
   async setActive(id) {
-    if (id) localStorage.setItem(ACTIVE, id)
-    else localStorage.removeItem(ACTIVE)
+    if (id) set(ACTIVE, id)
+    else drop(ACTIVE)
   },
 }

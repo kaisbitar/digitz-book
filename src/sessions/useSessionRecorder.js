@@ -5,6 +5,8 @@ import { useRoute, useRouter } from "vue-router"
 import { sessionStorageAdapter } from "@/sessions/storage"
 import { useStore } from "@/stores/appStore"
 import { useAssistantStore } from "@/stores/assistantStore"
+import { LOGIN_KEY, useAuthStore } from "@/stores/authStore"
+import { useNotesStore } from "@/stores/notesStore"
 import { useSessionStore } from "@/stores/sessionStore"
 import { useTarteelStore } from "@/stores/TarteelStore"
 
@@ -21,8 +23,14 @@ export function useSessionRecorder() {
   const router = useRouter()
   const app = useStore()
   const assistant = useAssistantStore()
+  const auth = useAuthStore()
+  const notes = useNotesStore()
   const sessions = useSessionStore()
   const tarteel = useTarteelStore()
+
+  // Before any page loads its session.
+  sessionStorageAdapter.setOwner(auth.email)
+  notes.adopt()
 
   // The word saved from the search being typed now: { draftId, word }.
   let typed = null
@@ -135,6 +143,17 @@ export function useSessionRecorder() {
     },
   )
 
+  watch(
+    () => auth.email,
+    async (email) => {
+      notes.adopt()
+      await sessions.changeOwner(email)
+      recordPlaceSoon()
+    },
+  )
+  // Logged in or out in another window.
+  const onLogin = ({ key }) => key === LOGIN_KEY && auth.$hydrate()
+
   let touchedAt = 0
   const onActivity = () => {
     if (!sessions.loaded || Date.now() - touchedAt < 1000) return
@@ -158,12 +177,15 @@ export function useSessionRecorder() {
     document.addEventListener("scroll", onScroll, { capture: true, passive: true })
     document.addEventListener("visibilitychange", onHide)
     stopListening = sessionStorageAdapter.onChange(() => sessions.refresh())
+    window.addEventListener("storage", onLogin)
     sessions.load()
+    auth.check()
   })
   onUnmounted(() => {
     ACTIVITY.forEach((name) => window.removeEventListener(name, onActivity))
     document.removeEventListener("scroll", onScroll, { capture: true })
     document.removeEventListener("visibilitychange", onHide)
+    window.removeEventListener("storage", onLogin)
     stopListening?.()
     stopGuard()
   })

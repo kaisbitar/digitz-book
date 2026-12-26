@@ -86,33 +86,6 @@ const routes = [
     meta: { requiresGuest: true },
   },
   {
-    path: "/register",
-    name: "Register",
-    component: () => import("@/components/Auth/RegisterForm.vue"),
-    meta: { requiresGuest: true },
-  },
-  {
-    path: "/profile",
-    name: "Profile",
-    component: () => import("@/components/Profile/UserProfile.vue"),
-    meta: { requiresAuth: true },
-  },
-  {
-    path: "/auth/callback",
-    name: "AuthCallback",
-    component: () => import("@/views/AuthCallback.vue"),
-    beforeEnter: async (to, from, next) => {
-      const authStore = useAuthStore()
-      try {
-        await authStore.handleAuthCallback()
-        next("/tafsiri")
-      } catch (error) {
-        console.error("Auth callback error:", error)
-        next("/login")
-      }
-    },
-  },
-  {
     path: "/duality",
     name: "duality-test",
     component: () => import("@/components/Tarkeem/Tarkeem.vue"),
@@ -128,8 +101,8 @@ const router = createRouter({
 router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
 
-  if (to.meta.requiresAuth && !authStore.isAuthenticated) {
-    next({ name: "Login", query: { redirect: to.fullPath } })
+  if (to.meta.requiresGuest && authStore.isAuthenticated) {
+    next({ name: "home" })
   } else {
     next()
   }
