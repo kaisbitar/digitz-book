@@ -18,6 +18,7 @@
       </template>
 
       <v-divider class="my-1"></v-divider>
+      <AccountMenu v-if="withAccount" as-list />
     </v-list>
     <AppNavDropDown :components="[ThemeOptions]" />
     <v-list nav class="py-0">
@@ -32,6 +33,7 @@
 
 <script setup>
 import ThemeOptions from "./AppTheme.vue"
+import AccountMenu from "@/components/Auth/AccountMenu.vue"
 import { isEnglish, setLocale } from "@/i18n"
 
 defineProps([
@@ -41,6 +43,7 @@ defineProps([
   "isPermanent",
   "isTemporary",
   "drawer",
+  "withAccount",
 ])
 defineEmits(["navigateTo"])
 </script>

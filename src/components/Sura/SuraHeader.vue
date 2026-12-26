@@ -40,8 +40,8 @@
       />
     </div>
     <v-btn
-      v-if="searchedWord && !hideControls"
-      :icon="isEnglish ? 'mdi-arrow-right' : 'mdi-arrow-left'"
+      v-if="searchedWord && !hideControls && !isFromResults"
+      icon="mdi-database-search-outline"
       :aria-label="t('نتائج {word}', { word: searchedWord })"
       :title="t('نتائج {word}', { word: searchedWord })"
       variant="tonal"
@@ -52,8 +52,9 @@
 </template>
 
 <script setup>
-import { isEnglish, t } from "@/i18n"
+import { t } from "@/i18n"
 import { computed, ref } from "vue"
+import { useWayBack } from "@/hooks/useWayBack"
 import { useDataStore } from "@/stores/dataStore"
 import { useStore } from "@/stores/appStore"
 import { useTarteelStore } from "@/stores/TarteelStore"
@@ -64,6 +65,7 @@ const router = useRouter()
 const dataStore = useDataStore()
 const store = useStore()
 const tarteelStore = useTarteelStore()
+const { before } = useWayBack()
 
 const props = defineProps({
   search: String,
@@ -101,7 +103,10 @@ const goToSura = (offset) => {
   })
 }
 
-// Back to the search this word came from, or a new search for it.
+// The way back in the header leads to these results already.
+const isFromResults = computed(() => before.value.name === "tarteel" && !!before.value.query.q)
+
+// To the search this word came from, or a new search for it.
 const openSearchedWord = () => {
   const word = searchedWord.value.trim()
   if (!word) return

@@ -2,27 +2,39 @@
   <v-navigation-drawer
     :model-value="drawerState"
     @update:model-value="updateDrawerState"
-    :width="display.xs.value ? 340 : 550"
-    :location="'left'"
+    :width="drawerWidth"
+    location="end"
   >
-    <v-toolbar dark>
-      <div class="sura-index-search ms-3">
-        <AppInputField
-          variant="outlined"
-          bg-color="surface"
-          density="compact"
-          :modelValue="search"
-          :fieldPlaceHolder="t('ابحث عن سورة')"
-          :dataToShow="indexData.length - 1"
-          type="QuranCount"
-          @update:modelValue="updateSearchValue"
-        />
-      </div>
-    </v-toolbar>
+    <div class="d-flex align-center ga-1 px-2 index-tools">
+      <AppInputField
+        class="flex-grow-1"
+        variant="outlined"
+        bg-color="surface"
+        density="compact"
+        :modelValue="search"
+        :fieldPlaceHolder="t('ابحث عن سورة')"
+        :dataToShow="indexData.length - 1"
+        type="QuranCount"
+        @update:modelValue="updateSearchValue"
+      />
+      <!-- The name and the verses are enough to find a sura; the other counts fold away. -->
+      <v-btn
+        class="flex-shrink-0 px-2"
+        size="small"
+        :variant="showCounts ? 'tonal' : 'text'"
+        :append-icon="showCounts === isEnglish ? 'mdi-chevron-left' : 'mdi-chevron-right'"
+        :aria-expanded="showCounts"
+        :title="t('الكلمات والحروف والموضع في المصحف')"
+        @click="store.updatePreferences({ indexCounts: !showCounts })"
+      >
+        {{ t("الأعداد") }}
+      </v-btn>
+    </div>
 
     <Table
       :isIndexItem="true"
       class="index-container"
+      :class="{ tight: showCounts && display.xs.value }"
       :activeItemClass="'active-index-item'"
       :tableData="indexData"
       :tableInputText="search"
@@ -37,7 +49,7 @@
 </template>
 
 <script setup>
-import { t } from "@/i18n"
+import { isEnglish, t } from "@/i18n"
 import { ref, computed, watch, onMounted } from "vue"
 import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
@@ -63,8 +75,13 @@ const updateDrawerState = (value) => {
 }
 
 const indexData = computed(() => dataStore.getQuranIndex)
-// A phone has room for the name and the first counts.
-const indexHeaders = computed(() => (display.xs.value ? allHeaders.slice(0, 4) : allHeaders))
+// Open or folded, as the reader left it.
+const showCounts = computed(() => !!store.userPreferences.indexCounts)
+const indexHeaders = computed(() => (showCounts.value ? allHeaders : allHeaders.slice(0, 3)))
+const drawerWidth = computed(() => {
+  if (!showCounts.value) return 290
+  return Math.min(500, display.width.value - 16)
+})
 const allHeaders = [
   { title: t("رقم"), key: "index" }, //Must be called index
   { title: t("السورة"), key: "suraName" },
@@ -166,20 +183,22 @@ onMounted(() => {
   padding-inline: 10px !important;
 }
 
-.sura-index-search {
-  width: calc(100% / 1.618);
-  flex-shrink: 0;
+/* All six columns on a phone. */
+.index-container.tight .v-table__wrapper td,
+.index-container.tight .v-table__wrapper th {
+  padding-inline: 5px !important;
+  font-size: 0.85rem;
 }
 
-.sura-index-search .v-input__control {
-  flex-grow: 1;
+.index-tools {
+  height: 64px;
 }
 
-.sura-index-search .v-input__append {
+.index-tools .v-input__append {
   display: none;
 }
 
-.sura-index-search .v-field {
+.index-tools .v-field {
   font-size: 0.875rem;
 }
 </style>

@@ -3,8 +3,9 @@
     <v-app-bar-nav-icon
       :aria-label="t('القائمة')"
       @click="drawer = !drawer"
-      class="me-2"
+      :class="isPhone ? undefined : 'me-2'"
     />
+    <AppBack />
     <v-app-bar-title
       class="me-6 brand-title"
       style="max-width: 140px; cursor: pointer"
@@ -47,7 +48,8 @@
       size="default"
       @toggle="toggleIndexDrawer"
     />
-    <AccountMenu />
+    <!-- On a phone it stands in the menu: the search needs the room. -->
+    <AccountMenu v-if="!isPhone" />
   </v-app-bar>
 
   <SessionTabs />
@@ -63,6 +65,7 @@
     :navigationItems="navigationItems"
     :activeRoute="activeRoute"
     :expand-on-hover="!isMobile"
+    :withAccount="isPhone"
     @navigateTo="handleNavigation"
   />
 </template>
@@ -78,6 +81,7 @@ import { sessionTitle } from "@/stores/sessionStore"
 import SearchBar from "@/components/SearchBar.vue"
 import SessionTabs from "@/components/Sessions/SessionTabs.vue"
 import AccountMenu from "@/components/Auth/AccountMenu.vue"
+import AppBack from "@/components/App/AppBack.vue"
 
 const router = useRouter()
 const display = useDisplay()

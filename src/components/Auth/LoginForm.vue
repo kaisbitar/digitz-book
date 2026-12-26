@@ -73,6 +73,8 @@ const submit = async () => {
   }
   // Only a page of this app.
   const back = String(route.query.redirect || "")
+  // Where the reader came from: back to it, as they left it.
+  if (back && window.history.state?.back === back) return router.back()
   await router.replace(/^\/(?!\/)/.test(back) ? back : { name: "home" })
 }
 </script>
