@@ -37,6 +37,8 @@
           :title="isEnglish ? 'العربية' : 'English'"
           @click="setLocale(isEnglish ? 'ar' : 'en')"
         />
+        <!-- On a wide screen it has its own button, bottom left. -->
+        <v-list-item v-if="mobile" role="button" prepend-icon="mdi-sprout-outline" :title="t('تزكية')" :subtitle="t('أبلغ عن خطأ أو اقترح تحسينًا')" @click="$emit('tazkiya')" />
       </v-list>
     </template>
   </v-navigation-drawer>
@@ -55,7 +57,7 @@ defineProps({
   // On a phone the header has no room for it.
   withAccount: { type: Boolean, default: false },
 })
-const emit = defineEmits(["navigateTo", "widen"])
+const emit = defineEmits(["navigateTo", "widen", "tazkiya"])
 const { smAndDown: mobile } = useDisplay()
 
 // Folded back to its icons, the bar starts again from the top.
@@ -71,3 +73,12 @@ const onRail = (isRail) => {
   drawer.value?.$el?.nextElementSibling?.querySelector?.(".v-navigation-drawer__content")?.scrollTo({ top: 0 })
 }
 </script>
+
+<style scoped>
+/* A phone held sideways is lower than all that stands down here: it scrolls, and leaves
+   room for the pages. */
+:deep(.v-navigation-drawer__append) {
+  max-height: 65%;
+  overflow-y: auto;
+}
+</style>

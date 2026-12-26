@@ -297,8 +297,26 @@ login, and only the accounts made on the server can log in. There is no sign-up.
 - Safari needs seconds to lay out 6236 verses, so `SuraText.vue` adds the suras a few
   at a time. Never spread its letters into one call (`Math.min(...all)` crashes).
 
+## تزكية: reporting a fault or a wish
+
+- `src/components/App/Tazkiya.vue`: a small button opposite the menu, on every page. On a
+  phone it floats on Home only and is a line of the menu elsewhere, or it would cover text.
+- It needs a login. What is sent becomes an issue in this **public** repository, through our
+  API. The form says so, shows all that goes along, and never sends a name, an email or a
+  question to the assistant.
+- A picture of the screen is taken only when the reader asks, by the browser's own dialog
+  (`src/utils/screenPicture.js`), and shown before it is sent. A phone offers a file.
+- Dictation (`src/hooks/useDictation.js`) puts the words into the field to be corrected. It
+  never sends by itself, and not at all when nobody spoke.
+- Known: with a menu or the form open on the very first page of a visit, the Back of a phone
+  leaves the app. There is nothing before it in the history.
+- Each part shows only if the server has the settings for it: "Reports" in the `AGENTS.md`
+  of the API.
+
 ## Search, ask and language
 
+- Home has the header and the menu of the other pages, without their search field, tabs and
+  list of suras.
 - Home offers two ways in: **ابحث** (the word search and its algorithms) and
   **اسأل** (a question for an assistant, see "The assistant"). It must never
   show a made-up answer.
