@@ -27,6 +27,23 @@
         :aria-label="t('ملء الشاشة')"
         @click="suraTextRef?.startReading()"
       />
+      <!-- On a phone the button beside the text stays behind at the top of the sura. -->
+      <v-btn
+        v-if="activeTab === 'suraText' && !store.isWholeQuran && ($vuetify.display.width <= 600 || $vuetify.display.height <= 480)"
+        icon="mdi-layers-outline"
+        variant="text"
+        size="small"
+        :aria-label="t('السياق العام')"
+        :title="t('السياق العام')"
+        @click="suraTextRef?.openContexts()"
+      />
+      <ShareMenu
+        v-if="activeTab === 'suraText'"
+        :passage="suraToShare"
+        :label="t('انسخ وشارك')"
+      >
+        <v-list-item prepend-icon="mdi-format-list-checks" :title="t('حدّد آيات')" :subtitle="t('للنسخ أو المشاركة')" @click="suraTextRef?.startPicking()" />
+      </ShareMenu>
     </template>
   </SuraHeader>
 
@@ -87,6 +104,8 @@
 <script setup>
 import { defineAsyncComponent } from "vue"
 import AppNumbersToggle from "@/components/App/AppNumbersToggle.vue"
+import ShareMenu from "@/components/Verse/ShareMenu.vue"
+import { linkTo } from "@/hooks/useVerseShare"
 import { t } from "@/i18n"
 import { restoreAgain, useWindow } from "@/mixins/window"
 import { useStore } from "@/stores/appStore"
@@ -102,6 +121,11 @@ const SuraHums = defineAsyncComponent(() => import("@/components/Sura/SuraHums.v
 
 const route = useRoute()
 const store = useStore()
+// Of a whole sura only its link goes along; verses are chosen first.
+const suraToShare = computed(() => ({
+  title: suraTitle(props.suraName),
+  url: linkTo(`sura/${store.isWholeQuran ? 0 : Number(store.getTarget.suraNumber) || 1}`),
+}))
 const props = defineProps({
   tabs: Array,
   suraName: String,

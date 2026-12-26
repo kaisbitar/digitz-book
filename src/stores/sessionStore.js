@@ -5,21 +5,26 @@
 // Quran text: those come from the data again. Without a login it is not saved.
 import { defineStore } from "pinia"
 import { sessionStorageAdapter as storage } from "@/sessions/storage"
-import { activeTime, complete, isOver, lastActive, putTab, tabKey } from "@/sessions/rules.mjs"
+import { activeTime, complete, conversationsOf, isOver, lastActive, putTab, questionsOf, tabKey } from "@/sessions/rules.mjs"
 import { useAssistantStore } from "@/stores/assistantStore"
 import { comma, locale, t } from "@/i18n"
 
 const MAX_ITEMS = 200
+const MAX_CONVERSATIONS = 40 // put aside in one session
 // Reading alone is written down this often, so a crash loses little.
 const SAVE_EVERY = 30 * 1000
 
 // The conversation as this tab last read or saved it. Only a change made here is
 // written, so a second tab does not overwrite the first with what it still shows.
 let seenChat = "[]"
+// And which one it is: another tab can open a new one while an answer is written here.
+let seenId = null
 let starting = null
 // The next session begins because the last one ended by a pause.
 let isAfterPause = false
 let savedAt = 0
+
+const newId = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`
 
 // The newest first, each thing once.
 const addNewest = (list, item, same) =>
@@ -42,7 +47,7 @@ export const sessionTitle = (session, most = 3) => {
   if (words.length) return words.join(comma)
   const suras = first(session.opened, (o) => o.name && t("سورة {name}", { name: o.name }))
   if (suras.length) return suras.join(comma)
-  const question = session.chat.find((m) => m.role === "user")?.content
+  const question = questionsOf(session)[0]?.content
   return question?.slice(0, 60) || t("جلسة {date}", { date: day(session.createdAt) })
 }
 
@@ -65,6 +70,7 @@ export const useSessionStore = defineStore("sessions", {
     tabs() {
       return this.active?.tabs || []
     },
+    conversations: (state) => conversationsOf(state.sessions, state.activeId),
     newestFirst: (state) =>
       [...state.sessions].sort((a, b) => lastActive(b) - lastActive(a)),
   },
@@ -103,6 +109,7 @@ export const useSessionStore = defineStore("sessions", {
     // Puts a session's conversation on screen.
     showChat(chat = []) {
       seenChat = JSON.stringify(chat)
+      seenId = this.active?.chatId || null
       useAssistantStore().load(chat)
     },
 
@@ -161,7 +168,68 @@ export const useSessionStore = defineStore("sessions", {
       if (chat === seenChat || (chat === "[]" && !this.active)) return
       if (!(await this.ensure())) return
       seenChat = chat
-      await this.update(this.activeId, { chat: JSON.parse(chat) })
+      const { chatId, chats, id } = this.active
+      seenId ??= chatId
+      // The answer belongs to the conversation it was asked in, and to none if that is gone.
+      if (chatId !== seenId) {
+        if (!chats.some((item) => item.id === seenId)) return
+        await this.update(id, { chats: chats.map((item) => (item.id === seenId ? { ...item, messages: JSON.parse(chat) } : item)) })
+        return this.sameEverywhere(seenId, chat)
+      }
+      await this.update(id, { chat: JSON.parse(chat) })
+      await this.sameEverywhere(chatId, chat)
+    },
+    // A conversation that was opened again in this session stands in an older one, too. It
+    // is one conversation: there it goes on as well. That is no visit to the old session.
+    async sameEverywhere(id, chat) {
+      for (const session of this.sessions) {
+        if (session.id === this.activeId) continue
+        const isOpen = session.chatId === id
+        const aside = session.chats.find((item) => item.id === id)
+        if (!isOpen && !aside) continue
+        if (isOpen) session.chat = JSON.parse(chat)
+        if (aside) aside.messages = JSON.parse(chat)
+        await this.write(JSON.parse(JSON.stringify(session)))
+      }
+    },
+
+    // The open conversation goes to the others, and `next` takes its place.
+    async changeConversation(next) {
+      const assistant = useAssistantStore()
+      assistant.stop()
+      await this.saveChat()
+      const session = await this.ensure()
+      // Nothing is saved: then the last one can only be brought back at once.
+      if (!session) return next.messages.length ? this.showChat(next.messages) : assistant.startAnew()
+      const { chat, chatId, chats } = session
+      const others = chats.filter(({ id }) => id !== next.id && id !== chatId)
+      if (chat.length) others.unshift({ id: chatId, messages: chat })
+      this.showChat(next.messages)
+      seenId = next.id
+      await this.update(session.id, { chat: next.messages, chatId: next.id, chats: others.slice(0, MAX_CONVERSATIONS) })
+    },
+    newConversation() {
+      return this.changeConversation({ id: newId(), messages: [] })
+    },
+    async openConversation(id) {
+      const found = this.conversations.find((item) => item.id === id)
+      if (found && !found.isOpen) await this.changeConversation(JSON.parse(JSON.stringify({ id, messages: found.messages })))
+    },
+    async removeConversation(id) {
+      for (const session of this.sessions) {
+        const isOpen = session.chatId === id
+        const chatId = newId()
+        if (!isOpen && !session.chats.some((item) => item.id === id)) continue
+        if (isOpen && session.id === this.activeId) {
+          useAssistantStore().stop()
+          this.showChat()
+          seenId = chatId
+        }
+        await this.update(session.id, {
+          chats: session.chats.filter((item) => item.id !== id),
+          ...(isOpen && { chat: [], chatId }),
+        })
+      }
     },
 
     async setActive(id) {
@@ -183,7 +251,7 @@ export const useSessionStore = defineStore("sessions", {
     async start() {
       const now = Date.now()
       const session = complete({
-        id: crypto.randomUUID?.() || `${now}-${Math.random().toString(36).slice(2)}`,
+        id: newId(),
         title: "",
         createdAt: now,
         updatedAt: now,
@@ -220,7 +288,7 @@ export const useSessionStore = defineStore("sessions", {
     // Nothing but the page that was on screen: no session of its own.
     isStub(current) {
       return (
-        current && !current.title && !current.chat.length &&
+        current && !current.title && !current.chat.length && !current.chats.length &&
         // After a pause the word on screen begins the new session by itself.
         current.searches.length <= (current.isAfterPause && this.currentTab?.startsWith("search:") ? 1 : 0) &&
         current.opened.length < 2 && activeTime(current) < 60 * 1000

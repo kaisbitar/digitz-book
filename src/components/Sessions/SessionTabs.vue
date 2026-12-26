@@ -1,6 +1,7 @@
 <!-- The tabs of the open session: one for each word, sura or conversation. -->
 <template>
-  <v-app-bar v-if="sessions.tabs.length" :height="HEIGHT" :elevation="0" class="border-b">
+  <!-- Not on a phone held sideways: the text needs the height. -->
+  <v-app-bar v-if="sessions.tabs.length && height > 480" :height="HEIGHT" :elevation="0" class="border-b">
     <nav ref="strip" class="strip d-flex align-center h-100 ps-2 flex-shrink-1" :aria-label="t('تبويبات الجلسة')" @wheel.passive="onWheel">
       <div
         v-for="tab in sessions.tabs"
@@ -22,7 +23,7 @@
         </button>
         <v-btn
           icon="mdi-close"
-          size="24"
+          :size="isTouch ? 32 : 24"
           variant="text"
           :aria-label="t('أغلق {name}', { name: tabLabel(tab) })"
           @click="close(tab.key)"
@@ -33,7 +34,7 @@
     </nav>
     <v-btn
         icon="mdi-plus"
-        size="28"
+        :size="isTouch ? 34 : 28"
         variant="text"
         class="flex-shrink-0 mx-1"
         :aria-label="t('تبويب جديد')"
@@ -45,11 +46,14 @@
 
 <script setup>
 import { nextTick, onUnmounted, ref, watch } from "vue"
+import { useDisplay } from "vuetify"
 import { isEnglish, t } from "@/i18n"
 import { tabIcon, tabLabel, useSessionTabs } from "@/sessions/useSessionTabs"
 import { useSessionStore } from "@/stores/sessionStore"
 
 const HEIGHT = 40
+const { height } = useDisplay()
+const isTouch = window.matchMedia("(hover: none)").matches
 
 const sessions = useSessionStore()
 const { show, close } = useSessionTabs()

@@ -110,10 +110,23 @@ as the hidden basis of its own answer.
      first place. A word that stands once says so. Shares and values only
      when the numbers are switched on (see "Calm screens").
   3. The forms of the root, the most frequent first.
-  4. Folded: each root letter by its place: first, middle, last
-     (`src/assets/letterPositions.js`, an agent's draft to be reviewed).
+  4. Folded: the letters of the root as a sentence. See "Letters as a movement".
   The sura text finds the word under the pointer (`src/utils/wordAtPoint.js`)
   instead of wrapping each word in an element, so its layout never changes.
+
+## Letters as a movement
+
+- `LetterMeanings.vue` reads the letters of a root downwards as **one sentence**: each letter
+  adds its part, by its place. سبح: «حركةٌ يتحدّد مسارها من سكون، ثم تتّصل بما بعدها، وتبلغ
+  أوجها». The clauses are in `src/assets/letterClauses.js`, an AI's draft from our own
+  meanings, to be reviewed. Beside each letter, small, its general meaning.
+- That each letter works on what the one before it left is the rule of عالم سبيط النيلي
+  (اللغة الموحدة) and of غيث البطيخي, whose letter meanings ours are close to.
+- Two drawings were tried in December 2026, circles with arrows and a dot on a line. Husam found
+  that they told the reader nothing. No signs, no places in the mouth: words.
+- Names and particles have no sentence, only their letters. الله neither, until the owners
+  decide on it.
+- After a change run `npm run check:letters`.
 
 ## Calm screens
 
@@ -330,7 +343,23 @@ login, and only the accounts made on the server can log in. There is no sign-up.
   switch reloads the page. Quran text, dictionaries, letter meanings, sura
   names and passage titles stay in Arabic.
 
+## Copying and sharing
+
+- `useVerseShare.js` builds what goes along: the full text, the place, the link. The text of
+  a verse is **never cut**: where it is too long (X), only its place and link go.
+- `ShareMenu.vue`: copy the text, copy the link, WhatsApp, Facebook, X. Nothing is sent by
+  the app; each opens its own page. Facebook takes only a link, so the text is copied.
+- Several verses: the share button of a sura, **حدّد آيات**, then the first and the last verse
+  (`SuraText.vue`, `VerseSelection.vue`). Arrow keys move the end, Escape or Back ends it.
+
 ## The assistant (issue #61)
+
+- **A verse of an answer opens beside the conversation**, in the middle, like a file in a code
+  editor (`VerseReader.vue`): all else stays. Its place is in the address (`at=2:153`), so
+  Back closes it. A page that has room for it says `provide("opensBeside", true)`.
+- The page of the assistant has the earlier conversations on the start side. They are kept
+  in the sessions (`chat`, `chats`), in this browser only, and not when saving is off.
+- No example questions: the reader comes with their own.
 
 **To connect it:** in `../digitz-book-express`, copy `.env.example` to `.env`,
 paste the key after `AI_API_KEY=`, and restart the API. `AI_BASE_URL` and
@@ -388,6 +417,20 @@ Without a login the session and its tabs live in memory until the page closes.
 - The overview describes, it does not judge: no goals, streaks or scores.
 - What someone reads can show their faith. Send none of it anywhere without
   their clear consent. Proposal for accounts: `docs/proposals/backend-sessions.md`.
+
+## The general context of a sura (السياق العام)
+
+- The first tab of the contexts window (`SuraGeneral.vue`): the one line that ties the verses
+  of a sura together, where it stands in its first and last verses, the roots that return,
+  and how its parts serve it. Content: `src/assets/generalContexts.json`.
+- **A draft by an AI** (26 December 2026), from the text alone, read twice; no person has
+  reviewed it. The way of reading is that of محاور السور as غيث البطيخي explains it; the
+  readings are ours, and none is given as his.
+- What decides is what the opening and the close share, then the roots that return. Of the
+  stories one asks why they are told here, and from this side. It is one possible line.
+- How often a root stands in the sura is counted by the app, never written down.
+- Quotations stand in «…» and are copied from the data. `npm run check:general` compares
+  each with the text letter by letter, and the verses and roots with it.
 
 ## Sura contexts (السياقات)
 
@@ -594,7 +637,7 @@ are the source of truth: look there for what is open or done.
 - Run: `npm run dev` here (http://localhost:8000/app/) and `npm start` in
   `../digitz-book-express` (port 3000).
 - Check before you finish: `npm run check:search` after any change to the search,
-  `npm run check:contexts` and `npm run check:gates` after content changes,
+  `npm run check:contexts`, `check:general`, `check:gates` and `check:letters` after content changes,
   `npm run test:sessions` after changes to sessions, and
   `npx vite build --outDir <a temporary folder>` after code changes. ESLint does
   not run yet: `@vue/eslint-config-typescript` is missing.

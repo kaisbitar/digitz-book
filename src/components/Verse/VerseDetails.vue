@@ -22,15 +22,16 @@
       </v-chip>
       <v-spacer />
       <v-btn
-        :icon="isCopied ? 'mdi-check' : 'mdi-share-variant-outline'"
+        :icon="isCopied ? 'mdi-check' : 'mdi-content-copy'"
         size="small"
         variant="text"
         :color="isCopied ? 'success' : undefined"
-        :aria-label="isCopied ? t('تم النسخ') : t('شارك الآية')"
-        :title="t('شارك الآية')"
+        :aria-label="isCopied ? t('تم النسخ') : t('انسخ الآية')"
+        :title="t('انسخ الآية')"
         :disabled="!canShare"
-        @click="shareVerse(targetVerse)"
+        @click="copyVerse(targetVerse)"
       />
+      <ShareMenu :passage="passage(Number(targetVerse.verseNumberToQuran))" :label="t('شارك الآية')" />
       <v-btn
         icon="mdi-chevron-up"
         size="small"
@@ -90,6 +91,7 @@
 </template>
 
 <script setup>
+import ShareMenu from "@/components/Verse/ShareMenu.vue"
 import { useVerseShare } from "@/hooks/useVerseShare"
 import { useWayBack } from "@/hooks/useWayBack"
 import { topWindow } from "@/utils/topWindow"
@@ -169,7 +171,7 @@ const goToOffset = (offset) => {
   if (verse) store.setTarget({ ...verse, tarteel: props.inputText })
 }
 
-const { isCopied, canShare, shareVerse } = useVerseShare()
+const { isCopied, canShare, copyVerse, passage } = useVerseShare()
 
 const onKey = (event) => {
   if (isMeaningOpen.value) return

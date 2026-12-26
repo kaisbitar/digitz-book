@@ -14,7 +14,7 @@
         <template v-if="auth.isAuthenticated">{{ t("تُحفظ في هذا المتصفح وحده.") }}</template>
       </p>
       <LoginNotice v-if="!auth.isAuthenticated" class="mb-2">
-        {{ t("لا يُحفظ شيء الآن: تبقى جلستك حتى تغلق الصفحة. سجّل الدخول لحفظها.") }}
+        {{ t("لا تُحفظ جلساتك الآن: تبقى الجلسة حتى تغلق الصفحة. سجّل الدخول لحفظها.") }}
       </LoginNotice>
       <v-switch
         v-else
@@ -175,7 +175,7 @@ import SessionsOverview from "@/components/Sessions/SessionsOverview.vue"
 import { useReturn } from "@/hooks/useWayBack"
 import { comma, t } from "@/i18n"
 import { dateTime, duration, number } from "@/sessions/format"
-import { activeTime } from "@/sessions/rules.mjs"
+import { activeTime, questionsOf } from "@/sessions/rules.mjs"
 import { useSessionTabs } from "@/sessions/useSessionTabs"
 import { useAuthStore } from "@/stores/authStore"
 import { sessionTitle, useSessionStore } from "@/stores/sessionStore"
@@ -207,13 +207,13 @@ const found = computed(() => {
   // A title can be in English too, which `holds` does not read.
   const latin = /[a-z0-9]/.test(typed)
   return store.newestFirst.filter((s) => {
-    const text = [sessionTitle(s), ...s.searches.map((i) => i.word), ...s.opened.map((o) => o.name && suraTitle(o.name)), ...s.chat.filter((m) => m.role === "user").map((m) => m.content)].join(" ")
+    const text = [sessionTitle(s), ...s.searches.map((i) => i.word), ...s.opened.map((o) => o.name && suraTitle(o.name)), ...questionsOf(s).map((m) => m.content)].join(" ")
     return latin ? text.toLowerCase().includes(typed) : isWanted(text)
   })
 })
 const shown = computed(() => found.value.slice(0, limit.value))
 
-const questions = (session) => session.chat.filter((m) => m.role === "user").length
+const questions = (session) => questionsOf(session).length
 
 // The next search or sura starts it.
 const startNew = async () => {

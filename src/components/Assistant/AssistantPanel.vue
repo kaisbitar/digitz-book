@@ -6,8 +6,18 @@
   <div v-if="!auth.isAuthenticated" class="pa-3">
     <LoginNotice>{{ t("المساعد متاح بعد تسجيل الدخول.") }}</LoginNotice>
   </div>
-  <div v-else class="assistant d-flex flex-column h-100">
-    <div ref="scroller" class="conversation flex-grow-1 overflow-y-auto pa-3 d-flex flex-column ga-3">
+  <div v-else ref="panel" class="assistant d-flex flex-column h-100">
+    <div v-if="hasHistory" class="d-flex align-center px-1 pt-1 flex-shrink-0">
+      <v-btn size="small" variant="text" :prepend-icon="isHistoryOpen ? (isEnglish ? 'mdi-arrow-left' : 'mdi-arrow-right') : 'mdi-history'" :aria-expanded="isHistoryOpen" @click="isHistoryOpen = !isHistoryOpen">
+        {{ isHistoryOpen ? t("عد إلى المحادثة") : t("المحادثات") }}
+      </v-btn>
+      <v-spacer />
+      <v-btn v-if="store.messages.length && !isHistoryOpen" size="small" variant="text" prepend-icon="mdi-plus" @click="sessions.newConversation()">
+        {{ t("محادثة جديدة") }}
+      </v-btn>
+    </div>
+    <AssistantHistory v-if="hasHistory && isHistoryOpen" class="flex-grow-1" @chosen="isHistoryOpen = false" />
+    <div v-show="!(hasHistory && isHistoryOpen)" ref="scroller" class="conversation flex-grow-1 overflow-y-auto pa-3">
       <v-alert
         v-if="store.connected === false"
         type="info"
@@ -74,21 +84,9 @@
       <!-- Always there, so that a screen reader hears the change. -->
       <div class="d-sr-only" role="status">{{ store.loading ? progress : "" }}</div>
 
-      <template v-if="!store.messages.length">
-        <div class="text-body-2 text-medium-emphasis">
-          {{ t("اسأل عن موضوع في القرآن، مثلًا:") }}
-        </div>
-        <v-chip
-          v-for="example in examples"
-          :key="example"
-          variant="outlined"
-          class="example align-self-start"
-          :disabled="store.connected === false"
-          @click="send(example)"
-        >
-          {{ example }}
-        </v-chip>
-      </template>
+      <p v-if="!store.messages.length" class="text-body-2 text-medium-emphasis mb-0">
+        {{ t("اسأل عن كلمة أو آية أو موضوع في القرآن.") }}
+      </p>
     </div>
 
     <div v-if="store.putAside" class="d-flex align-center ga-2 px-3 text-body-2">
@@ -98,12 +96,6 @@
     <div v-if="store.waiting" class="px-3 text-body-2 text-medium-emphasis" aria-live="polite">
       {{ t("يُرسَل بعد هذا الجواب:") }} <bdi>{{ store.waiting }}</bdi>
     </div>
-    <div v-if="store.messages.length" class="d-flex justify-end px-2">
-      <v-btn size="small" variant="text" prepend-icon="mdi-plus" @click="store.startAnew()">
-        {{ t("محادثة جديدة") }}
-      </v-btn>
-    </div>
-
     <v-textarea
       v-model="draft"
       class="flex-grow-0 pa-2"
@@ -145,16 +137,28 @@
 
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from "vue"
-import { useReturn } from "@/hooks/useWayBack"
-import { t } from "@/i18n"
+import { useRoute } from "vue-router"
+import { useBackCloses, useReturn } from "@/hooks/useWayBack"
+import { isEnglish, t } from "@/i18n"
 import { MAX_QUESTION } from "@/utils/questions"
 import { useAssistantStore } from "@/stores/assistantStore"
 import { useAuthStore } from "@/stores/authStore"
+import { useSessionStore } from "@/stores/sessionStore"
 import LoginNotice from "@/components/Auth/LoginNotice.vue"
+import AssistantHistory from "@/components/Assistant/AssistantHistory.vue"
 import AssistantAnswer from "@/components/Assistant/AssistantAnswer.vue"
 
-// The word the reader is looking at, when the panel sits beside search results.
-const props = defineProps({ word: { type: String, default: "" } })
+defineProps({
+  // Its earlier conversations behind a button; on a wide page they stand beside it.
+  hasHistory: { type: Boolean, default: true },
+})
+const sessions = useSessionStore()
+const isHistoryOpen = ref(false)
+// Only while it is what the reader looks at: the panel can stand behind another tab, and
+// beside an open verse a Back is meant for the verse.
+const panel = ref(null)
+const route = useRoute()
+useBackCloses(() => isHistoryOpen.value && !!panel.value?.offsetParent && !route.query.at, () => (isHistoryOpen.value = false))
 
 const store = useAssistantStore()
 const auth = useAuthStore()
@@ -163,13 +167,6 @@ const draft = ref("")
 const isLong = computed(() => draft.value.length > MAX_QUESTION * 0.8)
 const canSend = computed(() => !!draft.value.trim() && draft.value.length <= MAX_QUESTION)
 const scroller = ref(null)
-
-const examples = computed(() => [
-  ...(props.word ? [t("كيف وردت كلمة {word} في القرآن؟", { word: props.word })] : []),
-  t("كيف ورد مفهوم الحمد في القرآن؟"),
-  t("ما علاقة الصبر بالصلاة؟"),
-  t("أين يُخاطَب الإنسان مباشرة؟"),
-])
 
 const PROGRESS = {
   get_verses: t("يقرأ الآيات…"),
@@ -224,7 +221,7 @@ watch(
 )
 
 // From a verse of the answer back to the answer.
-useReturn("assistant", { scroll: [".conversation"], state: { draft } })
+useReturn("assistant", { scroll: [".conversation"], state: { draft }, once: true })
 onMounted(store.checkConnection)
 </script>
 
@@ -232,16 +229,23 @@ onMounted(store.checkConnection)
 .assistant {
   min-height: 0;
 }
+/* The button تزكية has its place under the field, not over it. */
+@media (min-width: 960px) {
+  .assistant {
+    padding-bottom: 40px;
+  }
+}
+/* Its own rule, not the class d-flex: that one would win over v-show. */
+.conversation {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
 .question {
   border-radius: 12px;
   padding: 10px 14px;
   background: rgb(var(--v-theme-active-row));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.example {
-  height: auto;
-  min-height: 32px;
-  white-space: normal;
 }
 </style>

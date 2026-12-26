@@ -1,8 +1,8 @@
 <template>
   <div class="word-summary">
-    <header class="d-flex align-center ga-2 px-4 pt-3 pb-2">
+    <header class="d-flex align-center flex-wrap ga-2 px-4 pt-3 pb-2">
       <span class="text-h5 font-weight-bold" lang="ar">{{ fullWord(word) }}</span>
-      <v-chip v-if="root" size="small" variant="tonal" color="primary">
+      <v-chip v-if="root" class="flex-shrink-0" size="small" variant="tonal" color="primary">
         {{ kind ? KINDS[kind] : t('الجذر {root}', { root }) }}
       </v-chip>
       <v-spacer />
@@ -71,21 +71,13 @@
         </p>
       </section>
 
-      <details v-if="letters.length" class="aspect" @toggle="$event.target.open && $event.target.scrollIntoView({ block: 'start', behavior: 'smooth' })">
+      <details v-if="letters.length" class="aspect" @toggle="onLetters($event.target)">
         <summary class="aspect-name">
           <v-icon icon="mdi-abjad-arabic" size="16" />
           {{ root && !kind ? t('حروف الجذر حسب موقعها') : t('حروف الكلمة حسب موقعها') }}
         </summary>
-        <ol class="letters" dir="rtl" lang="ar">
-          <li v-for="item in letters" :key="item.from">
-            <span class="letter">{{ item.letter }}</span>
-            <span>
-              {{ item.text }}<template v-if="item.to > item.from">، وتكراره يؤكّد المعنى</template>.
-              <span class="source">{{ item.name }}: {{ item.short }}</span>
-            </span>
-          </li>
-        </ol>
-        <div class="source">{{ t('قراءة في معاني الحروف، وليست حكمًا معجميًا.') }}</div>
+        <!-- Only once it is unfolded: the sentence is built up then. -->
+        <LetterMeanings v-if="showsLetters" class="mt-2" :root="(!kind && root) || plain" :is-root="!!root && !kind" />
       </details>
     </div>
 
@@ -106,7 +98,7 @@
 
 <script setup>
 import { t } from "@/i18n"
-import { computed, ref, watch } from "vue"
+import { computed, nextTick, ref, watch } from "vue"
 import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
 import { filterWords } from "@/utils/wordFilter"
@@ -121,6 +113,7 @@ import { fullWord, writtenForm } from "@/utils/writtenForm"
 import { shownText } from "@/utils/verseText"
 import { ROOT_MEANINGS } from "@/assets/rootMeanings"
 import { lettersByPlace } from "@/assets/letterMeanings"
+import LetterMeanings from "@/components/Tarteel/LetterMeanings.vue"
 import { calculateValue } from "@/mixins/counting"
 import { plainWord } from "@/hooks/useWordSearch"
 
@@ -147,6 +140,12 @@ const note = computed(
 const root = computed(() => rootOf(props.word) || "")
 const kind = computed(() => kindOf(root.value))
 const letters = computed(() => lettersByPlace((!kind.value && root.value) || plain.value))
+const showsLetters = ref(false)
+const onLetters = async (fold) => {
+  showsLetters.value = fold.open
+  await nextTick()
+  if (fold.open) fold.scrollIntoView({ block: "start", behavior: "smooth" })
+}
 // Two words of one spelling keep their meanings apart.
 const meaningKey = computed(() => (root.value === (rootOf(plain.value) || "") ? plain.value : props.word))
 
@@ -341,16 +340,6 @@ details[open] > summary.aspect-name::after {
   content: "\25B4";
 }
 
-.letters {
-  list-style: none;
-  padding: 0;
-}
-
-.letters li {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
 
 .numbers {
   display: grid;
@@ -373,11 +362,6 @@ details[open] > summary.aspect-name::after {
   margin-inline-end: 12px;
 }
 
-.letter {
-  min-width: 1.5em;
-  font-size: 1.05rem;
-  font-weight: 700;
-}
 
 .source {
   font-size: 0.7rem;

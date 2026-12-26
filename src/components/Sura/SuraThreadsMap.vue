@@ -65,7 +65,7 @@ const rowsOf = (type) => {
       const { key } = mention
       if (!rows.has(key)) rows.set(key, { key, name: t(names[key]), parts: [] })
       for (const [from, to] of mention.parts) {
-        const range = from === to ? `${from}` : `${from}–${to}`
+        const range = from === to ? `${from}` : `\u2066${from}-${to}\u2069`
         rows.get(key).parts.push({ from, to, range, title })
       }
     }

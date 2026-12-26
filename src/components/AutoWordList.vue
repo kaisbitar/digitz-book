@@ -123,6 +123,16 @@
           </template>
         </v-list>
 
+        <details v-if="besides.length" class="group">
+          <summary class="pane-title">{{ t("عبارات أخرى تبدأ بـ «{word}»", { word: phraseWords[0] }) }} ({{ besides.length }})</summary>
+          <v-list density="compact" class="py-0">
+            <v-list-item v-for="item in besides" :key="item.word" :active="item.word === selectedWord" color="primary" @click="pick(item)">
+              <v-list-item-title class="arabic">{{ writtenForm(item) }}</v-list-item-title>
+              <template #append><span class="text-caption text-medium-emphasis ms-4">{{ item.verses.length }}</span></template>
+            </v-list-item>
+          </v-list>
+        </details>
+
         <!-- Where the verses on screen stand; a sura leads to its first one. -->
         <details class="group">
           <summary class="pane-title">{{ t("سور هذه الآيات") }} ({{ suras.length }})</summary>
@@ -143,8 +153,11 @@
       </aside>
 
       <section v-show="visible.verses" class="pane verses column">
+        <VerseReader v-if="at" :at="at" @close="closeReader" />
+        <!-- In a box of its own: its class would win over v-show. It stays, scrolled as it was. -->
+        <div v-show="!at" class="results">
         <VersesTile
-          class="flex-grow-1"
+          class="h-100"
           :word="selectedWord || word"
           :name="selectedName"
           :title="isWhole ? t('كل صور {word} ({n})', { word: items.wordRoot || word, n: verses.length }) : ''"
@@ -168,6 +181,7 @@
             </v-btn>
           </template>
         </VersesTile>
+        </div>
       </section>
 
       <aside v-show="visible.tools" class="pane column">
@@ -185,7 +199,7 @@
           <LetterMeanings :root="isMeantRoot ? meantRoot : meantWord" :is-root="isMeantRoot" />
         </div>
         <div v-show="tool === 'assistant'" class="tool-body">
-          <AssistantPanel :word="askedWord" />
+          <AssistantPanel />
         </div>
       </aside>
     </div>
@@ -193,7 +207,8 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue"
+import { computed, provide, ref, watch } from "vue"
+import { useRoute, useRouter } from "vue-router"
 import { useDisplay } from "vuetify"
 import { t } from "@/i18n"
 import { useReturn } from "@/hooks/useWayBack"
@@ -205,7 +220,9 @@ import LetterMeanings from "@/components/Tarteel/LetterMeanings.vue"
 import PhraseWords from "@/components/Tarteel/PhraseWords.vue"
 import RootFamily from "@/components/Tarteel/RootFamily.vue"
 import VersesTile from "@/components/Tarteel/VersesTile.vue"
+import VerseReader from "@/components/Verse/VerseReader.vue"
 import AssistantPanel from "@/components/Assistant/AssistantPanel.vue"
+import { readAt } from "@/utils/verseAt"
 import { ALL_FORMS, allForms } from "@/utils/allForms"
 import { listedForms } from "@/utils/chosenForm"
 import { formGroups, wholeGroup } from "@/utils/formGroups"
@@ -254,6 +271,29 @@ const tool = computed({
   get: () => (TOOLS.includes(store.getPanels.tool) ? store.getPanels.tool : TOOLS[0]),
   set: (name) => store.updatePreferences({ panels: { ...store.getPanels, tool: name } }),
 })
+// A verse of an answer opens in the middle, in place of the results. Closing it, or Back,
+// brings them again as they were.
+const route = useRoute()
+const router = useRouter()
+provide("opensBeside", true)
+const at = computed(() => readAt(route.query.at))
+const withoutReader = () => ({ query: { ...route.query, at: undefined } })
+const closeReader = () => {
+  if (compact.value) mobilePanel.value = "tools"
+  // Back to the entry before, if that is the page without the text; else in its place.
+  const back = window.history.state?.back
+  if (back && router.resolve(back).fullPath === router.resolve(withoutReader()).fullPath) router.back()
+  else router.replace(withoutReader())
+}
+// On a narrow screen the middle must come forward for it, and the answer again after it.
+// Not when a word was picked: then its verses are what comes next.
+let isPicking = false
+watch(at, (now, before) => {
+  const next = now || isPicking ? "verses" : "tools"
+  isPicking = false
+  if (compact.value && !!now !== !!before) setTimeout(() => (mobilePanel.value = next))
+})
+
 // Back from a verse or from another word: the same lists open.
 useReturn("results", {
   page: "tarteel",
@@ -285,8 +325,11 @@ const columns = computed(() => {
 })
 
 // On a narrow screen a picked word takes you straight to its verses.
-const pick = (item) => {
+const pick = async (item) => {
   mobilePanel.value = "verses"
+  // A step of its own: Back leads to the open verse again.
+  isPicking = !!at.value
+  if (at.value) await router.push(withoutReader())
   emit("select", item)
 }
 
@@ -313,7 +356,10 @@ watch(
 )
 
 // Exact matches first, then root derivatives.
-const wordItems = computed(() => listedForms(props.items))
+// Beside a phrase: what only begins with the same word is no form of it.
+const isPhrase = computed(() => /\s/.test(props.word.trim()))
+const wordItems = computed(() => listedForms(props.items).filter(({ group }) => !isPhrase.value || group !== "attached"))
+const besides = computed(() => (isPhrase.value ? listedForms(props.items).filter(({ group }) => group === "attached") : []))
 const groups = computed(() =>
   formGroups(wordItems.value, props.items.wordRoot || "").map((group) => ({
     ...group,
@@ -326,10 +372,6 @@ const whole = computed(() => (props.items.wordRoot ? allForms(wordItems.value) :
 const isWhole = computed(() => props.selectedWord === ALL_FORMS)
 const selectedItem = computed(() => props.items.find(({ word }) => word === props.selectedWord))
 const selectedName = computed(() => (selectedItem.value ? writtenForm(selectedItem.value) : props.selectedWord))
-// The typed word as it was typed: الصلاة, not الصلوٰة. Another form as the text writes it.
-const askedWord = computed(() =>
-  isWhole.value || !selectedItem.value || selectedItem.value.typed ? props.word.trim() : selectedName.value,
-)
 const soundAlikes = computed(() =>
   props.items.filter(({ group }) => group === "other").sort((a, b) => b.verses.length - a.verses.length),
 )
@@ -358,8 +400,10 @@ const suras = computed(() => {
   }
   return [...found.values()]
 })
-const reachSura = (verse) => {
+const reachSura = async (verse) => {
   mobilePanel.value = "verses"
+  isPicking = !!at.value
+  if (at.value) await router.push(withoutReader())
   emit("reach", verse)
 }
 </script>
@@ -386,6 +430,10 @@ const reachSura = (verse) => {
 }
 .verses {
   border: 0;
+}
+.results {
+  flex: 1;
+  min-height: 0;
 }
 .pane-title {
   padding: 8px 12px;
@@ -415,6 +463,12 @@ summary {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+}
+/* The button تزكية stands over this corner: the last line can be scrolled above it. */
+.tool-body::after {
+  content: "";
+  display: block;
+  height: 44px;
 }
 /* The words come from the Quran: keep them right to left in both languages. */
 .arabic {

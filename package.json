@@ -9,6 +9,8 @@
     "test:sessions": "node scripts/test-sessions.mjs",
     "check:contexts": "node scripts/check-contexts.mjs",
     "check:gates": "node scripts/check-gates.mjs",
+    "check:general": "node scripts/check-general.mjs",
+    "check:letters": "node scripts/check-letters.mjs",
     "check:search": "node scripts/check-search.mjs",
     "lint": "eslint . --fix --ignore-path .gitignore"
   },

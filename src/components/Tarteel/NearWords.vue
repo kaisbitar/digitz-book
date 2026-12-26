@@ -1,9 +1,12 @@
 <!-- The typed word does not stand in the Quran like that: say what is shown instead, and
      offer other words near it. Or it does, and another word has the same letters. -->
 <template>
-  <div v-if="near?.shown || words.length || twins.length" class="d-flex align-center flex-wrap ga-2 mb-2 text-body-2 near">
+  <div v-if="near?.shown || near?.root || words.length || twins.length" class="d-flex align-center flex-wrap ga-2 mb-2 text-body-2 near">
     <span v-if="near?.shown">
       {{ t("لم نجد «{typed}» بهذه الكتابة. هذه نتائج أقرب كلمة: {shown}", near) }}
+    </span>
+    <span v-else-if="near?.root">
+      {{ t("«{typed}» لا ترد بهذا اللفظ في القرآن. هذه كلمات الجذر {root}.", near) }}
     </span>
     <template v-if="twins.length">
       <span class="text-medium-emphasis">{{ t("بالحروف نفسها:") }}</span>

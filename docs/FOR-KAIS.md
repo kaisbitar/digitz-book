@@ -22,6 +22,15 @@ Every feature was tested again with ten very different words (رحمة، الص�
 - **Please listen:** on the sound page two thirds of all words had the same highest tone (2000 Hz). They are now brought down by whole octaves instead. If you want the old sound back, it is one line in `QuranSound.vue`.
 - **Removed:** five old views that no page opened any more (`WordsOverview`, `WordVerses`, `WordVersesHeader`, `WordPillGroup`, `useSearchTarteel`). Please say if you want one back.
 
+## Also new on 26 December, by day
+
+- **السياق العام.** Every sura has its general context: the one line that ties it together, seen in its first and last verses. الكهف: العمل الصالح. *An AI wrote all 114 from the text alone; no person has reviewed them.* The way of reading comes from غيث البطيخي, the readings are ours.
+- **Letters as a sentence.** سبح: «حركةٌ يتحدّد مسارها من سكون، ثم تتّصل بما بعدها، وتبلغ أوجها». *Also an AI's draft.*
+- **The assistant beside the text.** A verse in an answer opens in the middle, and everything else stays. Earlier conversations are kept and can be opened again. The example questions are gone.
+- **Copy and share.** Several verses can be chosen and copied. Sharing leads to WhatsApp, Facebook and X. The text of a verse is never cut.
+- **تزكية.** A small button for a fault or a wish. With a login, it becomes an issue in this repository, on request with a picture of the screen or dictated. **It is off until it is connected**, see below.
+- **Home** has the same menu as the other pages.
+
 ## Summary of the batches before
 
 **The Quran text is unchanged.** `npm run check:quran`: 118 files match.
@@ -56,6 +65,7 @@ Every feature was tested again with ten very different words (رحمة، الص�
 - [ ] Review and merge, in this order, with normal merge commits (not squash):
   - API: [1](https://github.com/kaisbitar/digitz-book-express/pull/1), [2](https://github.com/kaisbitar/digitz-book-express/pull/2), [3](https://github.com/kaisbitar/digitz-book-express/pull/3), [4](https://github.com/kaisbitar/digitz-book-express/pull/4), then the one of 26 December
   - App: [75](https://github.com/kaisbitar/digitz-book/pull/75), [76](https://github.com/kaisbitar/digitz-book/pull/76), [77](https://github.com/kaisbitar/digitz-book/pull/77), [78](https://github.com/kaisbitar/digitz-book/pull/78), [79](https://github.com/kaisbitar/digitz-book/pull/79), [80](https://github.com/kaisbitar/digitz-book/pull/80), [81](https://github.com/kaisbitar/digitz-book/pull/81), then the three of 26 December, lowest number first
+- [ ] Connect تزكية. Only you can: the token must come from the owner of the repository. The steps are under "Reports" in the `AGENTS.md` of the API.
 - [ ] Before deploying the API: set `USERS_FILE` to a path outside the app folder, and check `CORS_ORIGINS` (it now takes several addresses, with commas).
 - [ ] Husam's wish: first put this version online **beside the current one**, at its own preview address (app and API), so that we both can try it on our phones. The current version stays as it is until we agree.
 - [ ] Deploy API and app **together**. The app needs the new root list and login.
@@ -79,6 +89,7 @@ Every feature was tested again with ten very different words (رحمة، الص�
 **New features**
 - [ ] Bawabat: endings only, or also pairs inside a verse? One gate or two for عليم حكيم and حكيم عليم? Who checks the list of about 348 verses, and who reviews the study of the gates?
 - [ ] Two-letter roots: always drop the third letter?
+- [ ] Who reviews السياق العام of the 114 suras, and the sentences of the letters? Some suras have a second line that is nearly as strong, for example 17, 43, 59 and 89.
 - [ ] Root list: do you agree with الناس under نوس and الملائكة under ألك?
 
 **Assistant and accounts**
@@ -91,5 +102,5 @@ Every feature was tested again with ten very different words (رحمة، الص�
 - [ ] Imprint and privacy page.
 - [ ] Host the font ourselves instead of loading it from Google.
 - [ ] Dictionaries: ask the website for permission, and check the licence of the Ibn Faris text.
-- [ ] People review the AI-written drafts: context titles, letter meanings, root meanings, the gate list and its study, the assistant's instructions.
+- [ ] People review the AI-written drafts: context titles, letter meanings, root meanings, the gate list and its study, the general contexts of the suras, the sentences of the letters, the assistant's instructions.
 - [ ] Test together on a real iPhone and a real Android phone.

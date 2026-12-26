@@ -171,7 +171,7 @@ export const mentionsBetween = (mentions, first, last) => {
       from: mention.parts[0][0],
       to: mention.parts[mention.parts.length - 1][1],
       range: mention.parts
-        .map(([from, to]) => (from === to ? `${from}` : `${from}–${to}`))
+        .map(([from, to]) => (from === to ? `${from}` : `\u2066${from}-${to}\u2069`))
         .join(comma),
     }))
     .sort((a, b) => a.from - b.from)

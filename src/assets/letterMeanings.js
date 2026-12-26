@@ -209,29 +209,20 @@ const charsOf = (text) =>
     .map(toRootChar)
     .filter((key) => letterByChar[key])
 
-// The letters of a root in order, each read by its place: first, middle or last.
-// A letter that repeats next to itself (ربب) is one row with both places.
-export const lettersByPlace = (root) => {
-  const text = String(root || "")
-  // The root أمن opens with a hamza, which our letters keep apart from the alef.
-  const keys = charsOf(text.replace(/[أإؤئ]/g, "ء"))
-  const rows = []
-  keys.forEach((key, i) => {
-    const place = i === 0 ? 0 : i === keys.length - 1 ? 2 : 1
-    const last = rows.at(-1)
-    if (last?.key === key) {
-      last.to = i + 1
-      last.text = LETTER_POSITIONS[key][place]
-      return
-    }
-    rows.push({
-      ...letterByChar[key],
-      key,
-      from: i + 1,
-      to: i + 1,
-      place,
-      text: LETTER_POSITIONS[key][place],
-    })
-  })
-  return rows
-}
+// The root أمن opens with a hamza, which our letters keep apart from the alef.
+const rootKeys = (root) => charsOf(String(root || "").replace(/[أإؤئ]/g, "ء"))
+const placeOf = (i, keys) => (i === 0 ? 0 : i === keys.length - 1 ? 2 : 1)
+
+// Every letter for itself, also one that repeats: ربب takes three steps.
+export const letterSteps = (root) =>
+  rootKeys(root).map((key, i, keys) => ({
+    ...letterByChar[key],
+    key,
+    place: placeOf(i, keys),
+    text: LETTER_POSITIONS[key][placeOf(i, keys)],
+  }))
+
+// The letters of a root in order, each read by its place: first, middle or last. A letter
+// that comes again next to itself (ربب) has a row for each place, and says so.
+export const lettersByPlace = (root) =>
+  letterSteps(root).map((step, i, steps) => ({ ...step, from: i + 1, isAgain: steps[i - 1]?.key === step.key }))

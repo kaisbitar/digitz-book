@@ -18,7 +18,7 @@
       </v-tooltip>
     </div>
 
-    <v-menu v-if="shown" v-model="isOpen" :close-on-content-click="false">
+    <component :is="isNarrow ? VBottomSheet : VMenu" v-model="isOpen" v-bind="isNarrow ? {} : { closeOnContentClick: false }">
       <template #activator="{ props: menuProps }">
         <v-badge :model-value="!!thread" dot color="primary">
           <v-btn
@@ -26,25 +26,31 @@
             icon
             variant="tonal"
             size="small"
-            :aria-label="t('طبقات السياقات: التوزيع والأنبياء والنداء')"
+            :aria-label="t('سياقات السورة: السياق العام والتوزيع والأنبياء والنداء')"
+            :title="t('السياق العام')"
           >
             <span class="mini-pie" :style="{ background: miniPie }" />
           </v-btn>
         </v-badge>
       </template>
       <v-card
-        width="420"
-        max-width="94vw"
+        :width="isNarrow ? undefined : 420"
         max-height="80vh"
-        class="pa-4 overflow-y-auto"
         @keydown.enter.stop
       >
+        <!-- One box: in a sheet the card would squeeze its parts, and the tabs away. -->
+        <div class="pa-4 overflow-y-auto">
         <v-tabs v-model="tab" density="compact" grow class="mb-2">
+          <v-tab value="general">{{ t('السياق العام') }}</v-tab>
           <v-tab value="chart">{{ t('التوزيع') }}</v-tab>
-          <v-tab value="threads">{{ t('الأنبياء والنداء') }}</v-tab>
+          <v-tab value="threads" :aria-label="t('الأنبياء والنداء')">{{ isNarrow || isEnglish ? t('الأنبياء') : t('الأنبياء والنداء') }}</v-tab>
         </v-tabs>
 
         <v-window v-model="tab">
+          <v-window-item value="general">
+            <SuraGeneral :sura="sura" @go-to-verse="onGoToVerse" />
+          </v-window-item>
+
           <v-window-item value="chart">
             <SuraContextsPie :themes="themes" @go-to-verse="onGoToVerse" />
           </v-window-item>
@@ -82,31 +88,38 @@
         <div class="text-caption text-medium-emphasis">
           {{ t('هذه قراءة أولية مفتوحة للتدبر، وليست تفسيرًا نهائيًا.') }}
         </div>
+        </div>
       </v-card>
-    </v-menu>
+    </component>
 
   </div>
 </template>
 
 <script setup>
-import { t } from "@/i18n"
+import { isEnglish, t } from "@/i18n"
 import { computed, ref } from "vue"
-import { useBackCloses } from "@/hooks/useWayBack"
+import { useDisplay } from "vuetify"
+import { VBottomSheet, VMenu } from "vuetify/components"
 import { useStore } from "@/stores/appStore"
 import { groupByTheme } from "@/assets/suraContexts"
+import SuraGeneral from "@/components/Sura/SuraGeneral.vue"
 import SuraContextsPie from "@/components/Sura/SuraContextsPie.vue"
 import SuraThreadsMap from "@/components/Sura/SuraThreadsMap.vue"
 
 const props = defineProps({
   passages: { type: Array, required: true },
   shown: Boolean,
+  sura: { type: Number, required: true },
 })
 const emit = defineEmits(["update:shown", "go-to-verse", "follow", "quran"])
 
 const store = useStore()
 const isOpen = ref(false)
-useBackCloses(() => isOpen.value, () => (isOpen.value = false))
-const tab = ref("chart")
+defineExpose({ open: () => (isOpen.value = true) })
+// On a phone the window comes from below, wherever in the sura the reader is.
+const { width, height } = useDisplay()
+const isNarrow = computed(() => width.value <= 600 || height.value <= 480)
+const tab = ref("general")
 const themes = computed(() => groupByTheme(props.passages))
 const thread = computed(() => store.getContextThread)
 

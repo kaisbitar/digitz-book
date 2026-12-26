@@ -19,7 +19,7 @@
         size="small"
         @click="goToSura(1)"
       />
-      <h1 class="font-weight-bold text-h5">{{ suraTitle(target.suraName) }}</h1>
+      <h1 class="font-weight-bold text-h5 sura-title">{{ suraTitle(target.suraName) }}</h1>
     </div>
     <slot name="actions" />
     <div
@@ -89,7 +89,9 @@ const emit = defineEmits([
 // An emptied field stays while the reader is in it, to type another word.
 const isTyping = ref(false)
 
+// The whole Quran has no neighbour.
 const hasSura = (offset) => {
+  if (store.isWholeQuran) return false
   const next = Number(suraNumber.value) + offset
   return next >= 1 && !!tableQuranIndex.value?.[next]
 }
@@ -160,6 +162,17 @@ const formattedMetrics = computed(() => {
 </script>
 
 <style scoped>
+/* On the narrowest phones the title and its buttons share one line. */
+@media (max-width: 380px) {
+  .sura-title {
+    font-size: 1.05rem !important;
+  }
+  .sura-header :deep(.v-btn--icon.v-btn--size-small) {
+    width: 34px;
+    height: 34px;
+  }
+}
+
 .sura-header {
   gap: 4px 8px;
 }
