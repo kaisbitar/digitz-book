@@ -25,6 +25,7 @@ await build({
       export { rootOf } from "@/utils/roots"
       export { matcherOf } from "@/utils/arabicUtils"
       export { isPassage, versesHolding } from "@/utils/passages"
+      export { findForm } from "@/utils/chosenForm"
       export { formGroups } from "@/utils/formGroups"`,
     resolveDir: app,
   },
@@ -69,6 +70,36 @@ for (const [typed, written] of Object.entries(WORDS)) {
   const { results, near } = search.searchWord(typed, verses)
   const opened = near?.shown ? results.find((item) => item.group === "exact") : results[search.nearestForm(results, typed)]
   expect(opened && bare(opened.word) === written, `${typed}: opens ${opened?.word}, not ${written}`)
+}
+
+// A word the text has only with something in front of it opens with all of those: every
+// verse that has it so is in what opens. A word that stands there itself opens alone.
+const holding = (pattern) => verses.filter(({ verseText }) => verseText.split(" ").some((word) => pattern.test(bare(word)))).length
+for (const [typed, pattern] of [
+  ["ليل", /^[وف]?(?:ب?ال?يل|بليل|ليلا)$/],
+  ["فرقان", /^و?(?:الفرق[ا]?ن|فرقانا)$/],
+  ["ميزان", /^و?الميز[ا]?ن$/],
+  ["أمانة", /^ال?أم[ا]?نة$/],
+  // سرٰجا (25:61) is a line of its own beside it: the list does not know the small alef.
+  ["سراج", /^و?سراجا$/],
+  ["عدس", /^وعدسها$/], // a root with one form only
+  ["رمض", /^رمض[ا]?ن$/],
+  ["فلاح", /^(?:و?أول?ئك)?المفلحون$/],
+]) {
+  const { results, root } = search.searchWord(typed, verses)
+  const { item } = search.findForm(results, "", { typed, root })
+  const least = holding(pattern)
+  if (!item) expect(false, `${typed}: nothing opens`)
+  else expect(item.verses.length >= least && least > 0, `${typed}: opens ${item?.word} with ${item?.verses.length} verses, there are ${least}`)
+}
+
+// A root typed as it is opens something, also one with a single form. A sample: each search
+// walks through the whole Quran. (All of them were tried on 26 December 2026.)
+const roots = globalThis.TEST_STORE.allWordsRoots.filter(({ root, kind }) => !kind && root.length > 1)
+const single = roots.filter(({ words }) => !words.trim().includes(" "))
+for (const { root: own } of [...single.filter((_, i) => i % 12 === 0), ...roots.filter((_, i) => i % 40 === 0)]) {
+  const { results, root } = search.searchWord(own, verses)
+  if (results.some(({ group }) => group !== "other")) expect(search.findForm(results, "", { typed: own, root }).item?.verses.length, `${own}: nothing opens`)
 }
 
 // With تشكيل the picked word opens, not another with the same letters.

@@ -4,6 +4,9 @@
     tabindex="-1"
     :class="{ 'reading-mode': isReadingShown }"
     @scroll.passive="onScroll"
+    @wheel.passive="letGo"
+    @touchmove.passive="letGo"
+    @pointerdown.passive="letGo"
   >
     <div
       v-if="isReadingShown"
@@ -30,8 +33,10 @@
         />
         <SuraContexts
           v-if="passages.length"
+          ref="contexts"
           class="context-tools"
           :passages="passages"
+          :sura="suraNumber"
           :shown="showContextColors"
           @update:shown="store.setShowContextColors($event)"
           @go-to-verse="goToVerse"
@@ -55,6 +60,7 @@
           lang="ar"
           class="verse-container"
           :style="strengthStyle"
+          @pointermove.passive="hasPointed = true"
           @contextmenu="onWordMenu"
           @dblclick="onDoubleClick"
           @touchstart.passive="onTouchStart"
@@ -75,6 +81,7 @@
                 isOpenPassage(index),
                 openTip === index,
                 !!passageFor(index) && (isWordMenuOpen || isVerseOpen),
+                isPicked(index),
               ]"
               class="verse-hit"
               :class="{
@@ -82,19 +89,20 @@
                 'dimmed-verse': !isTargetedVerse(index),
                 'verse-context': passageFor(index),
                 'verse-context-open': isOpenPassage(index),
+                'verse-picked': isPicked(index),
               }"
               :style="passageStyle(index)"
               @click="onVerseClick($event, verse, index)"
             >
               <v-badge
-                :content="`${index + 1}`"
+                :content="verse.verseIndex"
                 color="count-key-item"
                 offset-x="5"
                 offset-y="0"
                 inline
                 role="img"
                 aria-live="off"
-                :aria-label="t('الآية {n}', { n: index + 1 })"
+                :aria-label="t('الآية {n}', { n: verse.verseIndex })"
               ></v-badge>
               <span :id="`v${index + 1}`" class="verse-content">
                 <span
@@ -109,9 +117,9 @@
                 location="top"
                 max-width="360"
                 scroll-strategy="close"
-                :open-delay="250"
+                :open-delay="600"
                 :open-on-hover="canHover"
-                :disabled="isWordMenuOpen || isVerseOpen"
+                :disabled="isWordMenuOpen || isVerseOpen || isPicking"
                 :model-value="openTip === index"
                 @update:model-value="setOpenTip(index, $event)"
               >
@@ -140,15 +148,16 @@
           </template>
           <template v-if="menuPassage || menuGate" #context>
             <div v-if="menuPassage" class="px-4 pb-2 text-caption text-medium-emphasis">
-              {{ t('الآية {n}', { n: target.verseIndex }) }} · {{ menuPassage.title }}
+              {{ t('الآية {n}', { n: versesBasics[target.verseIndex - 1]?.verseIndex }) }} · {{ menuPassage.title }}
             </div>
             <div v-if="menuGate" class="px-4 pb-2"><GateChip :gate="menuGate" /></div>
           </template>
         </WordSummaryMenu>
       </div>
     </div>
+    <VerseSelection v-if="isPicking" :range="pickedRange" @close="stopPicking" />
     <SuraThreadBar
-      v-if="thread && showContextColors && passages.length"
+      v-if="!isPicking && thread && showContextColors && passages.length"
       :passages="passages"
       :thread="thread"
       @go-to-verse="goToVerse"
@@ -177,6 +186,7 @@ import SuraContextMargin from "@/components/Sura/SuraContextMargin.vue"
 import SuraContextsQuran from "@/components/Sura/SuraContextsQuran.vue"
 import SuraThreadBar from "@/components/Sura/SuraThreadBar.vue"
 import WordSummaryMenu from "@/components/Word/WordSummaryMenu.vue"
+import VerseSelection from "@/components/Sura/VerseSelection.vue"
 import GateChip from "@/components/Verse/GateChip.vue"
 import { gateOfVerse, isInEnding } from "@/utils/gates"
 import { suraTitle } from "@/utils/suraUtils"
@@ -186,6 +196,7 @@ import { highlightWord, wordAtPoint } from "@/utils/wordAtPoint"
 const { scrollToActiveItem } = useWindow()
 const store = useStore()
 const dataStore = useDataStore()
+const route = useRoute()
 
 const props = defineProps(["inputText", "versesBasics"])
 const emit = defineEmits(["verseSelected"])
@@ -212,11 +223,21 @@ const showMore = () => {
     shownCount.value++
   }
   if (shownCount.value < blocks.value.length) blockTimer = setTimeout(showMore, 60)
+  if (isHeld && blocks.value.length > 1) nextTick(holdPlace)
+}
+// In the whole Quran the suras above the chosen verse arrive again when the reader comes
+// back to it. Until they scroll themselves, the text is kept at that verse.
+let isHeld = true
+const letGo = () => (isHeld = false)
+const holdPlace = () => {
+  const verse = Number(store.getTarget?.verseIndex)
+  if (isHeld && verse > 1) document.getElementById(`v${verse}`)?.scrollIntoView({ block: "center" })
 }
 watch(
   blocks,
   () => {
     clearTimeout(blockTimer)
+    isHeld = true
     shownCount.value = 1
     if (blocks.value.length > 1) blockTimer = setTimeout(showMore, 60)
   },
@@ -249,6 +270,8 @@ const blockMemo = (block) => {
     showContextColors.value,
     openTip.value,
     passages.value.length > 0 && (isWordMenuOpen.value || isVerseOpen.value),
+    isPicking.value,
+    picked.value,
   ]
 }
 const showContextColors = computed(() => store.getShowContextColors)
@@ -309,7 +332,11 @@ const isOpenPassage = (index) => {
   const passage = passageFor(index)
   return !!passage && passage === passageFor(openTip.value)
 }
+// The mouse can rest where the text appears: nobody has pointed at anything yet.
+const hasPointed = ref(false)
+watch(() => [route.fullPath, props.versesBasics.length], () => (hasPointed.value = false))
 const setOpenTip = (index, isOpen) => {
+  if (isOpen && !hasPointed.value) return
   if (isOpen) {
     openTip.value = index
     return
@@ -333,6 +360,8 @@ useReturn("sura-text", {
   scroll: [".sura-text-container"],
   state: { leftAt },
   settle: async ({ leftAt: at }, tops) => {
+    // Its suras are still arriving: the text is held at the chosen verse (`holdPlace`).
+    if (store.isWholeQuran) return false
     // The address is here before the verse it names: from one sura to another.
     const isThere = () => at === Number(target.value.verseNumberToQuran)
     // After a reload the text itself is still on its way.
@@ -344,8 +373,38 @@ useReturn("sura-text", {
   },
 })
 
-const route = useRoute()
 const isVerseOpen = computed(() => !!route.query.detail)
+
+// Choosing verses to copy or share: the first tap sets one end, each other tap the other
+// end. The same verse again, while it stands alone, lets go of it.
+const contexts = ref(null)
+const isPicking = ref(false)
+const picked = ref(null) // { start, end }, places in the list
+const isPicked = (index) =>
+  !!picked.value && index >= Math.min(picked.value.start, picked.value.end) && index <= Math.max(picked.value.start, picked.value.end)
+const pick = (index) => {
+  if (!picked.value) picked.value = { start: index, end: index }
+  else if (picked.value.start === picked.value.end && picked.value.start === index) picked.value = null
+  else picked.value = { ...picked.value, end: index }
+}
+const pickedRange = computed(() => {
+  if (!picked.value) return null
+  const [from, to] = [picked.value.start, picked.value.end].sort((a, b) => a - b).map((index) => Number(props.versesBasics[index]?.verseNumberToQuran))
+  return from && to ? { from, to } : null
+})
+const startPicking = () => {
+  isWordMenuOpen.value = false
+  openTip.value = null
+  picked.value = null
+  isPicking.value = true
+}
+const stopPicking = () => {
+  isPicking.value = false
+  picked.value = null
+}
+useBackCloses(() => isPicking.value && !isVerseOpen.value && store.getActiveSuraTab === "suraText", stopPicking)
+// Another sura: what was chosen is no longer on screen.
+watch(() => props.versesBasics[0]?.verseNumberToQuran, stopPicking)
 const isReading = ref(false)
 useBackCloses(() => isReading.value && !isVerseOpen.value, () => (isReading.value = false))
 useBackCloses(() => isQuranOpen.value, () => (isQuranOpen.value = false))
@@ -379,7 +438,7 @@ const restorePlace = () => {
   restoreScroll(".sura-text-container", scrolled.top, target.value.fileName)
   return true
 }
-defineExpose({ startReading: () => (isReading.value = true), restorePlace })
+defineExpose({ startReading: () => (isReading.value = true), startPicking, openContexts: () => contexts.value?.open(), restorePlace })
 // Fullscreen gives way to the verse view and comes back after it.
 const isReadingShown = computed(() => isReading.value && !isVerseOpen.value)
 
@@ -395,6 +454,7 @@ let pressTimer = null
 // When a long press or a right click opened the menu.
 let pressedAt = 0
 const openWordMenu = (x, y) => {
+  if (isPicking.value) return false
   const found = wordAtPoint(x, y)
   if (!found) return false
   const { rect } = found
@@ -432,6 +492,7 @@ const onVerseClick = (event, verse, index) => {
   // A long press already opened the menu.
   if (Date.now() - pressedAt < 800) return
   clearTimeout(clickTimer)
+  if (isPicking.value) return pick(index)
   // The second click of a double click.
   if (event.detail > 1) return
   selectVerse(verse.verseText, index + 1)
@@ -441,7 +502,7 @@ const onVerseClick = (event, verse, index) => {
   clickTimer = setTimeout(() => openWordMenu(clientX, clientY), DOUBLE_CLICK)
 }
 const onDoubleClick = (event) => {
-  if (!event.target.closest(".verse-hit")) return
+  if (isPicking.value || !event.target.closest(".verse-hit")) return
   clearTimeout(clickTimer)
   window.getSelection()?.removeAllRanges()
   openVerse()
@@ -477,6 +538,7 @@ const cancelLongPress = () => {
 }
 
 const handleKeyNavigation = (event) => {
+  if ([" ", "PageUp", "PageDown", "Home", "End"].includes(event.key)) letGo()
   // Another tab of the sura is on screen, and this one only waits.
   if (store.getActiveSuraTab !== "suraText") return
   // The verse view has its own keys, and typing in a field is not for the text.
@@ -485,7 +547,16 @@ const handleKeyNavigation = (event) => {
     isReading.value = false
     return
   }
-  if (!target.value.verseIndex || isWordMenuOpen.value) return
+  if (isPicking.value && ["ArrowUp", "ArrowDown"].includes(event.key)) {
+    event.preventDefault()
+    const last = props.versesBasics.length - 1
+    const at = picked.value ? picked.value.end + (event.key === "ArrowUp" ? -1 : 1) : Number(target.value.verseIndex || 1) - 1
+    const end = Math.min(last, Math.max(0, at))
+    picked.value = { start: picked.value?.start ?? end, end }
+    nextTick(() => document.getElementById(`v${end + 1}`)?.scrollIntoView({ block: "nearest" }))
+    return
+  }
+  if (!target.value.verseIndex || isWordMenuOpen.value || isPicking.value) return
   if (!["ArrowUp", "ArrowDown", "Enter"].includes(event.key)) return
 
   if (event.key === "Enter") {
@@ -646,6 +717,8 @@ const selectVerse = (verse, index) => {
 
 .verse-content {
   display: inline;
+  /* Above the bar of the chosen verses, when the arrow keys lead here. */
+  scroll-margin-block: 90px;
 }
 
 ::highlight(chosen-word) {
@@ -686,6 +759,13 @@ const selectVerse = (verse, index) => {
     var(--context-rgb),
     min(calc(var(--context-dark) + var(--context-boost)), var(--context-max-dark))
   ) !important;
+}
+
+/* Chosen to be copied: over every other colour. */
+.verse-hit.verse-picked {
+  opacity: 1;
+  border-radius: 0;
+  background-color: rgba(var(--v-theme-primary), 0.34) !important;
 }
 
 .verse-context-open {

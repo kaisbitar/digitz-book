@@ -15,6 +15,15 @@ const HISTORY_CHARS = 6000
 
 // Kept outside the state: it cannot be saved.
 let request = null
+// The page is being left: what breaks off now is no fault of the connection. The question
+// stays, with the offer to ask it again.
+let isLeaving = false
+window.addEventListener("pagehide", () => (isLeaving = true))
+window.addEventListener("pageshow", () => (isLeaving = false))
+window.addEventListener("beforeunload", () => {
+  isLeaving = true
+  setTimeout(() => (isLeaving = false), 3000)
+})
 
 export const useAssistantStore = defineStore("assistant", {
   state: () => ({
@@ -89,7 +98,7 @@ export const useAssistantStore = defineStore("assistant", {
           },
         })
       } catch (error) {
-        if (!controller.signal.aborted) reply.error = error.message
+        if (!controller.signal.aborted && !isLeaving) reply.error = error.message
         if (reply.error === "not_connected") this.connected = false
         if (reply.error === "login_required") {
           useStore().notice = t("انتهى تسجيل دخولك. سجّل الدخول من جديد، ومحادثتك محفوظة.")

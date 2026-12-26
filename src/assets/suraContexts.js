@@ -215,6 +215,11 @@ export const loadContextRows = async (suraNumber) => {
   return load ? load() : []
 }
 
+// السياق العام of a sura (generalContexts.json): its one line, where it opens and closes,
+// the roots that carry it and how its parts serve it. Loaded once, when first asked for.
+export const loadGeneralContext = async (suraNumber) =>
+  (await import("@/assets/generalContexts.json")).default[suraNumber] || null
+
 // All suras at once, for a search across the Quran: { suraNumber: rows }.
 export const loadAllContextRows = async () => {
   const entries = await Promise.all(
@@ -233,7 +238,7 @@ export const buildPassages = (rows, verseCount, mentions = []) =>
     .map(([from, theme, title], index) => {
       const to = Math.min((rows[index + 1]?.[0] ?? verseCount + 1) - 1, verseCount)
       const { name, lens, color } = THEMES[theme]
-      const range = from === to ? `${from}` : `${from}–${to}`
+      const range = from === to ? `${from}` : `\u2066${from}-${to}\u2069`
       return {
         from,
         to,

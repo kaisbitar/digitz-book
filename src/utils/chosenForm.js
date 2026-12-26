@@ -23,9 +23,25 @@ export const formKey = (item) => {
 export const listedForms = (results = []) =>
   ["exact", "root", "attached"].flatMap((group) => results.filter((item) => (item.group || "exact") === group))
 
+// The form that opens for a typed word. If the text has it only with something in front of
+// it, no single one of those forms is what was meant: ليل is the night of اليل, باليل and
+// ليلا together, and not the one verse with بليل.
+const formToOpen = (results, typed, root) => {
+  const at = nearestForm(results, typed)
+  // Only its root stands in the text: فلاح opens all of فلح.
+  if (at < 0 && root && !/\s/.test(typed) && listedForms(results).length) return allForms(results) || listedForms(results)[0]
+  const nearest = results[Math.max(0, at)] || null
+  if (!nearest || !root || !typed || /[\u064B-\u0652\s]/.test(typed)) return nearest
+  // سراجا counts as سراج, and so does the سرٰجا of another verse.
+  const isWithEnding = nearest.word === `${typed}ا`
+  if ((nearest.group === "exact" && !isWithEnding) || bare(nearest.word) === bare(typed)) return nearest
+  const line = formGroups(listedForms(results), root).find(({ items }) => items.includes(nearest))
+  return line?.items.length > 1 ? wholeGroup(line) : nearest
+}
+
 // { item, isDefault }: the form for a key, and whether it is the one that opens anyway.
 export const findForm = (results = [], key = "", { typed = "", root = "" } = {}) => {
-  const first = results[Math.max(0, nearestForm(results, typed))] || null
+  const first = formToOpen(results, typed, root)
   let item = null
   if (key === ALL_FORMS) item = allForms(results)
   else if (key === WIDER) item = first?.wider || null
@@ -37,5 +53,5 @@ export const findForm = (results = [], key = "", { typed = "", root = "" } = {})
     // A form with vowels, named by a search with تشكيل: here it can be listed without.
     item = results.find(({ word }) => word === key) || results.find(({ word }) => bare(word) === bare(key)) || null
   }
-  return { item: item || first, isDefault: !item || item === first }
+  return { item: item || first, isDefault: !item || formKey(item) === formKey(first) }
 }

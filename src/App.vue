@@ -126,6 +126,17 @@ input::placeholder {
   outline-offset: -2px;
 }
 
+/* A finger needs more room than a mouse. */
+@media (hover: none) {
+  .v-btn--size-small:not(.v-btn--icon) {
+    --v-btn-height: 34px;
+  }
+  .v-btn--icon.v-btn--size-x-small {
+    width: 34px;
+    height: 34px;
+  }
+}
+
 /* Calm movement for those who ask their system for it. */
 @media (prefers-reduced-motion: reduce) {
   *,

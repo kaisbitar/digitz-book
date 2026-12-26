@@ -41,18 +41,29 @@
 
 <script setup>
 import { computed } from "vue"
-import { useRoute } from "vue-router"
+import { useRoute, useRouter } from "vue-router"
 import { t } from "@/i18n"
+import { forgetPlaces } from "@/hooks/useWayBack"
 import { useStore } from "@/stores/appStore"
 import { useAuthStore } from "@/stores/authStore"
+import { useTarteelStore } from "@/stores/TarteelStore"
 
 defineProps({ asList: { type: Boolean, default: false } })
 
 const auth = useAuthStore()
 const route = useRoute()
+const router = useRouter()
 const store = useStore()
+const tarteel = useTarteelStore()
 const leave = () => {
   auth.signOut()
+  // The next one at this computer need not see what was looked for and read. The sessions
+  // of the account keep it.
+  tarteel.forgetAll()
+  store.setLastRead(null)
+  if (store.getTarget) store.getTarget.tarteel = ""
+  forgetPlaces()
+  if (route.name === "tarteel") router.replace({ name: "tarteel" })
   store.notice = t("سُجّل خروجك. ملاحظاتك محفوظة في هذا المتصفح.")
 }
 const login = computed(() => ({ name: "Login", query: { redirect: route.fullPath } }))

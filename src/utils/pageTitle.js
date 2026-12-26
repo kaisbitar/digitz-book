@@ -1,4 +1,5 @@
 // What a page is called: in the title of the browser tab, and on the way back to it.
+import { readAt } from "@/utils/verseAt"
 import { t } from "@/i18n"
 import { suraTitle } from "@/utils/suraUtils"
 
@@ -36,7 +37,14 @@ export const pageTitle = ({ name, params, query }, index) => {
 }
 
 // The same, as a place to go back to: "نتائج رحمة" says more than "رحمة".
+// A verse that is open beside the results or the assistant is the place, not the page.
+const nameOfOpen = ({ query }, index) => {
+  const at = readAt(query?.at)
+  const name = at && suraOf(at.sura, index)?.suraName
+  return name && `${name} ${at.from}`
+}
 export const placeName = (route, index) =>
-  route.name === "tarteel" && route.query.q
+  nameOfOpen(route, index) ||
+  (  route.name === "tarteel" && route.query.q
     ? t("نتائج {word}", { word: route.query.q })
-    : pageTitle(route, index)
+    : pageTitle(route, index))

@@ -24,6 +24,7 @@
     @after-enter="summary?.focus()"
   >
     <v-card
+      ref="card"
       width="400"
       max-width="94vw"
       elevation="8"
@@ -40,7 +41,7 @@
 </template>
 
 <script setup>
-import { computed, onUnmounted, ref, watch } from "vue"
+import { computed, nextTick, onUnmounted, ref, watch } from "vue"
 import { useDisplay } from "vuetify"
 import WordSummary from "@/components/Word/WordSummary.vue"
 import { useBackCloses } from "@/hooks/useWayBack"
@@ -63,9 +64,18 @@ const { width, height } = useDisplay()
 const isPhone = computed(() => width.value < 600)
 
 // Where there is more room: under the word or above it. What the card has besides its
-// scrolling part (head, button) is about 150 pixels high.
-const AROUND = 150
+// scrolling part (head, lines on the verse, button) is measured once it is there.
+const around = ref(150)
+const card = ref(null)
+const measure = async () => {
+  await nextTick()
+  const element = card.value?.$el
+  const body = element?.querySelector(".word-body")
+  if (body?.offsetHeight) around.value = element.offsetHeight - body.offsetHeight
+}
+watch(() => [props.modelValue, props.word], ([isOpen]) => isOpen && measure())
 const HEADER = 64
+const EDGES = 24 // to the word, and to the edge of the window
 const LEAST = 90
 const MOST = 440
 const place = computed(() => {
@@ -73,21 +83,21 @@ const place = computed(() => {
   const rect = props.modelValue && (element?.getBoundingClientRect() || props.target?.rect)
   if (!rect) return { target: element || [0, 0], location: "bottom", room: MOST }
   const [above, below] = [rect.top - HEADER, height.value - rect.bottom]
-  const isBelow = below >= above || below > AROUND + MOST
+  const isBelow = below >= above || below > around.value + MOST
   // A phone held sideways: no room under or above, so the card stands beside the word.
-  if (Math.max(above, below) < AROUND + LEAST) {
+  if (Math.max(above, below) < around.value + LEAST) {
     const middle = rect.left + rect.width / 2
     const isRight = middle < width.value / 2
     return {
       target: element || [isRight ? rect.right : rect.left, rect.top + rect.height / 2],
       location: isRight ? "right" : "left",
-      room: Math.max(LEAST, height.value - AROUND - 24),
+      room: Math.max(LEAST, height.value - around.value - 24),
     }
   }
   return {
     target: element || [rect.left + rect.width / 2, isBelow ? rect.bottom : rect.top],
     location: isBelow ? "bottom" : "top",
-    room: Math.min(MOST, Math.max(LEAST, (isBelow ? below : above) - AROUND)),
+    room: Math.min(MOST, Math.max(LEAST, (isBelow ? below : above) - around.value - EDGES)),
   }
 })
 

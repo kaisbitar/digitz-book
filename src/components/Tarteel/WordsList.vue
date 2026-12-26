@@ -71,12 +71,12 @@
         :is-group="!!shown?.isGroup"
         :loose="!!shown?.loose"
         :marked="marked"
-        :more="shown?.wider?.verses.length || 0"
+        :more="wider?.verses.length || 0"
         :exact="isPhrase && !!shown?.exact"
         :targeted-verse-index="targetedVerseIndex"
         :handle-infinite-scroll="handleInfiniteScroll"
         @select="select"
-        @more="select(shown.wider)"
+        @more="select(wider)"
         @hide="hide"
         @reach="emit('reach', $event)"
         @verse-selected="handleSelectedVerse"
@@ -104,7 +104,8 @@ import { useNotesStore } from "@/stores/notesStore"
 import { isQuestion } from "@/utils/questions"
 import { useTarteelStore } from "@/stores/TarteelStore"
 import { ALL_FORMS, formInVerse } from "@/utils/allForms"
-import { findForm, formKey } from "@/utils/chosenForm"
+import { findForm, formKey, listedForms } from "@/utils/chosenForm"
+import { formGroups, wholeGroup } from "@/utils/formGroups"
 import { placeOf } from "@/utils/looseText"
 import { spelledPlainly } from "@/utils/nearWords"
 import { isSameWord } from "@/utils/sameWord"
@@ -200,8 +201,20 @@ const select = (item) => {
   tarteelStore.selectForm(key)
   const { isDefault } = findForm(props.selectedTarteel.results, key, search())
   router.replace({ query: { ...route.query, form: isDefault ? undefined : key } })
-  if (item?.verses[0]) store.setTarget(item.verses[0])
+  // No verse was chosen, so none is marked as the one the reader comes from.
+  if (item?.verses[0]) store.setTarget({ ...item.verses[0], tarteel: "" })
 }
+
+// The same with something in front of it: beside the one verse with جبال stand thirty with
+// الجبال and والجبال. They are offered, not hidden. Of a phrase the search has found them.
+const wider = computed(() => {
+  if (shown.value?.wider) return shown.value.wider
+  const { results = [], wordRoot = "" } = props.selectedTarteel
+  if (!shown.value || shown.value.isGroup || !wordRoot || isPhrase.value) return null
+  const line = formGroups(listedForms(results), wordRoot).find(({ items }) => items.some(({ word }) => word === shown.value.word))
+  const whole = line?.items.length > 1 && wholeGroup(line)
+  return whole && whole.verses.length > shown.value.verses.length ? whole : null
+})
 
 // A form can be put aside, and brought back.
 const hidden = ref(null)

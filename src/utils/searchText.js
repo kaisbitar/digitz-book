@@ -73,6 +73,13 @@ export const nearestForm = (results, typed) => {
     const ofRoot = results.filter((item) => item.group !== "other").flatMap((item) => item.verses)
     if (group !== "other" || verses.length > new Set(ofRoot.map((verse) => verse.verseNumberToQuran)).size) return own
   }
+  // The typed word itself with something in front of it, الأمانة for أمانة, before one that only
+  // sounds like it: الأمٰنٰت. Or with the alef of its ending: سراجا for سراج. Of those the
+  // one that stands most often.
+  const wanted = withoutMarks(typed)
+  const alike = (word) => [letters(word), withoutMarks(word).replace(/\u0670/g, "ا")].some((form) => [wanted, `${wanted}ا`].includes(form.replace(FRONT, "")))
+  const inside = results.flatMap(({ group, word }, at) => (group !== "other" && alike(word) ? [at] : []))
+  if (inside.length) return inside.reduce((best, at) => (results[at].verses.length > results[best].verses.length ? at : best))
   let best = -1
   results.forEach(({ near }, at) => {
     if (near && (best < 0 || near < results[best].near)) best = at

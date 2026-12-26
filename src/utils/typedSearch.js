@@ -105,9 +105,11 @@ export const searchWord = (typed, verses, { withVowels = false } = {}) => {
   }
   // The word may be part of others, or share only a root with them.
   const listed = (word) => found.results.slice(0, 60).some((item) => sameLetters(item.word, word))
+  const ofRoot = !!found.root && found.results.some(({ group }) => group !== "other")
   return {
     ...found,
-    near: { typed, shown: null, words: near.words.filter((word) => !listed(word)) },
+    // With its root on the screen, words that only look like it would lead away.
+    near: { typed, shown: null, root: ofRoot ? found.root : null, words: ofRoot ? [] : near.words.filter((word) => !listed(word)) },
   }
 }
 

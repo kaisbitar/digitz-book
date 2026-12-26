@@ -1,6 +1,6 @@
 // Tests the rules of study sessions. Run: npm run test:sessions
 import assert from "node:assert/strict"
-import { IDLE_LIMIT, MAX_TABS, activeTime, complete, isOver, overview, putTab } from "../src/sessions/rules.mjs"
+import { IDLE_LIMIT, MAX_TABS, activeTime, complete, conversationsOf, isOver, overview, putTab, questionsOf } from "../src/sessions/rules.mjs"
 
 const MIN = 60 * 1000
 const at = (text) => new Date(text).getTime()
@@ -40,7 +40,7 @@ const list = [
     spans: [[at("2026-12-21T23:50"), at("2026-12-22T00:20")]],
     searches: [{ word: "صبر", n: 2, at: at("2026-12-21T23:55") }, { word: "رحم", at: at("2026-12-22T00:10") }],
     opened: [{ sura: 2, name: "البقرة", verse: 1, at: now }, { sura: 2, verse: 153, at: now }],
-    chat: [{ role: "user", at: now }, { role: "assistant" }],
+    chat: [{ role: "user", at: at("2026-12-22T00:15") }, { role: "assistant" }],
   }),
   session({ spans: [[at("2026-12-10T10:00"), at("2026-12-10T10:05")]], searches: [{ word: "صبر", at: at("2026-12-10T10:00") }] }),
 ]
@@ -66,6 +66,19 @@ const continued = [
 assert.deepEqual(overview(continued, { length: 7, now }).words.map((w) => w.n), [1])
 const before = overview(continued, { length: 7, back: 1, now })
 assert.deepEqual([before.words[0].n, before.suras[0].verses], [2, 1])
+
+// Conversations: the open one, those put aside, and one that was opened again later.
+const ask = (content, at) => ({ role: "user", content, at })
+const say = (content) => ({ role: "assistant", content })
+const same = [ask("ما الحمد؟", 105 * MIN), say("…"), ask("وأين؟", 210 * MIN), say("…")]
+const first = session({ id: "s1", createdAt: 100 * MIN, spans: [[100 * MIN, 115 * MIN]], chat: [ask("ما الصبر؟", 110 * MIN), say("…")], chatId: "c2", chats: [{ id: "c1", messages: same }] })
+const second = session({ id: "s2", createdAt: 200 * MIN, spans: [[200 * MIN, 215 * MIN]], chat: same, chatId: "c1" })
+const talks = conversationsOf([first, second], "s2")
+assert.deepEqual(talks.map(({ id, title, isOpen }) => [id, title, isOpen]), [["c1", "ما الحمد؟", true], ["c2", "ما الصبر؟", false]])
+assert.equal(talks[0].messages.length, 4)
+assert.deepEqual([first, second].map((s) => questionsOf(s).length), [2, 1]) // each counted once
+// One saved before conversations had names, and one without a question.
+assert.deepEqual(conversationsOf([session({ id: "s3", chat: [ask("قديم", 1)] }), session({ id: "s4" })], null).map(({ id }) => id), ["s3:0"])
 
 // Days are found across a change of clocks.
 const spring = overview([], { length: 7, now: at("2026-03-31T12:00") })

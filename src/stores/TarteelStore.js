@@ -148,6 +148,14 @@ export const useTarteelStore = defineStore("tarteel", {
       this.draftId = null
     },
 
+    forgetAll() {
+      this.storedTarteels = []
+      this.selectedTarteelId = null
+      this.draftId = null
+      this.selectedRatl = null
+      this.shownFor = null
+      this.missing = null
+    },
     removeTarteelItem(id) {
       this.storedTarteels = this.storedTarteels.filter((item) => item.id !== id)
       if (this.selectedTarteelId !== id) return

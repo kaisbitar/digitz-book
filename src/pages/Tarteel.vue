@@ -83,7 +83,8 @@ const selectedTarteel = computed(() => {
   )
 })
 
-const targetedVerseIndex = computed(() => store.getTarget?.verseNumberToQuran)
+// The verse the reader went to from this list, and comes back from.
+const targetedVerseIndex = computed(() => (store.getTarget?.tarteel ? store.getTarget.verseNumberToQuran : 0))
 
 // Newest search first, one row per word
 const historyItems = computed(() => {

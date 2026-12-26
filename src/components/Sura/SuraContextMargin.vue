@@ -114,7 +114,7 @@ const measure = () => {
     const top = Math.max(first.top - origin, previous)
     const height = Math.max(last.bottom - origin - top - 4, MIN_HEIGHT)
     previous = top + height + 2
-    next.push({ passage, label, top, height, range: from === to ? `${from}` : `${from}–${to}` })
+    next.push({ passage, label, top, height, range: from === to ? `${from}` : `\u2066${from}-${to}\u2069` })
   }
   boxes.value = next
 }
@@ -219,10 +219,11 @@ const follow = ({ type, key }) => {
 .mark-name {
   writing-mode: vertical-rl;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* Cut only along the line, or the dots under ي and ب go. */
+  overflow-x: visible;
+  overflow-y: clip;
   max-height: 100%;
-  line-height: 16px;
+  line-height: 18px;
 }
 
 .mark.followed {

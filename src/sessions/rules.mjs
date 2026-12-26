@@ -13,11 +13,42 @@ export const complete = (session) => ({
   searches: [],
   opened: [],
   chat: [],
+  // Conversations put aside in this session: { id, messages }.
+  chats: [],
   ...session,
+  // The name of the open conversation. A session has always had one.
+  chatId: session.chatId || `${session.id}:0`,
   tabs: session.tabs || [],
   lastTab: session.lastTab || null,
   spans: session.spans?.length ? session.spans : [[session.createdAt, session.updatedAt]],
 })
+
+// What was asked in a session, in the open conversation and in those put aside. A
+// conversation can stand in several sessions: a question belongs to the one that was
+// running when it was asked.
+const NEAR = 2 * 1000
+export const questionsOf = (session) =>
+  [...session.chats.flatMap(({ messages }) => messages), ...session.chat].filter(
+    ({ role, at }) => role === "user" && (!at || session.spans.some(([from, to]) => at >= from - NEAR && at <= to + NEAR)),
+  )
+
+// Every conversation of these sessions, the newest first. One that was opened again in a
+// later session stands there with what was added, and only once.
+export const conversationsOf = (sessions, activeId) => {
+  const found = new Map()
+  for (const session of sessions) {
+    for (const { id, messages } of [{ id: session.chatId, messages: session.chat }, ...session.chats]) {
+      const question = messages.find(({ role }) => role === "user")?.content
+      if (!question) continue
+      const at = Math.max(...messages.map((message) => message.at || 0)) || session.createdAt
+      const isOpen = session.id === activeId && id === session.chatId
+      const old = found.get(id)
+      if (old && !isOpen && (old.isOpen || old.at >= at)) continue
+      found.set(id, { id, title: question.slice(0, 120), at, messages, isOpen })
+    }
+  }
+  return [...found.values()].sort((a, b) => b.at - a.at)
+}
 
 export const activeTime = (session) =>
   session.spans.reduce((sum, [from, to]) => sum + Math.max(0, to - from), 0)
@@ -87,7 +118,7 @@ export const overview = (sessions, { length = 7, back = 0, now = Date.now() } = 
       item.at = Math.max(item.at, at)
       suras.set(sura, item)
     }
-    questions += session.chat.filter((m) => m.role === "user" && inside(m.at)).length
+    questions += questionsOf(session).filter((m) => inside(m.at)).length
   }
 
   return {

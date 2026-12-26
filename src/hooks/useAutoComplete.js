@@ -15,10 +15,12 @@ const normalizeWord = withoutVowels
 
 const suggestWords = (prefix, entries, { withVowels = false } = {}) => {
   const regex = new RegExp(`^${createArabicPattern(prefix).source}`)
+  // With its article the word may stand far more often: الفرقان for فرقان, اليل for ليل.
+  const known = [`ال${prefix}`, ...(prefix[0] === "ل" ? [`ال${prefix.slice(1)}`] : [])]
   const matches = []
 
   for (const [word, count] of entries) {
-    if (!regex.test(word)) continue
+    if (!regex.test(word) && !(prefix.length > 2 && known.includes(word))) continue
     matches.push({ word, count })
   }
 

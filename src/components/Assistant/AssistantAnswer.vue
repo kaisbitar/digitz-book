@@ -25,6 +25,8 @@
         <router-link
           v-if="segment.type === 'ref'"
           class="ref"
+          :class="{ open: isOpen(segment) }"
+          :replace="!!open"
           :to="linkTo(segment)"
         >
           {{ segment.name }}{{ " " }}<bdi dir="ltr">{{ placeOf(segment) }}</bdi>
@@ -49,6 +51,8 @@
         v-for="verse in cited"
         :key="verse.ref"
         class="verse"
+        :class="{ open: isOpen(verse) }"
+        :replace="!!open"
         :to="linkTo(verse)"
       >
         <span class="arabic" dir="rtl" lang="ar">{{ verse.text }}</span>
@@ -70,11 +74,13 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, inject, ref } from "vue"
+import { useRoute } from "vue-router"
 import { t } from "@/i18n"
 import { useDataStore } from "@/stores/dataStore"
 import { answerSegments } from "@/utils/answerSegments"
 import { shownText } from "@/utils/verseText"
+import { readAt, writeAt } from "@/utils/verseAt"
 
 // A long range is linked but not spelled out here.
 const MAX_VERSES = 10
@@ -115,10 +121,18 @@ const copy = async () => {
   setTimeout(() => (isCopied.value = false), 2000)
 }
 
-const linkTo = ({ sura, from }) => ({
-  name: "sura",
-  params: { suraNumber: sura, verseIndex: from },
-})
+// Where the page has room for the text beside the conversation, it opens there and all else
+// stays. It is a link all the same: a new tab, or a copied address, shows the same.
+const route = useRoute()
+const opensBeside = inject("opensBeside", false)
+const linkTo = ({ sura, from, to = from }) =>
+  opensBeside
+    ? { query: { ...route.query, at: writeAt({ sura, from, to }) } }
+    : { name: "sura", params: { suraNumber: sura, verseIndex: from } }
+// The verse that is open there now. The next one takes its place, also in the history: one
+// step back leads to what was there before the text.
+const open = computed(() => (opensBeside ? readAt(route.query.at) : null))
+const isOpen = ({ sura, from }) => open.value?.sura === sura && open.value.from === from
 
 const cited = computed(() => {
   const found = new Map()
@@ -159,6 +173,14 @@ a,
 .ref {
   white-space: nowrap;
 }
+@media (hover: none) {
+  .words {
+    line-height: 2.3;
+  }
+  .ref {
+    padding-block: 8px;
+  }
+}
 .verse {
   display: block;
   color: inherit;
@@ -166,6 +188,12 @@ a,
   padding: 6px 8px;
   border-radius: 8px;
 }
+.ref.open {
+  padding-inline: 4px;
+  border-radius: 4px;
+  background: rgba(var(--v-theme-primary), 0.16);
+}
+.verse.open,
 .verse:hover,
 .verse:focus-visible {
   background: rgb(var(--v-theme-active-row));

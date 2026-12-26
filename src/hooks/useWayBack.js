@@ -32,6 +32,11 @@ const keepers = new Set()
 let coming = null
 export const expectReturn = (name, kept) => (coming = kept ? { name, kept } : null)
 // What a keeper left at the place on screen, or would leave now.
+// Someone has logged out: what they had begun to write is not for the next one.
+export const forgetPlaces = () => {
+  left.clear()
+  coming = null
+}
 export const placeOnScreen = (name) =>
   left.get(entry.value.position)?.get(name) || [...keepers].find((keeper) => keeper.name === name)?.save()
 
@@ -85,6 +90,8 @@ export const watchHistory = (router) => {
   })
   // Before the page changes, while it still stands on the screen.
   router.beforeEach(() => {
+    // A menu lies over everything else, and closes alone.
+    if (isPop && topWindow() && closeTopWindow()) return false
     const cover = isPop && [...covers].reverse().find(({ isOpen }) => isOpen())
     if (cover) {
       cover.close()
@@ -158,8 +165,10 @@ const TRIES = 20
 //   scroll  selectors of the parts that scroll
 //   state   { name: ref }
 //   fresh   runs when the same page opens at a new place instead (another gate)
+//   once    only when the page opens, not while it stays: a verse opened beside the
+//           assistant changes the address, and not what is being written there
 //   settle  runs after the refs are back and before scrolling, with what was kept
-export function useReturn(name, { page, scroll = [], state = {}, fresh, settle } = {}) {
+export function useReturn(name, { page, scroll = [], state = {}, fresh, settle, once = false } = {}) {
   const router = useRouter()
   const parts = () => scroll.map((selector) => document.querySelector(selector))
   const keeper = {
@@ -207,7 +216,7 @@ export function useReturn(name, { page, scroll = [], state = {}, fresh, settle }
 
   watch(entry, (now, old) => {
     // The address of the same place was only corrected, or the page is on its way out.
-    if (now.position === old.position) return
+    if (once || now.position === old.position) return
     if (page && router.currentRoute.value.name !== page) return
     const kept = takeUp()
     if (kept) scrollBack(kept)
