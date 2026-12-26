@@ -2,7 +2,9 @@
 
 A first version is built (23 December 2026). No issue created yet.
 
-**Built:** all six steps of the plan, and more: what leads into the names (والله, وكان الله, إنه هو), and the path of the gates through a sura. The checker is `npm run check:gates`. **Not done:** a review of the list by a person.
+**Second version (26 December 2026):** the patterns were made again by reading, not by counting single words. All 348 verses were read in their passages. The page now shows, for every gate, what its verses share, where each verse stands in its sura, who speaks, the roots, and open questions between gates. In each verse the piece that leads to the names is marked. Before, the page showed only the word before the names, which said little and was hard to see. **The study is a draft written by an AI, from the text alone, and no person has reviewed it.** File: `src/assets/gateStudy.json`.
+
+**First version, built:** all six steps of the plan, and more: what leads into the names (والله, وكان الله, إنه هو), and the path of the gates through a sura. The checker is `npm run check:gates`. **Not done:** a review of the list by a person.
 
 **Goal:** many verses end with two names of Allah side by side, such as العزيز الحكيم or سميع عليم. Such a pair is a بوابة, a gate into something. Bring the verses of one gate together, so the reader can look through it and find patterns.
 
@@ -61,9 +63,10 @@ The list lives in one content file (`src/assets/gates.json`: the pair and its ve
 1. Verse endings only, or pairs inside a verse too (الملك القدوس, 59:23)?
 2. Are عليم حكيم and حكيم عليم one gate or two? Proposal: two, linked to each other.
 3. Do رب رحيم (36:58) and رب غفور (34:15) count? They are not in the list.
-4. What to do with the verses about someone else? Proposal: show them apart, under "the same words, said of others", because the contrast can be a pattern too.
-5. Do longer or other endings count, such as عزيز ذو انتقام or على كل شيء قدير? Proposal: later.
-6. A page of its own, or a part of ترتيل?
-7. The name in English: Bawabat, or Gates?
+4. Who reviews the study: the line for each verse, the 114 patterns and the 120 questions?
+5. What to do with the verses about someone else? Proposal: show them apart, under "the same words, said of others", because the contrast can be a pattern too.
+6. Do longer or other endings count, such as عزيز ذو انتقام or على كل شيء قدير? Proposal: later.
+7. A page of its own, or a part of ترتيل?
+8. The name in English: Bawabat, or Gates?
 
 **Done when:** a person has checked the list, every gate opens its verses with the patterns beside them, and it works in light and dark, by touch, and in English.

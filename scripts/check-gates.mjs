@@ -1,5 +1,8 @@
-// Checks src/assets/gates.json against the Quran text: every listed verse ends
-// with its two names, and no verse that does is left out.
+// Checks the gates against the Quran text.
+//   gates.json      every listed verse ends with its two names, and none is left out
+//   gateStudy.json  every verse is described, the numbers of its words are right, each
+//                   pattern belongs to verses of its gate, and what is quoted stands
+//                   in the text letter by letter
 // Usage: npm run check:gates
 import { existsSync, readFileSync } from "node:fs"
 
@@ -54,9 +57,85 @@ for (const [ref, words] of verses) {
   if (names[0] && names[1]) problems.push(`${ref} ends with ${names.join(" ")} and is not listed`)
 }
 
+// ---- The first reading (gateStudy.json) ----
+const study = read("../src/assets/gateStudy.json")
+const full = new Map(
+  read(placesFile).map((v) => [`${parseInt(v.fileName, 10)}:${v.verseIndex}`, text[v.verseNumberToQuran - 1].trim()]),
+)
+const wordsOf = (ref) => full.get(ref)?.split(/\s+/) || []
+const refsOf = (item) => item.verses.split(" ")
+
+// A quotation with vowels must stand in the text, in one of the verses. The order of
+// the marks on one letter can differ in the file, so both are compared in one order.
+const inOrder = (string) => string.normalize("NFC")
+const wholeText = inOrder([...full.values()].join(" "))
+const checkQuotes = (where, string) => {
+  for (const [, quote] of string.matchAll(/«([^»]+)»/g)) {
+    if (!/[\u064B-\u0652]/.test(quote)) continue
+    for (const piece of quote.split(/\s*(?:…|\.\.\.)\s*/).filter(Boolean)) {
+      if (!wholeText.includes(inOrder(piece.trim()))) problems.push(`${where}: «${piece}» does not stand in the text`)
+    }
+  }
+}
+const checkArabic = (where, string) => {
+  if (!string?.trim()) problems.push(`${where} is empty`)
+  else checkQuotes(where, string)
+}
+
+for (const item of gates) {
+  for (const ref of refsOf(item)) {
+    const note = study.verses[ref]
+    const names = wordsOf(ref).length - 1
+    if (!note) {
+      problems.push(`${ref} is not described in gateStudy.json`)
+      continue
+    }
+    checkArabic(`${ref} about`, note.about)
+    if (note.open) checkQuotes(`${ref} open`, note.open)
+    // Counted from 1. The closing may begin with the names themselves (1:3).
+    if (!(note.close >= 1 && note.close <= names)) problems.push(`${ref}: the closing begins at word ${note.close}`)
+    if (note.lead && !(note.lead >= 1 && note.lead < note.close)) problems.push(`${ref}: what leads in begins at word ${note.lead}`)
+    if (note.close > 1 && !note.lead) problems.push(`${ref}: nothing leads into the closing`)
+  }
+
+  const key = item.names.join("-")
+  const entry = study.gates[key]
+  if (!entry) {
+    problems.push(`${key} has no entry in gateStudy.json`)
+    continue
+  }
+  checkArabic(`${key} about`, entry.about)
+  const own = new Set(refsOf(item))
+  const shown = new Set()
+  for (const { title, note, places } of entry.threads) {
+    checkArabic(`${key}, a title`, title)
+    checkArabic(`${key}, ${title}`, note)
+    const seen = new Set()
+    for (const place of places.split(" ")) {
+      const [, ref, from, to] = /^(\d+:\d+):(\d+)-(\d+)$/.exec(place) || []
+      if (!own.has(ref)) problems.push(`${key}, ${title}: ${place} is no verse of this gate`)
+      else if (!(from >= 1 && Number(from) <= Number(to) && to <= wordsOf(ref).length)) {
+        problems.push(`${key}, ${title}: ${place} is outside its verse`)
+      }
+      if (seen.has(ref)) problems.push(`${key}, ${title}: ${ref} stands there twice`)
+      seen.add(ref)
+      shown.add(ref)
+    }
+  }
+  if (own.size > 1) for (const ref of own) if (!shown.has(ref)) problems.push(`${key}: ${ref} is in none of the patterns`)
+  for (const ask of entry.asks) {
+    checkArabic(`${key}, a question`, ask.text)
+    for (const ref of ask.refs.split(" ")) if (!full.has(ref)) problems.push(`${key}, a question: ${ref} does not exist`)
+  }
+}
+for (const key of Object.keys(study.gates)) {
+  if (!gates.some(({ names }) => names.join("-") === key)) problems.push(`gateStudy.json: ${key} is no gate`)
+}
+
 if (problems.length) {
   console.error(problems.join("\n"))
   process.exit(1)
 }
 const count = gates.reduce((sum, gate) => sum + gate.verses.split(" ").length, 0)
-console.log(`${gates.length} gates in ${count} verses, all found in the text.`)
+const patterns = Object.values(study.gates).reduce((sum, { threads }) => sum + threads.length, 0)
+console.log(`${gates.length} gates in ${count} verses, all found in the text; ${patterns} patterns, all in their verses.`)
