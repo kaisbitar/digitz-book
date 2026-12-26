@@ -189,18 +189,28 @@ A full storage is said to the reader.
 ## Bawabat (بوابات)
 
 A gate is two names of Allah side by side at the end of a verse (عزيز حكيم).
-`/bawabat?gate=…` brings the verses of one gate together, `?sura=…` shows the
-gates of a sura in reading order. The page shows counts: suras, with or without
-ال, the reversed order, what leads into the names, returning roots, contexts.
-It never says what a gate means.
+`/bawabat?gate=…` brings the verses of one gate together, `?sura=…` shows the gates of a
+sura in reading order. In each verse three parts are coloured: what leads to the closing,
+the closing, and the two names. The reader can look at a gate by what its verses share, by
+how the names are said, by context, by roots, by sura, and beside gates with one of its
+names. A gate describes and asks. It never says what a gate means.
 
-- `src/assets/gates.json`: the pairs and their verse numbers, no Quran text.
-  `others` holds the same words said of someone else (Yusuf in 12:55); they are
-  shown apart. An agent's first list, not reviewed by a person yet.
-- After a change run `npm run check:gates`: it compares the list with the text.
-- `src/utils/gates.js` reads the list and finds the patterns.
-- A verse leads to its gate from the verse view and from the word summary, when
-  the word is one of the two names. A note on a gate is a note on its two words.
+| Where | What |
+| --- | --- |
+| `src/assets/gates.json` | The pairs and their verse numbers. `others`: the same words said of someone else (Yusuf in 12:55), shown apart. |
+| `src/assets/gateStudy.json` | The study: for each verse where the closing and its lead begin (word numbers), one line on its place in the sura, who speaks, and what the text leaves open. For each gate what its verses share (`threads`, with exact places) and questions between gates (`asks`). |
+| `src/utils/gates.js` | Reads both. The roots, forms and suras are counted from the text, not written down. |
+| `src/components/Bawabat/` | The page. |
+| `scripts/check-gates.mjs` | `npm run check:gates`: every gate is in the text, every place exists, and every quotation in «…» stands in the text letter by letter. |
+
+- **The study is a draft written by an AI and not reviewed by a person.** It was made from
+  the text alone and checked against it a second time. Say so wherever it is shown.
+- What comes before the names is a piece of the verse, chosen by reading it. It is not the
+  word before the names: that is usually only إنّ الله.
+- A pattern names the verses it is seen in and no others. If only some verses share it, the
+  number says so.
+- A verse leads to its gate from the verse view and from the word summary. A note on a gate
+  is a note on its two words.
 
 ## Roots and the two-letter roots
 

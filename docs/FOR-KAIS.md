@@ -1,10 +1,28 @@
-# For Kais: summary and to-do (25 December 2026)
+# For Kais: summary and to-do (26 December 2026)
 
 What is new in this batch, what we need to decide together, and what has to happen before the app goes public. Tick things off here or answer in the pull request.
 
 Husam also has a few points for you directly. Please talk about those first.
 
-## Summary
+## New on 26 December: another round of testing
+
+Every feature was tested again with ten very different words (رحمة، الصلاة، إبراهيم، قل، شيء، الم، من، فأسقيناكموه، الموءودة، يا أيها الذين آمنوا), on laptop and phone sizes, in Arabic and English, light and dark. The faults found are fixed.
+
+- **One way back.** Every page has the same back button in the header, and it names where it leads. A page looks as you left it. On a phone, Back first closes an open menu.
+- **The list of suras is narrow.** Words, letters and mushaf numbers stand behind a button, **الأعداد**.
+- **Bawabat, made again.** All 348 verses were read in their passages. The page shows what the verses of a gate share, what leads to the names, the context, the roots, and open questions. *An AI wrote this from the text alone; no person has reviewed it.* See `docs/proposals/bawabat.md`.
+- **Search.** Letters were lost while typing on the results page; رحمة opened رحمت; ألم opened أليم; a pasted long verse stopped the page. All fixed. The arrow keys work in the suggestions.
+- **In the sura.** قل is no longer marked inside قلوبهم, the counter is right, and switches that were turned off stay off.
+- **Dictionary.** Thirteen more roots open their entry in Ibn Faris.
+- **Notes** are on one page with search, a deleted note can be brought back, and a note shows in the word summary.
+- **Sessions.** With saving switched off nothing is written down any more, also not after continuing an old session.
+- **Keyboard and screen reader.** Menu, list of suras, results and verse view can be used without a mouse.
+- **The assistant** has an entry in the menu. A question typed into the search is offered to it.
+- **Your number and sound pages.** 19 and الأعداد have one row for each verse (before, 4,206 rows for 398 verses). Letters are counted without vowels on the statistics page (324,116). A long sura no longer stops the sound page. The meaning of the letter values is written there; please check the sentence.
+- **Please listen:** on the sound page two thirds of all words had the same highest tone (2000 Hz). They are now brought down by whole octaves instead. If you want the old sound back, it is one line in `QuranSound.vue`.
+- **Removed:** five old views that no page opened any more (`WordsOverview`, `WordVerses`, `WordVersesHeader`, `WordPillGroup`, `useSearchTarteel`). Please say if you want one back.
+
+## Summary of the batches before
 
 **The Quran text is unchanged.** `npm run check:quran`: 118 files match.
 
@@ -24,7 +42,7 @@ Husam also has a few points for you directly. Please talk about those first.
 
 **Reviewed again on 25 December**
 - Two independent readings of the code found faults that the test rounds had missed; 15 are fixed. Among them: sharing a verse before the full text had loaded could send out the copy with missing hamzas, and an invisible button could remove a word on a phone.
-- Known and still open: several verses pasted together are not found, only words from one verse. The address `/tarteel?view=list` without a word keeps loading.
+- Known and still open: several verses pasted together are not found, only words from one verse.
 
 **API**
 - The assistant's word search understands everyday spelling.
@@ -36,8 +54,8 @@ Husam also has a few points for you directly. Please talk about those first.
 
 - [ ] Talk with Husam about the points not in this file.
 - [ ] Review and merge, in this order, with normal merge commits (not squash):
-  - API: [1](https://github.com/kaisbitar/digitz-book-express/pull/1), [2](https://github.com/kaisbitar/digitz-book-express/pull/2), [3](https://github.com/kaisbitar/digitz-book-express/pull/3), then the pull request with this batch
-  - App: [75](https://github.com/kaisbitar/digitz-book/pull/75), [76](https://github.com/kaisbitar/digitz-book/pull/76), [77](https://github.com/kaisbitar/digitz-book/pull/77), [78](https://github.com/kaisbitar/digitz-book/pull/78), [79](https://github.com/kaisbitar/digitz-book/pull/79), [80](https://github.com/kaisbitar/digitz-book/pull/80), then the pull request with this batch
+  - API: [1](https://github.com/kaisbitar/digitz-book-express/pull/1), [2](https://github.com/kaisbitar/digitz-book-express/pull/2), [3](https://github.com/kaisbitar/digitz-book-express/pull/3), [4](https://github.com/kaisbitar/digitz-book-express/pull/4), then the one of 26 December
+  - App: [75](https://github.com/kaisbitar/digitz-book/pull/75), [76](https://github.com/kaisbitar/digitz-book/pull/76), [77](https://github.com/kaisbitar/digitz-book/pull/77), [78](https://github.com/kaisbitar/digitz-book/pull/78), [79](https://github.com/kaisbitar/digitz-book/pull/79), [80](https://github.com/kaisbitar/digitz-book/pull/80), [81](https://github.com/kaisbitar/digitz-book/pull/81), then the three of 26 December, lowest number first
 - [ ] Before deploying the API: set `USERS_FILE` to a path outside the app folder, and check `CORS_ORIGINS` (it now takes several addresses, with commas).
 - [ ] Husam's wish: first put this version online **beside the current one**, at its own preview address (app and API), so that we both can try it on our phones. The current version stays as it is until we agree.
 - [ ] Deploy API and app **together**. The app needs the new root list and login.
@@ -55,8 +73,11 @@ Husam also has a few points for you directly. Please talk about those first.
 - [ ] Context colours: on for every new reader today. Suggestion: off at first, one tap away.
 - [ ] Should a search open with the typed form or with the whole root?
 
+- [ ] The number pages count in the copy made for counting, where some hamzas are missing: شيء counts 27 there, 28 in full spelling. Which should count?
+- [ ] Marks in a sura: should رحمة also mark ورحمة and فرحمة? Now only when رحمة alone does not stand in that sura.
+
 **New features**
-- [ ] Bawabat: endings only, or also pairs inside a verse? One gate or two for عليم حكيم and حكيم عليم? Who checks the list of about 348 verses?
+- [ ] Bawabat: endings only, or also pairs inside a verse? One gate or two for عليم حكيم and حكيم عليم? Who checks the list of about 348 verses, and who reviews the study of the gates?
 - [ ] Two-letter roots: always drop the third letter?
 - [ ] Root list: do you agree with الناس under نوس and الملائكة under ألك?
 
@@ -70,5 +91,5 @@ Husam also has a few points for you directly. Please talk about those first.
 - [ ] Imprint and privacy page.
 - [ ] Host the font ourselves instead of loading it from Google.
 - [ ] Dictionaries: ask the website for permission, and check the licence of the Ibn Faris text.
-- [ ] People review the AI-written drafts: context titles, letter meanings, root meanings, the gate list, the assistant's instructions.
+- [ ] People review the AI-written drafts: context titles, letter meanings, root meanings, the gate list and its study, the assistant's instructions.
 - [ ] Test together on a real iPhone and a real Android phone.

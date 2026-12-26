@@ -678,11 +678,4 @@ export default {
   "قيم تشترك فيها أكثر من كلمة": "Values shared by more than one word",
   "كلمات بالقيمة نفسها": "Words of the same value",
   "يُحسب: {word}": "Counted as: {word}",
-  "السياقات التي ترد فيها": "Contexts they appear in",
-  "جذور تعود في هذه الآيات": "Roots that return in these verses",
-  "أكثر مما في القرآن كله. اختر جذرًا لترى آياته.": "More often than in the Quran as a whole. Pick a root to see its verses.",
-  "بوابات مجاورة": "Neighbouring gates",
-  "ترد مع ال في كل آياتها.": "Always with the article.",
-  "ترد دون ال في كل آياتها.": "Always without the article.",
-  "ما يتكرر في هذه الآيات، وبوابات مجاورة": "What repeats in these verses, and neighbouring gates",
 }

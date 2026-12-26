@@ -1,6 +1,8 @@
-// Bawabat (بوابات): verses that end with two names of Allah side by side. The
-// list is content, checked against the text by `npm run check:gates`; the words
-// themselves always come from the Quran data.
+// Bawabat (بوابات): verses that end with two names of Allah side by side.
+//   gates.json      which verses; checked against the text by `npm run check:gates`
+//   gateStudy.json  what a reader found in them: where the closing of each verse
+//                   begins, where the verse stands, what the verses of a gate share
+// Both hold verse and word numbers. The words always come from the Quran data.
 import data from "@/assets/gates.json"
 import { rootIndex } from "@/utils/rootFamily"
 import { kindOf, rootOf } from "@/utils/roots"
@@ -46,83 +48,132 @@ export const neighboursOf = (gate) =>
     ),
   }))
 
-// The verse in two parts, cut before its last two words. Nothing is changed:
-// joined again they are the verse.
-const splitEnding = (text) => {
-  const at = text.search(/\S+\s+\S+\s*$/)
-  return at < 0 ? [text, ""] : [text.slice(0, at), text.slice(at)]
-}
-
-// العليم, not عليم.
-const hasArticle = (ending) =>
-  /^[وفبك]?(?:[اٱ]ل|لل)/.test(bare(ending.trim().split(/\s+/).pop()))
-
-// The words that lead into the two names: والله، وكان الله، إنه هو. One word, and
-// those before it that belong to the same turn of phrase.
-const OPENERS = new Set("إن فإن وإن أن وأن فأن كان وكان إنه فإنه وإنه إنك فإنك ربك".split(" "))
-const leadOf = (start) => {
-  const words = start.trim().split(/\s+/).filter(Boolean)
-  if (!words.length) return null
-  let from = words.length - 1
-  while (
-    from > 0 &&
-    (OPENERS.has(bare(words[from - 1])) || (bare(words[from]) === "كان" && bare(words[from - 1]) === "الله"))
-  ) from--
-  const lead = words.slice(from).join(" ")
-  return { key: bare(lead), label: lead }
-}
-
-// One verse of a gate, ready to show.
-export const readVerse = (verse) => {
-  const [start, ending] = splitEnding(shownText(verse))
-  return {
-    ...verse,
-    ref: refOf(verse),
-    sura: parseInt(verse.fileName, 10),
-    suraName: verse.fileName.replace(/[0-9]/g, ""),
-    start,
-    ending,
-    article: hasArticle(ending),
-    lead: leadOf(start),
-  }
-}
-
 // Is this word of the verse one of its last two?
 export const isInEnding = (verse, word) => {
   const words = shownText(verse).trim().split(/\s+/)
   return words.slice(-2).some((other) => rootOf(other) === rootOf(word) && bare(other) === bare(word))
 }
 
-// What stands before the names more than once, the most frequent first.
-export const leadsOf = (verses) => {
-  const found = new Map()
-  for (const { lead } of verses) {
-    if (!lead) continue
-    const entry = found.get(lead.key) || { ...lead, count: 0 }
-    entry.count++
-    found.set(lead.key, entry)
-  }
-  return [...found.values()].filter(({ count }) => count > 1).sort((a, b) => b.count - a.count)
+// ---- One verse of a gate ----
+
+// "2:173:14-23" → { ref: "2:173", from: 13, to: 22 }, counted from 0 as the words are.
+export const readPlace = (text) => {
+  const [, ref, from, to] = /^(\d+:\d+):(\d+)-(\d+)$/.exec(text)
+  return { ref, from: from - 1, to: to - 1 }
 }
 
-const MIN_VERSES = 3
-const MIN_LIFT = 1.5
+// العليم, not عليم.
+const hasArticle = (word) => /^[وفبك]?(?:[اٱ]ل|لل)/.test(bare(word))
 
-// Roots that return in these verses more than in the Quran as a whole, without
-// the names themselves. Too few verses show nothing but chance.
-export const returningRoots = (gate, verses, limit = 12) => {
-  if (verses.length < 5) return []
-  const total = 6236
-  const numbers = verses.map(({ verseNumberToQuran }) => verseNumberToQuran)
-  const own = new Set(gate.names.map((name) => rootOf(name)))
-  const found = []
-  for (const [root, { verses: places }] of rootIndex()) {
-    if (own.has(root) || kindOf(root)) continue
-    const shared = numbers.filter((number) => places.has(number)).length
-    const lift = shared / numbers.length / (places.size / total)
-    if (shared >= MIN_VERSES && lift >= MIN_LIFT) {
-      found.push({ root, verses: shared, score: shared * Math.log(lift) })
-    }
+// How the two names are said: the kinds of closing, by what stands before them. Every
+// verse has one. `said` in gateStudy.json tells who is meant: "to" Him, or "by" Himself.
+export const FORMS = {
+  inna: "تأكيدٌ بـ«إنّ»",
+  wallah: "اسم الله ثم الاسمان",
+  huwa: "«هو» ثم الاسمان",
+  kana: "«كان الله» ثم الاسمان",
+  know: "دعوةٌ إلى العلم: «اعلموا»",
+  to: "دعاء: يُنادى بهما",
+  by: "يقولهما الله عن نفسه",
+  within: "وصفٌ في وسط الكلام",
+}
+const formOf = (opening, said) => {
+  if (said) return said
+  const text = bare(opening).trim()
+  if (/^[وف]?[اي]علم/.test(text)) return "know"
+  if (/بسم الله$/.test(text)) return "within"
+  if (/(?:^|\s)[وف]?[إأ]ن(?:ه|\s|$)/.test(text)) return "inna"
+  if (/كان الله$/.test(text)) return "kana"
+  if (/^والله(?: هو)?$/.test(text)) return "wallah"
+  if (/(?:^|\s)[وف]?هو(?: الله)?$/.test(text)) return "huwa"
+  return "within"
+}
+
+// The verse, ready to show. `note` is its entry in gateStudy.json. The words with what
+// stands between them are the text, unchanged: joined again they are the verse.
+// A verse that is no gate (isGate false) has no closing to show.
+export const readVerse = (verse, note = {}, isGate = true) => {
+  const words = shownText(verse).match(/\S+\s*/g) || []
+  const names = isGate ? words.length - 2 : words.length
+  const close = note.close ? note.close - 1 : names
+  const lead = note.lead ? note.lead - 1 : close
+  const opening = words.slice(close, names).join("").trim()
+  return {
+    ...verse,
+    ref: refOf(verse),
+    sura: parseInt(verse.fileName, 10),
+    suraName: verse.fileName.replace(/[0-9]/g, ""),
+    words,
+    // Where the parts begin: what leads to the closing, the closing, its two names.
+    lead,
+    close,
+    names,
+    note,
+    article: hasArticle(words[words.length - 1] || ""),
+    opening,
+    form: formOf(opening, note.said),
+    roots: words.map((word) => rootOf(word.trim())),
   }
-  return found.sort((a, b) => b.score - a.score).slice(0, limit)
+}
+
+// The verse in pieces for the screen: [{ text, kind }]. `isMarked(word, at)` adds a mark.
+export const piecesOf = (verse, isMarked) => {
+  const pieces = []
+  verse.words.forEach((word, at) => {
+    const part =
+      at >= verse.names ? "names" : at >= verse.close ? "closing" : at >= verse.lead ? "lead" : ""
+    const kind = isMarked?.(word.trim(), at) ? `${part} marked`.trim() : part
+    const last = pieces[pieces.length - 1]
+    if (last?.kind === kind) last.text += word
+    else pieces.push({ text: word, kind })
+  })
+  return pieces
+}
+
+// ---- What the verses of a gate share ----
+
+const count = (map, key) => map.set(key, (map.get(key) || 0) + 1)
+const byCount = (map) => [...map].sort((a, b) => b[1] - a[1])
+
+// The kinds of closing in these verses, each with its words as they stand there.
+export const formsOf = (verses) =>
+  Object.keys(FORMS)
+    .map((key) => {
+      const own = verses.filter(({ form }) => form === key)
+      const openings = new Map()
+      for (const { opening } of own) if (opening) count(openings, opening)
+      return { key, count: own.length, openings: byCount(openings) }
+    })
+    .filter((form) => form.count)
+    .sort((a, b) => b.count - a.count)
+
+const TOTAL = 6236
+
+// The roots of these verses, without the two names at their end:
+//   echoes  the roots of the names themselves: قد سمع الله … سميعٌ بصيرٌ
+//   back    roots that return here more than in the Quran as a whole
+//   all     every root, the most frequent first
+export const rootsOf = (gate, verses) => {
+  const own = gate.names.map((name) => rootOf(name))
+  const found = new Map()
+  for (const { roots, names } of verses) {
+    for (const root of new Set(roots.slice(0, names))) if (root && !kindOf(root)) count(found, root)
+  }
+  const all = byCount(found).map(([root, shared]) => {
+    const inQuran = rootIndex().get(root)?.verses.size || 1
+    const lift = shared / verses.length / (inQuran / TOTAL)
+    return { root, count: shared, inQuran, lift, score: shared * Math.log(lift) }
+  })
+  // Two verses can share a root by chance; in a small gate that is all there is.
+  const least = verses.length < 8 ? 2 : 3
+  return {
+    echoes: own.flatMap((root, at) => {
+      const entry = all.find((item) => item.root === root)
+      return entry ? [{ ...entry, name: gate.names[at] }] : []
+    }),
+    back: all
+      .filter((item) => !own.includes(item.root) && item.count >= least && item.lift >= 1.5)
+      .sort((a, b) => b.score - a.score),
+    all,
+  }
 }
