@@ -157,6 +157,6 @@ watch(activeWord, async (word) => {
 
 .meaning-body {
   line-height: 1.9;
-  white-space: normal;
+  white-space: pre-line;
 }
 </style>

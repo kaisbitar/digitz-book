@@ -103,6 +103,8 @@ export const pickMeaning = (entries, word, root) => {
   const isName = PROPHET_NAMES.has(target)
   let best = null
   for (const entry of entries || []) {
+    // Shown on its own, in full sentences.
+    if (entry.isIbnFaris) continue
     const head = withoutArticle(entry.word)
     const dictionary = entry.dictionary.replace(/["\]]+$/, "").trim()
     const mentions = bare(entry.meaning).split(/[^\u0621-\u064A]+/).some(

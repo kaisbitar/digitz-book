@@ -24,7 +24,7 @@
     @after-enter="summary?.focus()"
   >
     <v-card
-      width="330"
+      width="400"
       max-width="94vw"
       elevation="8"
       rounded="lg"

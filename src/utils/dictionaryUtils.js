@@ -1,4 +1,4 @@
-import { fetchWordMeaning } from "@/api/api.js"
+import { fetchMaqayis, fetchWordMeaning } from "@/api/api.js"
 import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
 import { removeTashkeel } from "@/utils/arabicUtils"
@@ -109,11 +109,43 @@ export const fetchWordRootDataFromStore = (word) => {
   return normalized.get(normalizeForLookup(word))
 }
 
+const maqayis = new Map()
+
+// The entry of a root in Ibn Faris, or null. Asked once per root.
+export const fetchIbnFaris = (root) => {
+  if (!root) return Promise.resolve(null)
+  if (!maqayis.has(root)) {
+    const request = fetchMaqayis(import.meta.env.VITE_APP_API_URL, root).catch((error) => {
+      maqayis.delete(root)
+      console.error("Could not load Ibn Faris on", root, error)
+      return null
+    })
+    maqayis.set(root, request)
+  }
+  return maqayis.get(root)
+}
+
+// All dictionaries for a word. Ibn Faris comes first, and stays when the others
+// cannot be reached.
 export const fetchWordMeaningData = async (word, wordRoot) => {
   const appApi = import.meta.env.VITE_APP_API_URL
-  let response = await fetchWordMeaning(appApi, wordRoot)
-  const extractedMeaning = extractFromDictionnary(response[0])
+  const [ibnFaris, others] = await Promise.all([
+    fetchIbnFaris(wordRoot),
+    fetchWordMeaning(appApi, wordRoot)
+      .then((response) => extractFromDictionnary(response[0]))
+      .catch((error) => error),
+  ])
+  if (others instanceof Error && !ibnFaris) throw others
 
-  store.setWordMeaning({ word, meaning: extractedMeaning })
-  return extractedMeaning
+  const meaning = others instanceof Error ? [] : others
+  if (ibnFaris) {
+    meaning.unshift({
+      word: ibnFaris.root,
+      meaning: ibnFaris.text,
+      dictionary: `${ibnFaris.title}، ${ibnFaris.author}`,
+      isIbnFaris: true,
+    })
+  }
+  store.setWordMeaning({ word, meaning })
+  return meaning
 }
