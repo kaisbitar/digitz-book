@@ -105,9 +105,56 @@ input::placeholder {
   text-overflow: ellipsis;
 }
 
+/* Room for the dots under ي: the fields and names cut off what hangs lower. */
+.v-field__input,
+.text-truncate {
+  line-height: 1.75 !important;
+}
+
 /* English buttons in normal letters, as in the rest of the app. */
 .v-btn {
   text-transform: none !important;
+}
+
+/* Where the keyboard is: a frame, as on the fields. */
+.v-btn:focus-visible,
+.v-chip:focus-visible,
+.v-tab:focus-visible,
+.v-list-item:focus-visible,
+.v-data-table__th:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: -2px;
+}
+
+/* Calm movement for those who ask their system for it. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* What cannot be pressed yet is the dimmest button, not the brightest. */
+.v-btn--disabled.v-btn--variant-elevated,
+.v-btn--disabled.v-btn--variant-flat {
+  background: rgba(var(--v-theme-on-surface), 0.12) !important;
+  color: rgba(var(--v-theme-on-surface), 0.5) !important;
+}
+.v-btn--disabled.v-btn--variant-elevated > .v-btn__overlay,
+.v-btn--disabled.v-btn--variant-flat > .v-btn__overlay {
+  opacity: 0 !important;
+}
+
+/* On black a shadow cannot be seen: what lies over the page has an edge. */
+.v-theme--dark .v-overlay__content > .v-card,
+.v-theme--dark .v-overlay__content > .v-list,
+.v-overlay__content > .v-card.v-theme--dark,
+.v-overlay__content > .v-list.v-theme--dark {
+  border: thin solid rgba(var(--v-theme-on-surface), 0.22) !important;
 }
 
 /* The charts bring one dark grey for both themes. */

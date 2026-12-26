@@ -1,9 +1,5 @@
 <template>
-  <v-container
-    fluid
-    class="px-2"
-    :class="{ 'main-column': route.query.view !== 'list' }"
-  >
+  <v-container fluid class="px-2" :class="{ 'main-column': !hasView }">
     <!-- Home: letters chart with the search history on top of it -->
     <div
       v-if="!hasView"
@@ -17,7 +13,6 @@
           <SearchHistory
             class="history-card"
             :items="historyItems"
-            :selected-id="tarteelStore.getSelectedTarteelId"
             @select="openHistoryItem"
             @remove="removeHistoryItem"
           />
@@ -29,6 +24,7 @@
       v-else-if="missing"
       :word="missing.word"
       :suggestions="missing.suggestions"
+      :nowhere="missing.nowhere"
       @pick="tarteelStore.requestSearch($event)"
     />
 
@@ -39,42 +35,27 @@
       :aria-label="t('بحث')"
     />
 
-    <!-- ?view= is present: list / overview / verses of the searched word -->
-    <template v-else>
-      <component
-        :is="currentView"
-        :selectedTarteel="selectedTarteel"
-        :ratl="ratl"
-        :isWordMeaningOpen="isWordMeaningOpen"
-        :isUserNoteOpen="isUserNoteOpen"
-        :paginatedItems="paginatedItems"
-        :targetedVerseIndex="targetedVerseIndex"
-        :handleInfiniteScroll="handleInfiniteScroll"
-        @ratl-selected="showDetail"
-        @update:isWordMeaningOpen="isWordMeaningOpen = $event"
-        @update:isUserNoteOpen="isUserNoteOpen = $event"
-        @verseSelected="({ verse, word }) => handleSelectedVerse(verse, word)"
-      />
-      <UserNote
-        v-model="isUserNoteOpen"
-        :word="ratlData.word"
-        :verses="ratlData.verses"
-      />
-    </template>
+    <WordsList
+      v-else
+      :selectedTarteel="selectedTarteel"
+      :paginatedItems="paginatedItems"
+      :targetedVerseIndex="targetedVerseIndex"
+      :handleInfiniteScroll="handleInfiniteScroll"
+      @verseSelected="({ verse, word }) => handleSelectedVerse(verse, word)"
+      @reach="reach"
+    />
   </v-container>
 </template>
 
 <script setup>
-import { ref, computed, defineAsyncComponent, onMounted, nextTick, watch } from "vue"
+import { computed, defineAsyncComponent, nextTick, watch } from "vue"
 import { t } from "@/i18n"
 import { useStore } from "@/stores/appStore"
 import { useRouter, useRoute } from "vue-router"
 import { useTarteelStore } from "@/stores/TarteelStore"
-import { useWindow } from "@/mixins/window"
 import { useIndexedPagination } from "@/hooks/useIndexedPagination"
-import WordsOverview from "@/components/Tarteel/WordsOverview.vue"
+import { useReturn } from "@/hooks/useWayBack"
 import WordsList from "@/components/Tarteel/WordsList.vue"
-import WordVerses from "@/components/Tarteel/WordVerses.vue"
 import SearchHistory from "@/components/SearchHistory.vue"
 import NoResults from "@/components/Tarteel/NoResults.vue"
 
@@ -86,61 +67,20 @@ const router = useRouter()
 const route = useRoute()
 const store = useStore()
 
-const VIEW_TYPES = {
-  OVERVIEW: "overview",
-  LIST: "list",
-  DETAIL: "detail",
-}
-
-// No ?view= → chart home. ?view=list|overview|detail → results view.
-const hasView = computed(
-  () =>
-    !!route.query.view &&
-    // With a word in the address there is something to wait for, also while the
-    // text is still loading.
-    (!!route.query.q || !!selectedTarteel.value || tarteelStore.searching || !!missing.value),
-)
+// With a word in the address its results are shown, or waited for while the text is
+// still loading. Without one: the chart, with the earlier searches on top of it.
+const hasView = computed(() => !!route.query.view && !!route.query.q)
 // The address asks for a word that was not found.
 const missing = computed(() => {
   const { missing } = tarteelStore
   return missing && missing.word === String(route.query.q || "").trim() ? missing : null
 })
 
-const currentView = computed(() => {
-  const view = route.query.view || VIEW_TYPES.LIST
-
-  return {
-    [VIEW_TYPES.OVERVIEW]: WordsOverview,
-    [VIEW_TYPES.LIST]: WordsList,
-    [VIEW_TYPES.DETAIL]: WordVerses,
-  }[view] || WordsList
-})
-
-const isUserNoteOpen = ref(false)
-const isWordMeaningOpen = ref(false)
-
 const ratl = computed(() => tarteelStore.getSelectedRatl)
 const selectedTarteel = computed(() => {
   return tarteelStore.getStoredTarteels.find(
     (tarteel) => tarteel.id === tarteelStore.getSelectedTarteelId,
   )
-})
-
-const ratlData = computed(() => {
-  if (!ratl.value)
-    return {
-      word: "",
-      versesCount: 0,
-      count: 0,
-      verses: [],
-    }
-
-  return {
-    word: ratl.value.word || "",
-    versesCount: ratl.value.verses?.length || 0,
-    count: ratl.value.count || 0,
-    verses: ratl.value.verses || [],
-  }
 })
 
 const targetedVerseIndex = computed(() => store.getTarget?.verseNumberToQuran)
@@ -162,7 +102,7 @@ const liveLetter = computed(() => tarteelStore.liveLetter)
 
 const openHistoryItem = (item) => {
   document.activeElement?.blur?.()
-  tarteelStore.showSearch(router, { word: (item.inputText || "").trim() })
+  tarteelStore.showSearch(router, { word: (item.inputText || "").trim(), marks: item.marks })
 }
 
 const removeHistoryItem = (item) => {
@@ -171,16 +111,57 @@ const removeHistoryItem = (item) => {
     .filter((entry) => (entry.inputText || "").trim() === key)
     .map((entry) => entry.id)
   ids.forEach((id) => tarteelStore.removeTarteelItem(id))
-  const selected = tarteelStore.getSelectedTarteel
-  tarteelStore.setSelectedRatl(selected?.results?.[0] ?? null)
-  tarteelStore.setSelectedRatlIndex(selected ? 0 : null)
 }
 
-const { paginatedItems, handleInfiniteScroll, isLoading } =
+const { paginatedItems, handleInfiniteScroll, currentPage } =
   useIndexedPagination(
     computed(() => ratl.value?.verses || []),
     targetedVerseIndex,
   )
+
+// Back to a list of verses: as many of them, and at the same place. The search may
+// have to run again first.
+const isShown = () =>
+  !!ratl.value?.verses?.length && (selectedTarteel.value?.inputText || "").trim() === String(route.query.q || "").trim()
+const until = (isTrue) =>
+  new Promise((resolve) => {
+    if (isTrue()) return resolve()
+    const stop = watch(isTrue, (now) => {
+      if (!now) return
+      stop()
+      resolve()
+    })
+  })
+useReturn("verses", {
+  page: "tarteel",
+  scroll: [".verses-tile .pill-group-overflow"],
+  state: { pages: currentPage },
+  settle: async ({ pages }) => {
+    await until(isShown)
+    await nextTick()
+    await loadPages(pages)
+  },
+})
+// Some at a time: two thousand verses at once would stop a phone.
+const PAGES_AT_ONCE = 8
+const loadPages = async (wanted) => {
+  const list = ratl.value
+  while (currentPage.value < wanted && ratl.value === list) {
+    currentPage.value = Math.min(wanted, currentPage.value + PAGES_AT_ONCE)
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)))
+  }
+}
+
+// To a verse further down in the list.
+const reach = async (verse) => {
+  const at = ratl.value.verses.findIndex((item) => item.verseNumberToQuran === verse.verseNumberToQuran)
+  if (at < 0) return
+  await loadPages(Math.floor(at / 10) + 1)
+  await nextTick()
+  document
+    .querySelectorAll(".verses-tile .verse-card-item")
+    [at]?.scrollIntoView({ block: "start", behavior: "smooth" })
+}
 
 const handleSelectedVerse = (verse, tarteel) => {
   store.setActiveSuraTab("suraText")
@@ -194,28 +175,6 @@ const handleSelectedVerse = (verse, tarteel) => {
     }`,
     query: tarteel ? { tarteel } : {},
   })
-}
-
-const { scrollToActiveItem } = useWindow()
-
-const handleScrolling = () => {
-  scrollToActiveItem(".active-verse-text", ".tarteel-container")
-}
-
-watch(
-  () => ratl.value,
-  () => {
-    handleScrolling()
-  },
-)
-
-onMounted(async () => {
-  await nextTick()
-  handleScrolling()
-})
-
-const showDetail = () => {
-  router.push({ query: { ...route.query, view: VIEW_TYPES.DETAIL } })
 }
 </script>
 
@@ -234,17 +193,5 @@ const showDetail = () => {
 }
 .history-card {
   pointer-events: auto;
-}
-.tarteel-board-overflow {
-  height: calc(100vh - 230px);
-  overflow: auto;
-}
-.fixed-height {
-  height: 94px;
-  overflow: hidden;
-}
-.tarteel-meaning-overflow {
-  height: calc(50vh - 100px);
-  overflow: auto;
 }
 </style>

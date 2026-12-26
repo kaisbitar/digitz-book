@@ -2,11 +2,12 @@
 // searching and reading do not know about sessions.
 import { onMounted, onUnmounted, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
+import { placeOnScreen } from "@/hooks/useWayBack"
 import { sessionStorageAdapter } from "@/sessions/storage"
 import { useStore } from "@/stores/appStore"
 import { useAssistantStore } from "@/stores/assistantStore"
 import { LOGIN_KEY, useAuthStore } from "@/stores/authStore"
-import { useNotesStore } from "@/stores/notesStore"
+import { NOTES_KEY, useNotesStore } from "@/stores/notesStore"
 import { useSessionStore } from "@/stores/sessionStore"
 import { useTarteelStore } from "@/stores/TarteelStore"
 
@@ -42,6 +43,7 @@ export function useSessionRecorder() {
   const rememberScroll = () => {
     const tab = sessions.tabs.find((item) => item.key === sessions.currentTab)
     if (tab?.kind === "sura" && scroll !== null) tab.scroll = Math.round(scroll)
+    if (tab?.kind === "search") tab.place = placeOnScreen("verses") || tab.place
     scroll = null
   }
 
@@ -89,7 +91,7 @@ export function useSessionRecorder() {
     // Results still loading for this address.
     if (route.query.q && String(route.query.q).trim() !== word) return null
     if (!sessions.active?.searches.some((s) => s.word === word)) await sessions.recordSearch(word)
-    return { kind: "search", word, view: route.query.view, form: tarteel.selectedRatl?.word || "" }
+    return { kind: "search", word, view: route.query.view, form: String(route.query.form || ""), marks: !!route.query.marks }
   }
 
   const recordPlace = async () => {
@@ -115,7 +117,6 @@ export function useSessionRecorder() {
       app.target.verseIndex,
       app.activeSuraTab,
       tarteel.selectedTarteelId,
-      tarteel.selectedRatl?.word,
     ],
     recordPlaceSoon,
   )
@@ -129,7 +130,7 @@ export function useSessionRecorder() {
         if (route.name !== "tarteel" || !tarteel.draftId) return
         await recordDraft()
         const word = tarteel.getSelectedTarteel?.inputText?.trim()
-        if (typed?.word === word) await sessions.showTab({ kind: "search", word, view: "list", form: "" })
+        if (typed?.word === word) await sessions.showTab({ kind: "search", word, view: "list", form: "", marks: !!route.query.marks })
       }, TYPING_SETTLE)
     },
   )
@@ -151,14 +152,18 @@ export function useSessionRecorder() {
       recordPlaceSoon()
     },
   )
-  // Logged in or out in another window.
-  const onLogin = ({ key }) => key === LOGIN_KEY && auth.$hydrate()
+  // Another tab of the browser has logged in or written a note.
+  const onLogin = ({ key }) => {
+    if (key === LOGIN_KEY) auth.$hydrate()
+    if (key === NOTES_KEY) notes.refresh()
+  }
 
   let touchedAt = 0
   const onActivity = () => {
     if (!sessions.loaded || Date.now() - touchedAt < 1000) return
     touchedAt = Date.now()
-    sessions.touch()
+    // After a pause a new session begins with what is on screen.
+    sessions.touch({ isReading: route.name === "ask" && assistant.messages.length > 0 }).then((isNew) => isNew && recordPlaceSoon())
   }
   const onScroll = (event) => {
     if (!event.target.matches?.(SURA_SCROLLER)) return

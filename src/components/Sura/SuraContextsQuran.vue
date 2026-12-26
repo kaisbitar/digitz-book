@@ -1,7 +1,7 @@
 <template>
   <v-dialog
     :model-value="modelValue"
-    :fullscreen="mobile"
+    :fullscreen="xs"
     max-width="640"
     scrollable
     @update:model-value="emit('update:modelValue', $event)"
@@ -73,6 +73,7 @@
 </template>
 
 <script setup>
+import { leaveNow } from "@/hooks/useWayBack"
 import { comma, t } from "@/i18n"
 import { computed, nextTick, reactive, ref, shallowRef, watch } from "vue"
 import { useRouter } from "vue-router"
@@ -80,13 +81,13 @@ import { useDisplay } from "vuetify"
 import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
 import { buildPassages, loadAllContextRows, THEMES } from "@/assets/suraContexts"
-import { ADDRESSEES, loadMentions, PROPHETS, threadMentions } from "@/assets/contextMentions"
+import { ADDRESSEES, afterPreposition, loadMentions, PROPHETS, threadMentions } from "@/assets/contextMentions"
 
 const props = defineProps({ modelValue: Boolean })
 const emit = defineEmits(["update:modelValue"])
 
 const router = useRouter()
-const { mobile } = useDisplay()
+const { xs } = useDisplay()
 const store = useStore()
 const dataStore = useDataStore()
 
@@ -139,7 +140,7 @@ const matchIn = (passage) => {
   }
 }
 const describe = ({ type, name, byName }) =>
-  type === "to" ? t("من {by} إلى {to}", { by: byName, to: name }) : name
+  type === "to" ? t("من {by} إلى {to}", { by: afterPreposition(byName), to: afterPreposition(name) }) : name
 
 // Sura names and verse counts come from the Quran data already loaded.
 const suras = computed(() => {
@@ -197,6 +198,7 @@ const goTo = async (suraNumber, verseIndex) => {
   emit("update:modelValue", false)
   const { tarteel } = store.getTarget
   const to = { params: { suraNumber, verseIndex }, query: tarteel ? { tarteel } : {} }
+  leaveNow()
   store.setActiveSuraTab("suraText")
   await router.push({ name: "sura", ...to })
   // The text tab may already be open, so nothing else scrolls to the verse.
@@ -213,9 +215,6 @@ const goTo = async (suraNumber, verseIndex) => {
   flex: 1 1 220px;
 }
 
-.results {
-  max-height: 60vh;
-}
 
 .passage {
   text-align: start;

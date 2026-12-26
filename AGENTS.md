@@ -99,13 +99,15 @@ as the hidden basis of its own answer.
 - Keep Quranic terms in English too (Manzil, Tarteel, Tadabbur). Prefer Vuetify; add CSS only when Vuetify cannot do it.
 - Works in light and dark themes, and by touch as well as by mouse.
 - Word summary (`src/components/Word/`): a click on a word, in the verse view
-  or the sura text, opens a dropdown under it (a bottom sheet only below 600px).
+  or the sura text, opens a dropdown under or above it, never over it (a bottom sheet
+  only below 600px, which lifts the text so that the word stays in sight).
   Its one action, **تفاصيل أكثر**, searches the word through the main search bar
   (`tarteelStore.requestSearch`). It shows, in this order:
   1. The root in the words of Ibn Faris (see "Dictionaries"), then one line on
      the word itself from the other dictionaries. `src/utils/shortMeaning.js`
      picks that line; it is automatic and can miss.
-  2. How often: the word, the whole root, the first place. Shares and values only
+  2. How often: this very word with its vowels (مِن is not مَن), the whole root, the
+     first place. A word that stands once says so. Shares and values only
      when the numbers are switched on (see "Calm screens").
   3. The forms of the root, the most frequent first.
   4. Folded: each root letter by its place: first, middle, last
@@ -138,6 +140,37 @@ The study tools are many; the screen shows few at a time, the rest one tap away.
 - Nothing may cover the text on a phone. Buttons go beside the title.
 - Never type a verse into the code, not even as decoration: take it from the data.
 
+## The way back
+
+- Every page has the same button in the header (`AppBack.vue`), beside the menu. It
+  names the page it leads to. Do not add back buttons of your own.
+- It follows the browser's history (`src/hooks/useWayBack.js`). A page opened from
+  outside has nothing before it: then it leads one step up.
+- A page looks as the reader left it: chosen form, filter, scroll. `useReturn(name,
+  { state, scroll })` keeps that. What belongs in a link goes into the address instead.
+- Back first closes what lies on top: a menu, a sheet, a window (`src/utils/topWindow.js`),
+  full screen (`useBackCloses`). On a phone a tap beside a menu closes it too.
+- `push` for a new page, `replace` for a change on the same page, so Back never leads
+  through half-typed words.
+
+## The menu and the list of suras
+
+- The menu holds the pages; settings and language stand at its bottom. One side panel is
+  open at a time.
+- The list of suras (`tableQuranIndex.vue`) is narrow: number and name. Words, letters and
+  the place in the mushaf stand behind **الأعداد**. While a word is followed, each sura
+  shows in how many of its verses the word stands.
+
+## Settings the browser keeps
+
+In `appStore.js` name what is not saved (`omit`). `pick` drops every value that is
+`false`, so a switch that was turned off came back on.
+
+Notes are changed only through `write()` in `notesStore.js`. It reads what is stored
+(another tab may have written), changes it, and tells the plugin to store it: right after
+`$hydrate()` the plugin does not notice a change by itself, and the note would be lost.
+A full storage is said to the reader.
+
 ## Reading a sura and a verse
 
 - The address always names the verse on screen (`src/hooks/useSuraAddress.js`).
@@ -148,6 +181,10 @@ The study tools are many; the screen shows few at a time, the rest one tap away.
   the reader went on to.
 - Two gestures in the text: a click opens the word summary; a double click, the
   verse number or Enter opens the verse view.
+- What a word marks is decided in one place, `matcherOf` (`src/utils/arabicUtils.js`): the
+  whole word, else the word after و or ف, else another spelling, and only then a part of
+  a word. The counter in the sura starts from the verse the reader is at.
+- "Continue reading" follows the scrolling, not only the chosen verse.
 
 ## Bawabat (بوابات)
 
@@ -173,6 +210,14 @@ Always ask it with the word as it stands in the text: the vowels decide (قُل�
 
 - An entry with a `kind` is not a root but a particle, a name or separate
   letters. Say so instead of showing "root".
+- The chosen form stands in the address (`?q=رحمة&form=…`, `src/utils/chosenForm.js`), so
+  Back, a link and a tab open the same verses. Without it the typed form opens.
+- Words of the counting copy are shown in full spelling (`src/utils/writtenForm.js`): شيء,
+  not شي.
+- With تشكيل on, words are told apart by their vowels. That is another search, and the
+  address says so (`&marks=1`).
+- Something that reads like a question is offered to the assistant (`src/utils/questions.js`).
+- A pasted passage of eight words or more is found by its letters (`src/utils/passages.js`).
 - The search takes the words of a root from this list. Words that only have the
   same letters come under "كلمات فيها الحروف نفسها".
 - **كل صور الجذر** (`src/utils/allForms.js`) shows the verses of all forms
@@ -228,7 +273,7 @@ login, and only the accounts made on the server can log in. There is no sign-up.
 - Its text is quoted, never rewritten. The summary is his own opening sentences.
   For some roots `CONTINUE_AT` in `services/maqayisService.js` points to the
   later sentence that has the sense the Quran uses (أرض, ذكر, عذب).
-- 1,569 of our 1,673 roots have an entry. The rest are roots the book lacks (رتل,
+- 1,582 of our 1,673 roots have an entry. The rest are roots the book lacks (رتل,
   سخط). Particles and names have none. For those, `src/assets/rootMeanings.js` (an
   agent's draft) or the other dictionaries fill in.
 - The other dictionaries are read live from a website, so they can be slow or
@@ -251,7 +296,8 @@ login, and only the accounts made on the server can log in. There is no sign-up.
   middle, tools. The verses are the main thing. The words have two lists: the forms,
   and what only sounds or looks alike.
 - The search bar also takes a place: `2:255`, `البقرة 255`, `سورة الكهف`
-  (`placeOf` in `src/utils/looseText.js`). Small filters use `holds` from there.
+  (`placeOf` in `src/utils/looseText.js`). A place the Quran has not (114:9) gets an answer
+  that says so (`noSuchPlace`). Small filters use `holds` from there.
 - The interface is Arabic with English as an option (`src/i18n`). The language
   switch reloads the page. Quran text, dictionaries, letter meanings, sura
   names and passage titles stay in Arabic.

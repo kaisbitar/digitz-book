@@ -8,7 +8,7 @@
       class="mt-2"
       size="small"
       color="primary"
-      :to="{ name: 'Login', query: { redirect: route.fullPath } }"
+      :to="{ name: 'Login', query: { redirect: back } }"
     >
       {{ t("تسجيل الدخول") }}
     </v-btn>
@@ -16,8 +16,15 @@
 </template>
 
 <script setup>
-import { useRoute } from "vue-router"
+import { computed } from "vue"
+import { useRoute, useRouter } from "vue-router"
 import { t } from "@/i18n"
 
+// `opens`: what the reader was about to do, opened again after the login.
+const props = defineProps({ opens: { type: String, default: "" } })
 const route = useRoute()
+const router = useRouter()
+const back = computed(() =>
+  props.opens ? router.resolve({ path: route.path, query: { ...route.query, open: props.opens } }).fullPath : route.fullPath,
+)
 </script>

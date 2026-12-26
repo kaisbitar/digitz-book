@@ -27,10 +27,16 @@ export const comma = isEnglish ? ", " : "، "
 export const t = (text, values) => {
   let result = (isEnglish && en[text]) || text
   for (const [key, value] of Object.entries(values || {})) {
-    result = result.replaceAll(`{${key}}`, value)
+    // An Arabic word in an English sentence keeps to itself, or it takes a number that
+    // follows with it to the other side.
+    const isApart = isEnglish && /[\u0621-\u064A]/.test(value)
+    result = result.replaceAll(`{${key}}`, isApart ? `\u2068${value}\u2069` : value)
   }
   return result
 }
+
+// "1 Verse", but "2 Verses". Arabic keeps the label as it is.
+export const unit = (label, count) => (isEnglish && Number(count) === 1 ? label.replace(/s$/, "") : label)
 
 export const setLocale = (next) => {
   localStorage.setItem(KEY, next)

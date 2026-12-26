@@ -4,19 +4,30 @@
 -->
 <template>
   <div class="answer">
-    <div class="text-caption text-medium-emphasis mb-2">
-      <v-icon size="small" class="me-1">mdi-creation-outline</v-icon>
-      {{ t("نص كتبه الذكاء الاصطناعي، وقد يخطئ. تحقّق من الآيات والمصادر.") }}
+    <div class="d-flex align-start text-caption text-medium-emphasis mb-2">
+      <span>
+        <v-icon size="small" class="me-1">mdi-creation-outline</v-icon>
+        {{ t("نص كتبه الذكاء الاصطناعي، وقد يخطئ. تحقّق من الآيات والمصادر.") }}
+      </span>
+      <v-btn
+        class="ms-auto"
+        :icon="isCopied ? 'mdi-check' : 'mdi-content-copy'"
+        size="x-small"
+        variant="text"
+        :aria-label="isCopied ? t('تم النسخ') : t('انسخ الجواب')"
+        :title="t('انسخ الجواب')"
+        @click="copy"
+      />
     </div>
 
-    <div class="words" dir="auto">
+    <div ref="words" class="words" dir="auto">
       <template v-for="(segment, i) in segments" :key="i">
         <router-link
           v-if="segment.type === 'ref'"
           class="ref"
           :to="linkTo(segment)"
         >
-          {{ nameOf(segment) }}
+          {{ segment.name }}{{ " " }}<bdi dir="ltr">{{ placeOf(segment) }}</bdi>
         </router-link>
         <a
           v-else-if="segment.type === 'link'"
@@ -41,7 +52,7 @@
         :to="linkTo(verse)"
       >
         <span class="arabic" dir="rtl" lang="ar">{{ verse.text }}</span>
-        <span class="text-caption text-medium-emphasis d-block">{{ verse.name }}</span>
+        <span class="text-caption text-medium-emphasis d-block">{{ verse.name }} <bdi dir="ltr">{{ verse.ref }}</bdi></span>
       </router-link>
     </template>
 
@@ -59,10 +70,11 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, ref } from "vue"
 import { t } from "@/i18n"
 import { useDataStore } from "@/stores/dataStore"
 import { answerSegments } from "@/utils/answerSegments"
+import { shownText } from "@/utils/verseText"
 
 // A long range is linked but not spelled out here.
 const MAX_VERSES = 10
@@ -80,13 +92,28 @@ const verses = computed(
     ),
 )
 
-const segments = computed(() => answerSegments(props.content))
+const segments = computed(() =>
+  answerSegments(props.content).map((segment) =>
+    segment.type === "ref" ? { ...segment, name: suraName(segment.sura, segment.from) } : segment,
+  ),
+)
 
 const suraName = (sura, from) =>
   verses.value.get(`${sura}:${from}`)?.fileName.replace(/[0-9]/g, "") || ""
 
-const nameOf = ({ sura, from, to }) =>
-  `${suraName(sura, from)} ${sura}:${from}${to > from ? `-${to}` : ""}`.trim()
+const placeOf = ({ sura, from, to }) => `${sura}:${from}${to > from ? `-${to}` : ""}`
+
+// The words of the assistant, with its note that an AI wrote them.
+const words = ref(null)
+const isCopied = ref(false)
+const copy = async () => {
+  const text = `${words.value.innerText.trim()}\n\n${t("كتبه مساعد رُسُل بالذكاء الاصطناعي، وقد يخطئ.")}`
+  await navigator.clipboard?.writeText(text).then(
+    () => (isCopied.value = true),
+    () => {},
+  )
+  setTimeout(() => (isCopied.value = false), 2000)
+}
 
 const linkTo = ({ sura, from }) => ({
   name: "sura",
@@ -105,8 +132,8 @@ const cited = computed(() => {
         ref,
         sura: segment.sura,
         from: verse,
-        text: item.verseText,
-        name: nameOf({ sura: segment.sura, from: verse, to: verse }),
+        text: shownText(item),
+        name: suraName(segment.sura, verse),
       })
     }
   }

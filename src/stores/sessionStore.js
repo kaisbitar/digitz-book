@@ -17,18 +17,27 @@ const SAVE_EVERY = 30 * 1000
 // written, so a second tab does not overwrite the first with what it still shows.
 let seenChat = "[]"
 let starting = null
+// The next session begins because the last one ended by a pause.
+let isAfterPause = false
 let savedAt = 0
 
 // The newest first, each thing once.
 const addNewest = (list, item, same) =>
   [item, ...list.filter((old) => !same(old, item))].slice(0, MAX_ITEMS)
 
+// When a thing was done, each time: a week that is over keeps what was done in it.
+const MOST_TIMES = 60
+const timesOf = (old) => [...(old ? old.ats || Array(old.n || 1).fill(old.at) : []), Date.now()].slice(-MOST_TIMES)
+
 const day = (time) => new Date(time).toLocaleDateString(locale === "en" ? "en-GB" : "ar")
 
 // The reader's own title, or what the session was about.
-export const sessionTitle = (session) => {
+// `most`: how many words or suras to name; in the header one is enough.
+export const sessionTitle = (session, most = 3) => {
   if (session.title) return session.title
-  const first = (list, name) => [...new Set(list.map(name).filter(Boolean).reverse())].slice(0, 3)
+  // What it began with, also when that was searched again later: the name stays.
+  const began = ({ at, ats }) => ats?.[0] ?? at
+  const first = (list, name) => [...new Set([...list].sort((a, b) => began(a) - began(b)).map(name).filter(Boolean))].slice(0, most)
   const words = first(session.searches, (s) => s.word)
   if (words.length) return words.join(comma)
   const suras = first(session.opened, (o) => o.name && t("سورة {name}", { name: o.name }))
@@ -127,11 +136,18 @@ export const useSessionStore = defineStore("sessions", {
 
     // The reader did something. After a long pause the old session is over, and
     // what comes next belongs to a new one.
-    async touch() {
-      if (!this.active) return
-      if (isOver(this.active)) return this.endIdle()
+    // `isReading`: an answer of the assistant is on screen, and must not vanish: the
+    // session goes on, and the pause is not counted.
+    async touch({ isReading = false } = {}) {
+      if (!this.active || !this.enabled) return false
+      if (isReading && isOver(this.active)) this.active.spans.push([Date.now(), Date.now()])
+      if (isOver(this.active)) {
+        await this.endIdle()
+        return true
+      }
       this.active.spans.at(-1)[1] = Date.now()
       if (Date.now() - savedAt > SAVE_EVERY) await this.save()
+      return false
     },
 
     async save() {
@@ -155,10 +171,11 @@ export const useSessionStore = defineStore("sessions", {
 
     // The open session, or a new one. Null when the reader turned sessions off.
     async ensure() {
+      // Turned off, nothing is written down, also not into an old session that is open.
+      if (!this.enabled) return null
       if (starting) return starting
       if (this.active && isOver(this.active)) await this.endIdle()
       if (this.active) return this.active
-      if (!this.enabled) return null
       starting ??= this.start().finally(() => (starting = null))
       return starting
     },
@@ -170,7 +187,9 @@ export const useSessionStore = defineStore("sessions", {
         title: "",
         createdAt: now,
         updatedAt: now,
+        ...(isAfterPause && { isAfterPause }),
       })
+      isAfterPause = false
       this.sessions.push(session)
       await this.write(session)
       await this.setActive(session.id)
@@ -195,6 +214,17 @@ export const useSessionStore = defineStore("sessions", {
       this.currentTab = null
       this.showChat()
       this.endedId = id
+      isAfterPause = true
+    },
+
+    // Nothing but the page that was on screen: no session of its own.
+    isStub(current) {
+      return (
+        current && !current.title && !current.chat.length &&
+        // After a pause the word on screen begins the new session by itself.
+        current.searches.length <= (current.isAfterPause && this.currentTab?.startsWith("search:") ? 1 : 0) &&
+        current.opened.length < 2 && activeTime(current) < 60 * 1000
+      )
     },
 
     async open(id) {
@@ -203,15 +233,13 @@ export const useSessionStore = defineStore("sessions", {
       // The session already open keeps its conversation, also while it answers.
       if (!session || id === this.activeId) return session || null
       const current = this.active
+      const isStub = this.isStub(current)
       await this.end()
       // Only a page was open while the reader decided to go on with the old one.
-      const isStub =
-        current && !current.title && !current.searches.length && !current.chat.length &&
-        current.opened.length < 2 && activeTime(current) < 60 * 1000
       if (isStub) await this.remove(current.id)
       await this.setActive(id)
       const now = Date.now()
-      await this.update(id, { spans: [...session.spans, [now, now]] })
+      if (this.enabled) await this.update(id, { spans: [...session.spans, [now, now]] })
       this.showChat(session.chat)
       return this.active
     },
@@ -252,7 +280,7 @@ export const useSessionStore = defineStore("sessions", {
       const old = this.active.searches.find((s) => s.word === word)
       const searches = addNewest(
         this.active.searches.filter((s) => s.word !== replaces),
-        { word, at: Date.now(), n: (old?.n || 0) + 1 },
+        { word, at: Date.now(), n: (old?.n || 0) + 1, ats: timesOf(old) },
         (a, b) => a.word === b.word,
       )
       const tabs = replaces
@@ -263,11 +291,9 @@ export const useSessionStore = defineStore("sessions", {
 
     async recordOpened(item) {
       if (!(await this.ensure())) return
-      const opened = addNewest(
-        this.active.opened,
-        { ...item, at: Date.now() },
-        (a, b) => a.sura === b.sura && a.verse === b.verse,
-      )
+      const isSame = (a, b) => a.sura === b.sura && a.verse === b.verse
+      const old = this.active.opened.find((other) => isSame(other, item))
+      const opened = addNewest(this.active.opened, { ...item, at: Date.now(), ats: timesOf(old) }, isSame)
       await this.update(this.activeId, { opened })
     },
 
@@ -277,7 +303,10 @@ export const useSessionStore = defineStore("sessions", {
         this.currentTab = null
         return
       }
-      if (!(await this.ensure())) return
+      if (!(await this.ensure())) {
+        this.currentTab = this.tabs.some(({ key }) => key === tabKey(tab)) ? tabKey(tab) : null
+        return
+      }
       const tabs = putTab(this.tabs, tab)
       this.currentTab = tabKey(tab)
       await this.update(this.activeId, { tabs, lastTab: this.currentTab })

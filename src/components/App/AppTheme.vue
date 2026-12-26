@@ -1,63 +1,49 @@
 <template>
   <v-radio-group
     :model-value="appStore.getCurrentTheme"
-    @update:model-value="appStore.updatePreferences({ theme: $event })"
-    mandatory
+    :aria-label="t('المظهر')"
     color="primary"
+    hide-details
+    @update:model-value="appStore.updatePreferences({ theme: $event })"
   >
-    <v-radio
-      v-for="option in themeOptions"
-      :key="option.value"
-      :value="option.value"
-      color="primary"
-    >
-      <template v-slot:label>
-        <span class="d-flex align-center">
-          <v-icon
-            end
-            class="me-4"
-            :color="option.color"
-            :class="{ 'text-h5': appStore.getCurrentTheme === option.value }"
-          >
-            {{ option.icon }}
-          </v-icon>
-          {{ option.label }}
-        </span>
+    <v-radio v-for="option in options" :key="option.value" :value="option.value" color="primary">
+      <template #label>
+        <!-- The colours themselves say more than a name. -->
+        <span class="swatch me-3" :style="{ background: option.background, color: option.primary }" aria-hidden="true">●</span>
+        {{ option.label }}
       </template>
     </v-radio>
   </v-radio-group>
 </template>
 
 <script setup>
+import { useTheme } from "vuetify"
 import { t } from "@/i18n"
 import { useStore } from "@/stores/appStore"
 
 const appStore = useStore()
+const { themes } = useTheme()
 
-const themeOptions = [
-  {
-    value: "light",
-    label: t("نهار"),
-    icon: "mdi-white-balance-sunny",
-    color: "yellow",
-  },
-  {
-    value: "dark",
-    label: t("ليل"),
-    icon: "mdi-moon-waning-crescent",
-    color: "grey-darken",
-  },
-  {
-    value: "testing",
-    label: t("لون ليلي"),
-    icon: "mdi-palette",
-    color: "grey-darken",
-  },
-  {
-    value: "testing2",
-    label: t("لون نهاري"),
-    icon: "mdi-palette",
-    color: "grey-darken",
-  },
-]
+const options = [
+  { value: "light", label: t("نهار") },
+  { value: "testing2", label: t("نهار زاهٍ") },
+  { value: "dark", label: t("ليل") },
+  { value: "testing", label: t("ليل هادئ") },
+].map((option) => {
+  const { background, primary } = themes.value[option.value].colors
+  return { ...option, background, primary }
+})
 </script>
+
+<style scoped>
+.swatch {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.3);
+  border-radius: 50%;
+  font-size: 0.8rem;
+  line-height: 1;
+}
+</style>

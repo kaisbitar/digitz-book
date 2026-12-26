@@ -3,9 +3,10 @@
 // The verse view is the same address with ?detail=true, on top of the sura.
 import { computed, nextTick, onMounted, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
+import { openedAt } from "@/hooks/useWayBack"
 import { processSuraNavigation } from "@/router/utils"
 import { useDataStore } from "@/stores/dataStore"
-import { useStore } from "@/stores/appStore"
+import { useStore, WHOLE_QURAN } from "@/stores/appStore"
 
 export function useSuraAddress({ onArrive }) {
   const route = useRoute()
@@ -14,8 +15,14 @@ export function useSuraAddress({ onArrive }) {
   const dataStore = useDataStore()
 
   const isVerseOpen = computed(() => route.name === "sura" && !!route.query.detail)
-  // The sura address the verse view was opened from.
-  let openedFrom = null
+  // The sura address the verse view was opened from. After a visit to another page it
+  // stands in the history.
+  const pathBefore = () => {
+    const [path, query = ""] = String(window.history.state?.back || "").split("?")
+    return path.startsWith("/sura/") && !query.includes("detail=") ? path : null
+  }
+  const isOpenedHere = () => openedAt.value === window.history.state?.position || pathBefore()?.split("/")[2] === String(route.params.suraNumber)
+  let openedFrom = isVerseOpen.value && isOpenedHere() ? pathBefore() : null
   let wasOpen = isVerseOpen.value
   // The address being written here, so that arriving at it changes nothing.
   let writing = { path: null, done: null }
@@ -31,7 +38,7 @@ export function useSuraAddress({ onArrive }) {
     return done
   }
 
-  // The address of the selected verse. The whole Quran (0) has no number.
+  // The address of the selected verse. The whole Quran is sura 0.
   const address = () => {
     const { suraNumber, verseIndex, tarteel } = store.getTarget
     const sura = Number(suraNumber)
@@ -40,16 +47,15 @@ export function useSuraAddress({ onArrive }) {
     else delete query.tarteel
     return {
       name: "sura",
-      // Empty, not left out: the router would keep the numbers of the last sura.
-      params: sura
-        ? { suraNumber: sura, verseIndex: verseIndex || 1 }
-        : { suraNumber: "", verseIndex: "" },
+      params: { suraNumber: sura, verseIndex: verseIndex || 1 },
       query,
     }
   }
 
+  let isOpening = false
+
   const follow = async () => {
-    if (route.name === "sura") await go("replace", address())
+    if (route.name === "sura" && !isOpening) await go("replace", address())
   }
 
   // On a fresh load the Quran data can land before or after this page mounts.
@@ -61,16 +67,21 @@ export function useSuraAddress({ onArrive }) {
   }
 
   const openVerse = async (verse) => {
+    // The place in the whole Quran keeps its own address, to come back to.
+    isOpening = store.isWholeQuran
     store.setTarget({ ...verse, tarteel: store.getTarget.tarteel })
     await follow()
     openedFrom = route.path
     const to = address()
     await go("push", { ...to, query: { ...to.query, detail: "true" } })
+    isOpening = false
+    openedAt.value = window.history.state?.position ?? null
   }
 
-  const closeVerse = () => {
-    const back = String(window.history.state?.back || "").split("?")[0]
-    if (openedFrom && back === openedFrom) return router.back()
+  // Escape and the header lead to the same place.
+  const closeVerse = () => (window.history.state?.back ? router.back() : openInSura())
+  // The verse in its sura, for a verse view that was opened from somewhere else.
+  const openInSura = () => {
     const to = address()
     delete to.query.detail
     return go("replace", to)
@@ -81,11 +92,16 @@ export function useSuraAddress({ onArrive }) {
     () => route.fullPath,
     async (path) => {
       const closed = wasOpen && !isVerseOpen.value && route.path === openedFrom
+      // Opened by an address, a tab or a link: where it was opened from is another place.
+      if (isVerseOpen.value && !wasOpen && path !== writing.path) openedFrom = isOpenedHere() ? pathBefore() : null
+      if (wasOpen && !isVerseOpen.value && route.name === "sura") openedAt.value = null
       wasOpen = isVerseOpen.value
       if (route.name !== "sura" || path === writing.path) return
       await nextTick()
       // Back out of the verse view: stay with the verse the reader went on to.
       if (closed) {
+        const { verseNumberToQuran, verseText, tarteel } = store.getTarget
+        if (Number(route.params.suraNumber) === 0) store.setTarget({ fileName: WHOLE_QURAN, verseIndex: Number(verseNumberToQuran), verseText, tarteel })
         await follow()
         openedFrom = route.path
       } else await apply()
@@ -101,5 +117,5 @@ export function useSuraAddress({ onArrive }) {
   watch(() => dataStore.getOneQuranFile, apply)
   onMounted(apply)
 
-  return { isVerseOpen, openVerse, closeVerse }
+  return { isVerseOpen, openVerse, closeVerse, openInSura }
 }

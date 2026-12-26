@@ -10,9 +10,16 @@
         <v-data-table
           :headers="getHeaders"
           :items="tableData"
+          v-model:page="page"
+          v-model:items-per-page="perPage"
           hover
-          class="elevation-1"
+          class="elevation-1 duality"
+          @click:row="(_event, { item }) => open(item)"
         >
+          <template v-slot:item.place="{ item }">
+            <!-- The way to the verse for the keyboard; a click on the row does the same. -->
+            <button type="button">{{ item.suraName }} {{ item.verseIndex }}</button>
+          </template>
           <template v-slot:item.verseText="{ item }">
             <VerseTextDisplay :item="item" />
           </template>
@@ -23,8 +30,10 @@
 </template>
 
 <script setup>
-import { t } from "@/i18n"
-import { ref, computed, watch, onMounted } from "vue"
+import { isEnglish, t } from "@/i18n"
+import { ref, computed, watch, nextTick, onMounted } from "vue"
+import { useRouter } from "vue-router"
+import { useReturn } from "@/hooks/useWayBack"
 import { useDataStore } from "@/stores/dataStore"
 import {
   analyzeDuality,
@@ -37,6 +46,11 @@ import {
 const dataStore = useDataStore()
 const analyzedVerses = ref([])
 const analysisType = ref("exact")
+const page = ref(1)
+const perPage = ref(10)
+useReturn("duality", { page: "duality-test", state: { analysisType, page, perPage } })
+// The empty table goes back to its first page, until the verses are here.
+const wantedPage = page.value
 
 // Computed properties
 const showDivisibilityColumns = computed(() =>
@@ -45,17 +59,10 @@ const showDivisibilityColumns = computed(() =>
 
 const getHeaders = computed(() => {
   const baseHeaders = [
-    { title: t("السورة"), align: "center", key: "suraName", sortable: false },
-    {
-      title: t("رقم الآية"),
-      align: "center",
-      key: "verseIndex",
-      sortable: true,
-      width: "100px",
-    },
+    { title: t("الآية"), align: "start", key: "place", sortable: false, width: "110px" },
     {
       title: t("النص"),
-      align: "start",
+      align: isEnglish ? "end" : "start",
       key: "verseText",
       sortable: false,
     },
@@ -89,6 +96,7 @@ const tableData = computed(() => {
     .flatMap((verse) =>
       verse.patterns.map((pattern) => ({
         verseIndex: verse.verseIndex,
+        suraNumber: parseInt(verse.fileName, 10),
         suraName: (verse.fileName || "").replace(/[0-9]/g, ""),
         words: verse.verseText.split(" "),
         firstIndices: pattern.firstIndices,
@@ -99,35 +107,38 @@ const tableData = computed(() => {
         totalCount: pattern.totalCount,
         factor19: pattern.factor19,
         divisor: pattern.divisor,
-        factor: pattern.factor,
       }))
     )
 })
 
-// Watchers and lifecycle hooks
-watch(analysisType, async (newType) => {
-  const quranFile = dataStore.getOneQuranFile
-  if (!quranFile) return
+const router = useRouter()
+const open = ({ suraNumber, verseIndex }) => router.push({ name: "sura", params: { suraNumber, verseIndex } })
 
-  const analysisMap = {
-    exact: analyzeExactSequences,
-    duality: analyzeDuality,
-    nineteen: analyzeGoldenRatio,
-    divisibility: analyzeNumberDivisibility,
-  }
-
-  analyzedVerses.value = analysisMap[newType](quranFile)
+const ANALYSES = {
+  exact: analyzeExactSequences,
+  duality: analyzeDuality,
+  nineteen: analyzeGoldenRatio,
+  divisibility: analyzeNumberDivisibility,
+}
+const analyze = () => {
+  const verses = dataStore.getOneQuranFile
+  if (verses?.length) analyzedVerses.value = ANALYSES[analysisType.value](verses)
+}
+watch(analysisType, () => {
+  page.value = 1
+  analyze()
 })
 
 onMounted(async () => {
-  try {
-    await dataStore.getQuranData()
-    const quranFile = dataStore.getOneQuranFile
-    if (quranFile) {
-      analyzedVerses.value = analyzeExactSequences(quranFile)
-    }
-  } catch (error) {
-    console.error("Error loading data:", error)
-  }
+  await dataStore.getQuranData()
+  analyze()
+  await nextTick()
+  page.value = wantedPage
 })
 </script>
+
+<style scoped>
+.duality :deep(tbody tr) {
+  cursor: pointer;
+}
+</style>

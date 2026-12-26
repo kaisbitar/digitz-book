@@ -10,15 +10,13 @@
       <v-list-item
         v-for="item in items"
         :key="item.id"
-        :active="item.id === selectedId"
-        color="primary"
         :title="item.inputText"
         @click="emit('select', item)"
       >
         <template #append>
-          <v-chip size="x-small" class="ml-2">
-            {{ item.results?.length ?? item.resultCount ?? 0 }}
-          </v-chip>
+          <span v-if="item.verseCount" class="text-caption text-medium-emphasis ms-2">
+            {{ t("الآيات: {n}", { n: item.verseCount }) }}
+          </span>
           <v-btn
             variant="text"
             icon="mdi-close"
@@ -38,10 +36,6 @@ defineProps({
   items: {
     type: Array,
     default: () => [],
-  },
-  selectedId: {
-    type: [Number, String],
-    default: null,
   },
 })
 

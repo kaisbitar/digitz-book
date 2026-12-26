@@ -13,6 +13,36 @@
             <p class="text-subtitle-1 text-medium-emphasis">
               {{ t('التحليل العددي الكامل للسورة') }}
             </p>
+            <p class="text-body-2 text-medium-emphasis mx-auto" style="max-width: 620px">{{ t("قيمة الحرف ترتيبه بحسب كثرته في القرآن: الألف 1، وهي الأكثر، والظاء 28. ليست هذه حساب الجمّل. تُحسب أ إ آ ء ى ألفًا، وة هاءً، وؤ واوًا، وئ ياءً، ولا تُحسب الحركات.") }}</p>
+            <div class="d-flex align-center justify-center ga-2 mt-4">
+              <v-btn
+                :icon="isEnglish ? 'mdi-chevron-left' : 'mdi-chevron-right'"
+                size="small"
+                variant="tonal"
+                :disabled="suraNumber <= 1"
+                :aria-label="t('السورة السابقة')"
+                @click="choose(suraNumber - 1)"
+              />
+              <v-autocomplete
+                :model-value="suraNumber"
+                :items="suraList"
+                :label="t('اختر السورة')"
+                :custom-filter="matches"
+                variant="outlined"
+                density="compact"
+                hide-details
+                class="choice"
+                @update:model-value="$event && choose($event)"
+              />
+              <v-btn
+                :icon="isEnglish ? 'mdi-chevron-right' : 'mdi-chevron-left'"
+                size="small"
+                variant="tonal"
+                :disabled="suraNumber >= 114"
+                :aria-label="t('السورة التالية')"
+                @click="choose(suraNumber + 1)"
+              />
+            </div>
           </div>
 
           <!-- Loading State -->
@@ -89,22 +119,72 @@
               </v-card-text>
             </v-card>
 
+            <!-- Summary Card -->
+            <v-card class="mb-6" elevation="2" rounded="lg">
+              <v-card-title class="pa-4">
+                <v-icon start color="primary">mdi-chart-box</v-icon>
+                {{ t('ملخص القيم') }}
+              </v-card-title>
+              <v-divider />
+              <v-card-text class="pa-4">
+                <v-row>
+                  <v-col cols="12">
+                    <v-table density="compact">
+                      <thead>
+                        <tr>
+                          <th colspan="2" class="text-center text-primary">
+                            {{ t('إحصائيات عامة') }}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td>{{ t('عدد الكلمات الفريدة') }}</td>
+                          <td class="text-left font-weight-bold">
+                            {{ uniqueWordsCount }}
+                          </td>
+                        </tr>
+                        <tr>
+                          <td>{{ t('أعلى قيمة كلمة') }}</td>
+                          <td class="text-left font-weight-bold">
+                            {{ highestWordValue?.word }} ({{ highestWordValue?.value }})
+                          </td>
+                        </tr>
+                        <tr>
+                          <td>{{ t('أدنى قيمة كلمة') }}</td>
+                          <td class="text-left font-weight-bold">
+                            {{ lowestWordValue?.word }} ({{ lowestWordValue?.value }})
+                          </td>
+                        </tr>
+                        <tr>
+                          <td>{{ t('متوسط قيمة الكلمة') }}</td>
+                          <td class="text-left font-weight-bold">
+                            {{ averageWordValue }}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </v-table>
+                  </v-col>
+                </v-row>
+              </v-card-text>
+            </v-card>
+
             <!-- Tabs for different views -->
-            <v-tabs v-model="activeTab" centered color="primary" class="mb-4">
+            <v-tabs v-model="activeTab" :grow="$vuetify.display.xs" align-tabs="center" color="primary" class="mb-4 analysis-tabs">
               <v-tab value="verses">
-                <v-icon start>mdi-format-list-numbered</v-icon>
+                <v-icon v-if="!$vuetify.display.xs" start>mdi-format-list-numbered</v-icon>
                 {{ t('الآيات') }}
               </v-tab>
               <v-tab value="words">
-                <v-icon start>mdi-alphabetical</v-icon>
+                <v-icon v-if="!$vuetify.display.xs" start>mdi-alphabetical</v-icon>
                 {{ t('الكلمات') }}
               </v-tab>
               <v-tab value="letters">
-                <v-icon start>mdi-alpha-a-box</v-icon>
+                <v-icon v-if="!$vuetify.display.xs" start>mdi-alpha-a-box</v-icon>
                 {{ t('الحروف') }}
               </v-tab>
               <v-tab value="matching">
-                <v-icon start>mdi-equal</v-icon>
+                <v-icon v-if="!$vuetify.display.xs" start>mdi-equal</v-icon>
                 {{ t('المتساويات') }}
               </v-tab>
             </v-tabs>
@@ -121,19 +201,19 @@
                   <v-data-table
                     :headers="verseHeaders"
                     :items="versesAnalysis"
-                    :items-per-page="-1"
-                    hide-default-footer
+                    :items-per-page="25"
                     hover
                     class="sura-analysis-table"
                   >
                     <template v-slot:item.verseIndex="{ item }">
-                      <v-chip color="primary" variant="flat" size="small">
+                      <v-chip color="primary" variant="flat" size="small" :to="linkTo(item)" :aria-label="t('الآية {n}', { n: item.verseIndex })">
                         {{ item.verseIndex }}
                       </v-chip>
                     </template>
                     <template v-slot:item.verseText="{ item }">
                       <div class="text-body-1 py-2" dir="rtl">
                         {{ item.verseText }}
+                        <span v-if="$vuetify.display.xs" class="d-block text-caption text-medium-emphasis">{{ counted(item.wordCount, "word") }} · {{ counted(item.letterCount, "letter") }}</span>
                       </div>
                     </template>
                     <template v-slot:item.value="{ item }">
@@ -175,12 +255,14 @@
                     class="sura-analysis-table"
                   >
                     <template v-slot:item.verseIndex="{ item }">
-                      <v-chip color="primary" variant="outlined" size="x-small">
+                      <v-chip color="primary" variant="outlined" size="x-small" :to="linkTo(item)" :aria-label="t('الآية {n}', { n: item.verseIndex })">
                         {{ item.verseIndex }}
                       </v-chip>
                     </template>
                     <template v-slot:item.word="{ item }">
                       <span class="text-h6">{{ item.word }}</span>
+                      <!-- The numbers belong to the copy made for counting, which lacks some hamzas. -->
+                      <span v-if="item.isShorter" class="d-block text-caption text-medium-emphasis">{{ t("يُحسب: {word}", { word: item.counted }) }}</span>
                     </template>
                     <template v-slot:item.value="{ item }">
                       <v-chip color="success" variant="tonal">
@@ -271,23 +353,23 @@
                               <v-list-item
                                 v-for="(item, idx) in group.items"
                                 :key="idx"
+                                :to="linkTo({ verseIndex: item.verses[0] })"
                               >
                                 <template v-slot:prepend>
                                   <v-chip
                                     :color="item.type === 'verse' ? 'secondary' : 'success'"
                                     variant="tonal"
                                     size="x-small"
-                                    class="ml-2"
+                                    class="me-2"
                                   >
                                     {{ item.type === 'verse' ? t('آية') : t('كلمة') }}
                                   </v-chip>
                                 </template>
                                 <v-list-item-title>
-                                  {{ item.text }}
+                                  <span lang="ar" dir="rtl">{{ item.text }}</span>
+                                  <span v-if="item.count > 1" class="text-caption text-medium-emphasis"> ×{{ item.count }}</span>
                                 </v-list-item-title>
-                                <v-list-item-subtitle v-if="item.verseIndex">
-                                  {{ t('آية') }} {{ item.verseIndex }}
-                                </v-list-item-subtitle>
+                                <v-list-item-subtitle>{{ t('آية') }} {{ versesOf(item) }}</v-list-item-subtitle>
                               </v-list-item>
                             </v-list>
                           </v-expansion-panel-text>
@@ -305,83 +387,6 @@
               </v-window-item>
             </v-window>
 
-            <!-- Summary Card -->
-            <v-card class="mt-6" elevation="2" rounded="lg">
-              <v-card-title class="pa-4">
-                <v-icon start color="primary">mdi-chart-box</v-icon>
-                {{ t('ملخص القيم') }}
-              </v-card-title>
-              <v-divider />
-              <v-card-text class="pa-4">
-                <v-row>
-                  <v-col cols="12" md="6">
-                    <v-table density="compact">
-                      <thead>
-                        <tr>
-                          <th colspan="2" class="text-center text-primary">
-                            {{ t('قيم الآيات') }}
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr
-                          v-for="verse in versesAnalysis"
-                          :key="verse.verseIndex"
-                        >
-                          <td>{{ t('آية') }} {{ verse.verseIndex }}</td>
-                          <td class="text-left font-weight-bold">
-                            {{ verse.value }}
-                          </td>
-                        </tr>
-                        <tr class="bg-primary-lighten-5">
-                          <td class="font-weight-bold">{{ t('المجموع') }}</td>
-                          <td class="text-left font-weight-bold text-primary">
-                            {{ totalSuraValue }}
-                          </td>
-                        </tr>
-                      </tbody>
-                    </v-table>
-                  </v-col>
-                  <v-col cols="12" md="6">
-                    <v-table density="compact">
-                      <thead>
-                        <tr>
-                          <th colspan="2" class="text-center text-primary">
-                            {{ t('إحصائيات عامة') }}
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td>{{ t('عدد الكلمات الفريدة') }}</td>
-                          <td class="text-left font-weight-bold">
-                            {{ uniqueWordsCount }}
-                          </td>
-                        </tr>
-                        <tr>
-                          <td>{{ t('أعلى قيمة كلمة') }}</td>
-                          <td class="text-left font-weight-bold">
-                            {{ highestWordValue?.word }} ({{ highestWordValue?.value }})
-                          </td>
-                        </tr>
-                        <tr>
-                          <td>{{ t('أدنى قيمة كلمة') }}</td>
-                          <td class="text-left font-weight-bold">
-                            {{ lowestWordValue?.word }} ({{ lowestWordValue?.value }})
-                          </td>
-                        </tr>
-                        <tr>
-                          <td>{{ t('متوسط قيمة الكلمة') }}</td>
-                          <td class="text-left font-weight-bold">
-                            {{ averageWordValue }}
-                          </td>
-                        </tr>
-                      </tbody>
-                    </v-table>
-                  </v-col>
-                </v-row>
-              </v-card-text>
-            </v-card>
           </template>
         </v-col>
       </v-row>
@@ -390,11 +395,16 @@
 
 <script setup>
 import { holds } from "@/utils/looseText"
-import { t } from "@/i18n"
+import { comma, isEnglish, t } from "@/i18n"
+import { counted } from "@/utils/counted"
+import { shownText } from "@/utils/verseText"
 import { ref, computed, onMounted, watch } from "vue"
-import { useRoute } from "vue-router"
+import { useRoute, useRouter } from "vue-router"
+import { useDisplay } from "vuetify"
+import { useReturn } from "@/hooks/useWayBack"
+import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
-import { calculateValue } from "@/mixins/counting"
+import { baseLetter as getBaseChar, calculateValue, letterValues } from "@/mixins/counting"
 
 const route = useRoute()
 const dataStore = useDataStore()
@@ -405,63 +415,34 @@ const activeTab = ref("verses")
 const wordSearch = ref("")
 const suraVerses = ref([])
 const suraName = ref("")
-const suraNumber = ref(113) // Default to Al-Falaq
+const suraNumber = ref(0)
 
-// Letter values map
-const letterValues = {
-  ا: 1,
-  ل: 2,
-  ن: 3,
-  م: 4,
-  و: 5,
-  ي: 6,
-  ه: 7,
-  ر: 8,
-  ب: 9,
-  ت: 10,
-  ك: 11,
-  ع: 12,
-  ف: 13,
-  ق: 14,
-  س: 15,
-  د: 16,
-  ذ: 17,
-  ح: 18,
-  ج: 19,
-  خ: 20,
-  ش: 21,
-  ص: 22,
-  ض: 23,
-  ز: 24,
-  ث: 25,
-  ط: 26,
-  غ: 27,
-  ظ: 28,
-}
+// The address names the sura; without one, the sura the reader was last in.
+const router = useRouter()
+const store = useStore()
+const suraList = computed(() =>
+  dataStore.getQuranIndex.slice(1).map((item, at) => ({ value: at + 1, title: `${at + 1}. ${item.suraName}` })),
+)
+const matches = (title, typed) => holds(typed)(title) || title.startsWith(`${typed.trim()}.`)
+const choose = (number) => router.push({ name: "sura-analysis", params: { suraNumber: number } })
+useReturn("analysis", { page: "sura-analysis", state: { activeTab, wordSearch } })
 
-const calculationVariations = {
-  أ: "ا",
-  إ: "ا",
-  آ: "ا",
-  ء: "ا",
-  ؤ: "و",
-  ى: "ا",
-  ئ: "ي",
-  ة: "ه",
-}
-
-const getBaseChar = (char) => calculationVariations[char] || char
 
 // Table headers
-const verseHeaders = [
+const { xs } = useDisplay()
+const linkTo = ({ verseIndex }) => ({ name: "sura", params: { suraNumber: suraNumber.value, verseIndex } })
+// On a phone only what the page is about; the rest stands under the verse.
+const verseHeaders = computed(() => ALL_HEADERS.filter(({ key }) => !xs.value || !["wordCount", "letterCount"].includes(key)))
+const ALL_HEADERS = [
   { title: t("رقم الآية"), key: "verseIndex", width: "100px", align: "center" },
-  { title: t("نص الآية"), key: "verseText", sortable: false },
+  { title: t("نص الآية"), key: "verseText", sortable: false, align: isEnglish ? "end" : "start" },
   { title: t("الكلمات"), key: "wordCount", width: "100px", align: "center" },
   { title: t("الحروف"), key: "letterCount", width: "100px", align: "center" },
   { title: t("القيمة"), key: "value", width: "120px", align: "center" },
 ]
 
-const wordHeaders = [
+const wordHeaders = computed(() => WORD_HEADERS.filter(({ key }) => !xs.value || key !== "position"))
+const WORD_HEADERS = [
   { title: t("آية"), key: "verseIndex", width: "80px", align: "center" },
   { title: t("الكلمة"), key: "word", width: "150px" },
   { title: t("الحروف"), key: "letterCount", width: "80px", align: "center" },
@@ -515,10 +496,14 @@ const wordsAnalysis = computed(() => {
       ""
     )
     const verseWords = cleanText.split(/\s+/).filter(Boolean)
+    // Counted by its letters, shown as it is written.
+    const written = shownText(verse).trim().split(/\s+/)
     verseWords.forEach((word, idx) => {
       words.push({
         verseIndex: verse.verseIndex,
-        word: word,
+        word: written[idx] || word,
+        counted: word,
+        isShorter: calculateValue(written[idx] || word) !== calculateValue(word),
         letterCount: word.length,
         value: calculateValue(word),
         position: idx + 1,
@@ -565,45 +550,32 @@ const lettersAnalysis = computed(() => {
     .sort((a, b) => b.count - a.count)
 })
 
+// Different words and verses of the same value. The same word again is no finding: it
+// stands once, with how often and where.
 const matchingValues = computed(() => {
-  const valueMap = {}
-
-  // Add verses
-  versesAnalysis.value.forEach((verse) => {
-    if (!valueMap[verse.value]) {
-      valueMap[verse.value] = []
-    }
-    valueMap[verse.value].push({
-      type: "verse",
-      text: verse.verseText,
-      verseIndex: verse.verseIndex,
-    })
-  })
-
-  // Add words
-  wordsAnalysis.value.forEach((word) => {
-    if (!valueMap[word.value]) {
-      valueMap[word.value] = []
-    }
-    valueMap[word.value].push({
-      type: "word",
-      text: word.word,
-      verseIndex: word.verseIndex,
-    })
-  })
-
-  // Filter to only groups with more than 1 item
-  return Object.entries(valueMap)
-    .filter(([_, items]) => items.length > 1)
-    .map(([value, items]) => ({
-      value: parseInt(value),
-      items: items,
-    }))
+  const groups = new Map()
+  const add = (type, value, key, text, verseIndex) => {
+    if (!groups.has(value)) groups.set(value, new Map())
+    const group = groups.get(value)
+    const known = group.get(`${type}:${key}`)
+    if (known) {
+      known.count++
+      if (!known.verses.includes(verseIndex)) known.verses.push(verseIndex)
+    } else group.set(`${type}:${key}`, { type, text, count: 1, verses: [verseIndex] })
+  }
+  versesAnalysis.value.forEach((verse) => add("verse", verse.value, verse.verseText, verse.verseText, verse.verseIndex))
+  wordsAnalysis.value.forEach((word) => add("word", word.value, word.counted, word.word, word.verseIndex))
+  return [...groups]
+    .filter(([, group]) => group.size > 1)
+    .map(([value, group]) => ({ value, items: [...group.values()].sort((a, b) => b.count - a.count) }))
     .sort((a, b) => b.items.length - a.items.length)
 })
+const MOST_VERSES = 6
+const versesOf = ({ verses }) =>
+  verses.slice(0, MOST_VERSES).join(comma) + (verses.length > MOST_VERSES ? ` +${verses.length - MOST_VERSES}` : "")
 
 const uniqueWordsCount = computed(() => {
-  const unique = new Set(wordsAnalysis.value.map((w) => w.word))
+  const unique = new Set(wordsAnalysis.value.map((w) => w.counted))
   return unique.size
 })
 
@@ -641,9 +613,8 @@ const loadSuraData = async () => {
     return
   }
 
-  // Get sura number from route or default to 113 (Al-Falaq)
-  const asked = parseInt(route.params.suraNumber)
-  const suraNum = asked > 0 && quranIndex[asked] ? asked : 113
+  const asked = parseInt(route.params.suraNumber) || Number(store.getLastRead?.sura)
+  const suraNum = asked > 0 && quranIndex[asked] ? asked : 1
   suraNumber.value = suraNum
 
   // Find sura info
@@ -684,6 +655,16 @@ onMounted(() => {
 
 .bg-primary-lighten-5 {
   background-color: rgba(var(--v-theme-primary), 0.1);
+}
+
+.sura-analysis-page .choice {
+  flex: 0 1 280px;
+}
+@media (max-width: 600px) {
+  .analysis-tabs .v-tab {
+    min-width: 0;
+    padding-inline: 10px;
+  }
 }
 </style>
 

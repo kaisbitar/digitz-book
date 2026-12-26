@@ -1,8 +1,13 @@
 <template>
   <div class="d-flex align-center flex-wrap ga-2">
     <div>
-      <h1 class="header-title text-h4 ml-4 d-inline-block">{{ headerTitle }}</h1>
+      <h1 class="header-title d-inline-block">
+        <span v-if="isRoot" class="text-body-1 text-medium-emphasis me-2">{{ t("الجذر") }}</span>
+        <span class="text-h4" dir="rtl">{{ headerTitle }}</span>
+      </h1>
       <AppHeaderMetrics :metrics="formattedCounts" />
+      <!-- A new search is read out. -->
+      <span class="d-sr-only" role="status">{{ (selectedTarteel.inputText || "").trim() }}: {{ counted(tarteelStore.getSelectedRatl?.verses.length || 0, "verse") }}</span>
     </div>
     <v-spacer />
     <slot />
@@ -12,9 +17,13 @@
 <script setup>
 import { useStore } from "@/stores/appStore"
 import { isEnglish, t } from "@/i18n"
+import { counted } from "@/utils/counted"
+import { useTarteelStore } from "@/stores/TarteelStore"
 import { useCounting } from "@/mixins/counting"
+import { kindOf } from "@/utils/roots"
 
 const store = useStore()
+const tarteelStore = useTarteelStore()
 const { calculateValue } = useCounting()
 
 const props = defineProps({
@@ -28,14 +37,11 @@ const isPhrase = computed(() =>
   (props.selectedTarteel.inputText || "").trim().includes(" "),
 )
 
-const headerTitle = computed(() => {
-  const searched = (props.selectedTarteel.inputText || "").trim()
-  if (isPhrase.value) return searched
-  const root = (props.selectedTarteel.wordRoot || "").trim()
-  // Open at its end, as a root is: not after a letter that ends a word.
-  const word = root || searched
-  return /[ةىء]$/.test(word) ? word : `${word}ـ`
-})
+// The numbers belong to the whole root: the heading says so. What is no root, a name or a
+// particle, is shown as it was searched.
+const root = computed(() => (props.selectedTarteel.wordRoot || "").trim())
+const isRoot = computed(() => !isPhrase.value && !!root.value && !kindOf(root.value))
+const headerTitle = computed(() => (isRoot.value ? root.value : (props.selectedTarteel.inputText || "").trim()))
 
 const results = computed(() => props.selectedTarteel.results || [])
 
@@ -75,15 +81,16 @@ const numeralValue = computed(() =>
 // Verses and suras say enough for reading; the rest comes with the numbers.
 const formattedCounts = computed(() => {
   const counts = [
-    { value: totalVerses.value, label: isEnglish ? "Verses" : "آية" },
-    { value: totalSuras.value, label: t("سورة") },
+    { value: totalVerses.value, label: isEnglish ? (totalVerses.value === 1 ? "verse" : "verses") : "آية" },
+    { value: totalSuras.value, label: isEnglish ? (totalSuras.value === 1 ? "sura" : "suras") : "سورة" },
   ]
   if (!store.getShowNumbers) return counts
   return [
     ...(isPhrase.value ? [] : [{ value: derivedCount.value, label: t("مشتق") }]),
     ...counts,
     { value: totalCount.value, label: t("مرة") },
-    { value: numeralValue.value, label: isEnglish ? "Value" : "مرقوم" },
+    // The value is that of the typed word.
+    { value: numeralValue.value, label: t("مرقوم «{word}»", { word: (props.selectedTarteel.inputText || "").trim() }) },
   ]
 })
 </script>

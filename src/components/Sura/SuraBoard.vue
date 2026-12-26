@@ -7,6 +7,7 @@
     :placeholderText="suraTitle(suraName)"
     :badgeContent="badgeContent"
     :inputIndex="inputIndex"
+    :isPart="isPart"
     @update:search="onInput"
     @enter="onEnter"
     @navigate-up="handleClickUp"
@@ -18,7 +19,7 @@
         <AppNumbersToggle />
       </template>
       <v-btn
-        v-else-if="activeTab === 'suraText' && $vuetify.display.width <= 600"
+        v-else-if="activeTab === 'suraText' && ($vuetify.display.width <= 600 || $vuetify.display.height <= 480)"
         class="ms-auto"
         icon="mdi-fullscreen"
         variant="text"
@@ -35,7 +36,7 @@
     :style="{ '--sura-around': `${around}px` }"
     :touch="false"
   >
-    <v-window-item value="suraText" @before-enter="scrollToActiveVerse">
+    <v-window-item value="suraText" @before-enter="onTextShown">
       <SuraText
         ref="suraTextRef"
         :inputText="inputText"
@@ -64,6 +65,7 @@
         :verses="versesBasics"
         :chartFreqSeries="chartFreqSeries"
         :versesBasics="versesBasics"
+        @verseSelected="onVerseSelected"
       />
     </v-window-item>
 
@@ -86,11 +88,11 @@
 import { defineAsyncComponent } from "vue"
 import AppNumbersToggle from "@/components/App/AppNumbersToggle.vue"
 import { t } from "@/i18n"
-import { useWindow } from "@/mixins/window"
+import { restoreAgain, useWindow } from "@/mixins/window"
 import { useStore } from "@/stores/appStore"
 import { useRoute } from "vue-router"
 import { useHideOnScroll } from "@/hooks/useHideOnScroll"
-import { createArabicPattern } from "@/utils/arabicUtils"
+import { matcherOf } from "@/utils/arabicUtils"
 import { suraTitle } from "@/utils/suraUtils"
 
 // Loaded when their tab is opened: the chart library is large.
@@ -109,7 +111,6 @@ const props = defineProps({
 })
 
 const emit = defineEmits(["verseSelected"])
-const searchBtnText = ref(`${t("ترتيل")} ${props.suraName}`)
 const inputText = ref("")
 
 // What stands above and below the text. Measured, because the title and the
@@ -135,15 +136,17 @@ const isHeaderVisible = useHideOnScroll()
 const filteredVerses = computed(() => {
   if (!inputText.value) return []
 
-  const regex = createArabicPattern(inputText.value)
+  const matcher = matcherOf(inputText.value, props.versesBasics)
 
   return props.versesBasics
-    .filter((verse) => regex.test(verse.verseText))
+    .filter((verse) => matcher.test(verse.verseText))
     .map((verse, index) => ({
       ...verse,
       index: index,
     }))
 })
+
+const isPart = computed(() => matcherOf(inputText.value, props.versesBasics).isPart)
 
 const badgeContent = computed(() => {
   return filteredVerses.value.length ? `${filteredVerses.value.length}` : "0"
@@ -182,6 +185,11 @@ const scrollToActiveVerse = () => {
   }
 }
 
+// From another tab: where the reader was in the text, not at the chosen verse again.
+const onTextShown = () => {
+  if (!suraTextRef.value?.restorePlace()) scrollToActiveVerse()
+}
+
 defineExpose({ scrollToActiveVerse })
 
 // Verses can render after mount, when the Quran data lands late.
@@ -193,77 +201,68 @@ const updateActiveTab = (value) => {
   store.setActiveSuraTab(value)
 }
 
-const currentIndex = ref(0)
-const handleClickUp = () => {
-  setVerse("up")
-}
-const handleClickDown = () => {
-  setVerse("down")
-}
+// Where the reader is, among the verses with the word: -1 on a verse without it.
+const placeOfVerse = ({ verseIndex, verseNumberToQuran }) => Number(store.isWholeQuran ? verseNumberToQuran : verseIndex)
+const place = computed(() => Number(store.getTarget.verseIndex) || 1)
+const currentIndex = computed(() => filteredVerses.value.findIndex((verse) => placeOfVerse(verse) === place.value))
+
+const handleClickUp = () => setVerse("up")
+const handleClickDown = () => setVerse("down")
+// The next match after the verse the reader is at, and round again at the end.
 const setVerse = (direction) => {
+  typingFrom = null
+  const matches = filteredVerses.value
+  if (!matches.length) return
+  const next =
+    direction === "up"
+      ? matches.findLast((verse) => placeOfVerse(verse) < place.value) || matches.at(-1)
+      : matches.find((verse) => placeOfVerse(verse) > place.value) || matches[0]
+  setTargetVerse(next)
   scrollToActiveVerse()
-  if (!filteredVerses.value.length) {
-    return
-  }
-
-  if (direction === "up") {
-    if (currentIndex.value <= 0) {
-      currentIndex.value = filteredVerses.value.length - 1
-      return setTargetVerse(filteredVerses.value[currentIndex.value])
-    }
-
-    currentIndex.value--
-    return setTargetVerse(filteredVerses.value[currentIndex.value])
-  }
-
-  if (currentIndex.value >= filteredVerses.value.length - 1) {
-    currentIndex.value = -1
-  }
-
-  currentIndex.value++
-  return setTargetVerse(filteredVerses.value[currentIndex.value])
 }
 
-const onEnter = (value) => {
-  if (value === "") {
-    setTargetVerse(props.versesBasics[0])
-    return
-  }
-  setVerse("down")
+const onEnter = () => {
+  if (!inputText.value) return
+  if (!typingTimer) return setVerse("down")
+  clearTimeout(typingTimer)
+  chooseFirst()
 }
 
+// While a word is typed, only a pause moves the text: to the first match from where the
+// typing began. Without a match the verse stays.
+const PAUSE = 450
+let typingFrom = null
+let typingTimer = null
+// Where the typing itself has led: from any other verse it begins anew.
+let typingLedTo = null
+const here = () => `${store.getTarget.fileName} ${place.value}`
+const chooseFirst = () => {
+  typingTimer = null
+  const from = typingFrom ?? place.value
+  const next = filteredVerses.value.find((verse) => placeOfVerse(verse) >= from) || filteredVerses.value[0]
+  if (!next) return store.setTarget({ ...store.getTarget, tarteel: inputText.value })
+  setTargetVerse(next)
+  typingLedTo = here()
+  scrollToActiveVerse()
+}
 const onInput = (value) => {
   inputText.value = value
-  searchBtnText.value = value || `${t("ترتيل")} ${props.suraName}`
-  currentIndex.value = -1
-  setTimeout(() => {
-    // Without a match the verse stays, and the word is still the one searched.
-    if (filteredVerses.value.length) setVerse("down")
-    else store.setTarget({ ...store.getTarget, tarteel: inputText.value })
-  }, 100)
+  if (typingFrom === null || here() !== typingLedTo) {
+    typingFrom = place.value
+    typingLedTo = here()
+  }
+  clearTimeout(typingTimer)
+  typingTimer = setTimeout(chooseFirst, PAUSE)
 }
+onUnmounted(() => clearTimeout(typingTimer))
 
 watch(targetTarteel, (value) => {
   const next = value || ""
   if (next === inputText.value) return
+  clearTimeout(typingTimer)
+  typingFrom = null
   inputText.value = next
-  searchBtnText.value = next || `${t("ترتيل")} ${props.suraName}`
 })
-
-const handleLanding = async () => {
-  if (!targetTarteel.value) {
-    return
-  }
-  inputText.value = targetTarteel.value
-  searchBtnText.value = inputText.value
-
-  await nextTick()
-  filteredVerses.value.map((verse, index) => {
-    if (verse.verseNumberToQuran == targetNumberToQuran.value) {
-      currentIndex.value = index
-    }
-  })
-}
 
 // The Arabic font can arrive after the first scroll and moves every line, by many
 // verses in a long sura. Scroll again then, unless the reader has begun to.
@@ -274,11 +273,11 @@ let textObserver = null
 let settleTimer = null
 const onTextHeight = () => {
   clearTimeout(settleTimer)
-  if (!isReaderMoving) settleTimer = setTimeout(scrollToActiveVerse, 100)
+  if (!isReaderMoving) settleTimer = setTimeout(() => restoreAgain(".sura-text-container", store.getTarget.fileName) || scrollToActiveVerse(), 100)
 }
 
 onMounted(() => {
-  handleLanding()
+  inputText.value = targetTarteel.value || ""
   scrollToActiveVerse()
   HANDS.forEach((name) => window.addEventListener(name, onHands, { passive: true }))
   // The height tells it in every browser; Safari does not report late fonts.

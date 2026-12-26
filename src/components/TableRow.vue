@@ -1,69 +1,36 @@
 <template>
   <tr
     class="tableItem"
-    :class="{ [activeItemClass]: isTargetedRow, 'dim-row': dimmed, 'no-border': hideBorder }"
+    :class="{ [activeItemClass]: isTargetedRow }"
     @click="$emit('rowClicked', item)"
   >
-    <td v-if="headerKeys.includes('index')">{{ computedIndex }}</td>
-    <template v-for="key in headerKeys" :key="key">
-      <td
-        v-if="String(key) !== 'index'"
-        :class="{ 'font-weight-bold': isIndexItem && key === 'suraName' }"
-        :dir="key === 'verseText' ? 'rtl' : undefined"
-        v-html="highlight(item[key], search)"
-      ></td>
+    <td v-if="headerKeys.includes('index')">{{ index + 1 }}</td>
+    <template v-for="key in headerKeys.filter((name) => name !== 'index')" :key="key">
+      <td v-if="key === 'verseText'" dir="rtl" lang="ar" v-html="mark ? mark(item[key]) : item[key]" />
+      <!-- The number leads to the verse for the keyboard; the click goes on to the row. -->
+      <td v-else-if="key === 'verseIndex'">
+        <button type="button" :aria-label="t('الآية {n}', { n: item[key] })">{{ item[key] }}</button>
+      </td>
+      <td v-else>{{ item[key] }}</td>
     </template>
   </tr>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue"
-import { useInputFiltering } from "@/mixins/inputFiltering"
+import { t } from "@/i18n"
 
-const { highlight } = useInputFiltering()
+const props = defineProps<{
+  item: any
+  index: number
+  mark?: (text: string) => string
+  activeItemKey?: string | number
+  activeItemClass: string
+  headerKeys: string[]
+}>()
+defineEmits(["rowClicked"])
 
-const props = withDefaults(
-  defineProps<{
-    item: any
-    index: number
-    search?: string
-    activeItemKey?: string | number
-    activeItemClass: string
-    headerKeys: string[]
-    isIndexItem?: boolean
-    dimmed?: boolean
-    hideBorder?: boolean
-  }>(),
-  {
-    isIndexItem: false, // or whatever default makes sense for your component
-    dimmed: false,
-    hideBorder: false,
-  }
+const isTargetedRow = computed(
+  () => props.activeItemKey !== undefined && props.activeItemKey === String(props.item.verseNumberToQuran),
 )
-
-const computedIndex = computed(() =>
-  // The number of the sura, also when the list is filtered. 0 is the whole Quran.
-  props.isIndexItem ? parseInt(props.item.fileName, 10) || 0 : props.index + 1
-)
-
-const isTargetedRow = computed(() => {
-  let targetKey = "verseNumberToQuran"
-  if (props.isIndexItem) {
-    targetKey = "fileName"
-  }
-  if (props.activeItemKey === undefined) {
-    return false
-  }
-  return props.activeItemKey === String(props.item[targetKey])
-})
 </script>
-
-<style scoped>
-.dim-row {
-  opacity: 0.35;
-}
-
-.no-border td {
-  border-bottom: none !important;
-}
-</style>

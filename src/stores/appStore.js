@@ -32,6 +32,10 @@ export const useStore = defineStore("Quran", {
     showContextMarks: true,
     // The prophet or addressee being followed: { type, key }. Not saved.
     contextThread: null,
+    // One sentence for the reader, shown for a moment. Not saved.
+    notice: "",
+    // What the reader was about to do before a login: "note". Not saved.
+    opens: "",
     userPreferences: {
       theme: "light",
       fontSize: "medium",
@@ -40,17 +44,8 @@ export const useStore = defineStore("Quran", {
   persist: {
     key: "AppStore",
     storage: localStorage,
-    pick: [
-      "target",
-      "lastRead",
-      "versesMobileView",
-      "activeSuraTab",
-      "activeRoute",
-      "chartFreqType",
-      "showContextColors",
-      "showContextMarks",
-      "userPreferences",
-    ],
+    // Not `pick`: it leaves out what is false, and a switch that was turned off came back on.
+    omit: ["suras", "wordMeanings", "indexDrawer", "contextThread", "notice", "opens"],
   },
   getters: {
     getVersesMobileView: (state) => state.versesMobileView,

@@ -23,7 +23,7 @@ export async function askAssistant({ messages, locale, token, signal, onEvent })
   }
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
-    throw new Error(body.error || "unreachable")
+    throw new Error(body.error || "server")
   }
 
   const reader = response.body.getReader()

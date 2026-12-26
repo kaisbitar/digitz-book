@@ -1,7 +1,7 @@
 <template>
   <div
     class="hums-stage sura-board-overflow"
-    :class="{ 'hums-fullscreen': isFullscreen }"
+    :class="{ 'hums-fullscreen v-theme--dark': isFullscreen }"
   >
     <div class="hums-plate">
       <canvas ref="plateRef" />
@@ -29,6 +29,7 @@
             :key="index"
             class="px-1"
             :class="{ 'hums-active': index === currentWord?.wordIndex }"
+            :ref="(element) => index === currentWord?.wordIndex && (activePart = element)"
             >{{ part }}</span
           >
         </div>
@@ -87,7 +88,7 @@
 
 <script setup>
 import { t } from "@/i18n"
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue"
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue"
 import { useTheme } from "vuetify"
 import {
   AUDIBLE_MAX_HZ,
@@ -181,6 +182,7 @@ const verseSeconds = ref(4)
 // The fixed reference tone is a switch, not a side effect of its slider: the
 // verse always sounds unless this is on.
 const toneOn = ref(false)
+const CONCERT_PITCH = 440
 // The player's settings as one object, so the panels bind to one prop instead of
 // a dozen. reactive() only unwraps the refs on access, so these stay the same
 // refs the timeline and the audio read.
@@ -202,15 +204,6 @@ let timer = null
 const letterCounts = computed(() => dataStore.getQuranLetterCounts)
 const letterHz = (letter) =>
   toneForLetter(letter, letterCounts.value, multiplier.value)
-
-// Sets outside the audible band go quiet instead of erroring, so warn about them.
-const multiplierWarning = computed(() => {
-  const hz = Object.keys(letterCounts.value || {}).map(letterHz)
-  if (!hz.length) return ""
-  if (Math.min(...hz) < AUDIBLE_MIN_HZ) return t("أخفض من مدى السمع")
-  if (Math.max(...hz) > AUDIBLE_MAX_HZ) return t("أعلى من مدى السمع")
-  return ""
-})
 
 // Three ways to sound the same verses: letter by letter (each letter its own
 // frequency), word by word, or a whole verse as one tone (the sum of every
@@ -290,6 +283,16 @@ const hzRange = computed(() => {
   }
   return max ? { min, max } : { min: AUDIBLE_MIN_HZ, max: AUDIBLE_MAX_HZ }
 })
+// Sounds outside the audible band go quiet instead of erroring. A few always do; it is
+// said when they are more than a tenth of what is played.
+const MOST_SILENT = 0.1
+const multiplierWarning = computed(() => {
+  const played = timeline.value.flatMap((slot) => (mode.value === "letters" ? slot.notes.map(letterHz) : [slotHz(slot)]))
+  const share = (isSilent) => played.filter(isSilent).length / (played.length || 1)
+  if (share((hz) => hz < AUDIBLE_MIN_HZ) > MOST_SILENT) return t("أخفض من مدى السمع")
+  if (share((hz) => hz > AUDIBLE_MAX_HZ) > MOST_SILENT) return t("أعلى من مدى السمع")
+  return ""
+})
 const cym = useCymatics(
   plateRef,
   computed(() => letterSeconds.value / speed.value),
@@ -323,7 +326,8 @@ const currentWord = computed(() => timeline.value[currentIndex.value])
 const verseWords = computed(() =>
   (currentWord.value?.verseText || "").split(/\s+/).filter(Boolean),
 )
-const position = computed(() => currentWord.value?.start || 0)
+const hasEnded = ref(false)
+const position = computed(() => (hasEnded.value ? total.value : currentWord.value?.start || 0))
 // The word's letters and their frequencies, so the mapping is visible.
 const currentNotes = computed(() =>
   (currentWord.value?.notes || []).map((letter) => ({
@@ -376,13 +380,17 @@ const step = () => {
   timer = setTimeout(() => {
     if (!isPlaying.value) return
     if (index < timeline.value.length - 1) return currentIndex.value++
-    if (isLooping.value) return (currentIndex.value = 0)
+    if (isLooping.value) return index ? (currentIndex.value = 0) : restart()
     stop()
+    hasEnded.value = true
   }, word.duration * 1000)
 }
 
 const play = () => {
   if (!timeline.value.length) return
+  // Played to the end: from the beginning again, not only the last word.
+  if (hasEnded.value) currentIndex.value = 0
+  hasEnded.value = false
   isPlaying.value = true
   step()
 }
@@ -441,7 +449,10 @@ const restart = () => {
   step()
 }
 
-watch(currentIndex, restart)
+watch(currentIndex, () => {
+  hasEnded.value = false
+  restart()
+})
 
 const seek = (index) => {
   currentIndex.value = index
@@ -452,12 +463,20 @@ const seek = (index) => {
 // button icon in step when the user exits with Esc or the system gesture.
 const toggleFullscreen = () => {
   if (document.fullscreenElement) return document.exitFullscreen()
-  // Some browsers reject on certain elements; ignore it and stay windowed.
-  plateRef.value
-    ?.closest(".hums-stage")
-    ?.requestFullscreen()
-    ?.catch(() => {})
+  // The whole page, with the stage over it: of a single element on the full screen the
+  // browser hides everything else, the menus of the player too. Some browsers refuse.
+  document.documentElement.requestFullscreen?.()?.catch(() => {})
 }
+
+// The sound begins at the chosen verse, and follows when another is chosen: from the text,
+// from the arrows of a searched word, or with the next sura.
+const goToVerse = () => {
+  const at = Number(store.getTarget.verseIndex) || 1
+  const { verseText, verseIndex } = props.verses?.[at - 1] || {}
+  const slot = timeline.value.findIndex((item) => item.verseIndex === verseIndex && item.verseText === verseText)
+  if (slot >= 0) currentIndex.value = slot
+}
+watch(() => [store.getTarget.fileName, store.getTarget.verseIndex, props.verses], goToVerse, { flush: "post" })
 
 watch(timeline, (slots) => {
   const clamped = Math.max(slots.length - 1, 0)
@@ -468,6 +487,15 @@ watch(timeline, (slots) => {
 // is what restarts the sound.
 watch(multiplier, restart)
 
+// In a long verse the text follows the word that sounds.
+let activePart = null
+watch(currentWord, async () => {
+  await nextTick()
+  const box = activePart?.closest(".hums-word")
+  if (mode.value !== "words" || !box) return
+  box.scrollTo({ top: activePart.offsetTop - box.clientHeight / 2, behavior: "smooth" })
+})
+
 // Swapping suras while stopped should still show the new first word's figure.
 watch(currentWord, () => showWord(currentWord.value))
 
@@ -475,8 +503,8 @@ watch(currentWord, () => showWord(currentWord.value))
 // the run: while it is on the frequency slider just retunes the one held tone.
 watch(toneOn, (on) => {
   if (on) {
-    // A silent tone cannot be on, so an unset frequency falls back to the verse.
-    if (!tuneHz.value) return (toneOn.value = false)
+    // A silent tone cannot be on.
+    if (!tuneHz.value) tuneHz.value = CONCERT_PITCH
     playTone(tuneHz.value)
     return cym.setToneHz(tuneHz.value)
   }
@@ -549,6 +577,7 @@ onMounted(async () => {
   // Letter counts are the source of the frequencies, so make sure they landed.
   await dataStore.getQuranData()
   cym.setCounts(dataStore.getQuranLetterCounts)
+  goToVerse()
   showWord(currentWord.value)
 })
 
@@ -568,11 +597,12 @@ onUnmounted(() => {
   justify-content: space-between;
 }
 
-.hums-fullscreen,
-.hums-stage:fullscreen {
+/* Over the page, and under the menus of the player. */
+.hums-fullscreen {
   position: fixed;
   inset: 0;
-  z-index: 2400;
+  z-index: 1900;
+  color: white;
   height: 100dvh;
   width: 100vw;
   background: black;
@@ -613,10 +643,6 @@ onUnmounted(() => {
   color: rgba(255, 255, 255, 0.7) !important;
 }
 
-.hums-player {
-  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.12);
-}
-
 .hums-notes {
   min-height: 28px;
 }
@@ -625,39 +651,5 @@ onUnmounted(() => {
 .hums-active {
   color: rgb(var(--v-theme-primary));
   font-weight: 700;
-}
-
-.hums-time {
-  min-width: 3px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
-.hums-multiplier {
-  min-width: 2px;
-}
-
-.hums-hint {
-  max-width: 40vw;
-}
-
-/* Phone: the buttons alone fill the bar, so give the scrubber its own row
-   instead of letting it collapse to nothing. The locale provider is
-   display:contents, so the slider itself is the flex item to size. */
-@media (max-width: 600px) {
-  .hums-player {
-    flex-wrap: wrap;
-    gap: 4px !important;
-  }
-
-  .hums-player .v-slider {
-    order: -1;
-    flex: 0 0 100%;
-    margin-inline: 0;
-  }
-
-  .hums-hint {
-    display: none;
-  }
 }
 </style>

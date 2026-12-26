@@ -55,6 +55,18 @@ assert.deepEqual([month.sessions, month.words[0].n], [2, 3])
 assert.equal(overview(list, { length: 7, back: 1, now }).sessions, 1)
 assert.equal(overview([], { now }).time, 0)
 
+// A session of last week that is continued today keeps last week as it was.
+const continued = [
+  session({
+    spans: [[at("2026-12-10T10:00"), at("2026-12-10T10:05")], [at("2026-12-22T10:00"), at("2026-12-22T10:05")]],
+    searches: [{ word: "رحم", n: 3, at: at("2026-12-22T10:01"), ats: [at("2026-12-10T10:01"), at("2026-12-10T10:02"), at("2026-12-22T10:01")] }],
+    opened: [{ sura: 18, name: "الكهف", verse: 10, at: at("2026-12-22T10:02"), ats: [at("2026-12-10T10:03"), at("2026-12-22T10:02")] }],
+  }),
+]
+assert.deepEqual(overview(continued, { length: 7, now }).words.map((w) => w.n), [1])
+const before = overview(continued, { length: 7, back: 1, now })
+assert.deepEqual([before.words[0].n, before.suras[0].verses], [2, 1])
+
 // Days are found across a change of clocks.
 const spring = overview([], { length: 7, now: at("2026-03-31T12:00") })
 assert.deepEqual(spring.days.map((d) => new Date(d.date).getHours()), Array(7).fill(0))

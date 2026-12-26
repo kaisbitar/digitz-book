@@ -52,7 +52,7 @@ const computedTab = computed({
 }
 
 :deep(.v-tab:not(.v-tab--selected)) {
-  opacity: 0.45;
+  opacity: 0.72;
 }
 
 /* On a phone the five tabs share the width, each with its name under it. */

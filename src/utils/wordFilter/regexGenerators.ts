@@ -48,7 +48,16 @@ const VOWELS = '[\u064B-\u0652]*'
 const SUFFIX = /^(?:ة|ك|كم|كما|كن|ه|ها|هم|هما|هن|ني|نا)$/
 const isMark = (char: string): boolean => new RegExp(TASHKEEL_PATTERN.replace('*', '')).test(char)
 
+// Of بَرِيءٌ and النَّسِيءُ the copy we search has only بَرِيٌ and النَّسِيُ: one vowel is left of
+// the hamza. Only for words that end so: with any other, the vowel of a common word
+// would be taken for a hamza.
 const wordPattern = (word: string): string => {
+  const written = writtenPattern(word)
+  if (!/.يء$/.test(word)) return written
+  return `(?:${written}|${writtenPattern(word.slice(0, -2))}[يى][\u064B-\u0650](?=\\s|$))`
+}
+
+const writtenPattern = (word: string): string => {
   const chars = [...word]
 
   const letters = chars.map((char, index) => {
@@ -68,6 +77,10 @@ const wordPattern = (word: string): string => {
     // The second ل of الليل, and the second و of داوود.
     if (char === 'ل' && before === 'ل' && chars[index - 2] === 'ا' && /^[ياذ]/.test(after)) letter += '?'
     if (char === 'و' && before === 'و') letter += '?'
+    // الموءودة is الموءدة there. Not at the end of a verb: جاءوك is not جاءك.
+    if (char === 'و' && before === 'ء' && chars[index - 2] === 'و' && /^[^ا]/.test(after)) letter += '?'
+    // إبراهيم is إِبْرَٰهِمَ in the second sura, without ي.
+    if (char === 'ي' && after === 'م' && /[إا]بر[اٰ]?ه$/.test(chars.slice(0, index).filter((item) => item === DAGGER_ALEF || !isMark(item)).join(''))) letter += '?'
     return letter
   })
 

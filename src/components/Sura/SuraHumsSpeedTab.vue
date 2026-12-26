@@ -24,7 +24,6 @@
       density="compact"
       hide-details
       color="primary"
-      :disabled="!timing.tuneHz"
       :label="toneOn ? t('تردد ثابت') : t('صوت الآية')"
       class="flex-grow-0"
     />
@@ -63,7 +62,7 @@
     :decimals="2"
   />
   <SuraHumsSlider
-    v-else
+    v-else-if="mode === 'letters'"
     v-model="timing.letterSeconds"
     :label="t('مدة الحرف')"
     :min="range.letterSeconds.min"

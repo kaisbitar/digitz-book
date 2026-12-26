@@ -1,10 +1,11 @@
-import { ref, computed } from "vue"
-import { useSearchTarteel } from "@/hooks/useSearchTarteel"
+import { ref, computed, onUnmounted, watch } from "vue"
 import { nearWords } from "@/utils/nearWords"
 import { searchLoosely, searchWord, withoutVowels, wordIndex } from "@/utils/typedSearch"
 import { createArabicPattern } from "@/utils/arabicUtils"
 import { cleanSearch, withoutMarks } from "@/utils/searchText"
 import { generateWholeWordRegex } from "@/utils/wordFilter/regexGenerators"
+import { fullWord } from "@/utils/writtenForm"
+import { isPassage, versesHolding } from "@/utils/passages"
 
 const SUGGESTION_LIMIT = 200
 const VERSE_SUGGESTION_LIMIT = 20000
@@ -12,7 +13,7 @@ const VERSE_SUGGESTION_LIMIT = 20000
 // Strip vowels only. Keep the dagger alif so the suggestion stays the Quran spelling.
 const normalizeWord = withoutVowels
 
-const suggestWords = (prefix, entries) => {
+const suggestWords = (prefix, entries, { withVowels = false } = {}) => {
   const regex = new RegExp(`^${createArabicPattern(prefix).source}`)
   const matches = []
 
@@ -30,8 +31,9 @@ const suggestWords = (prefix, entries) => {
     )
     .slice(0, SUGGESTION_LIMIT)
     .map((item) => ({
-      label: item.word,
-      value: normalizeWord(item.word),
+      label: fullWord(item.word),
+      // With its vowels مَن is picked, not مِن.
+      value: fullWord(withVowels ? item.word : normalizeWord(item.word)),
       count: item.count,
     }))
 }
@@ -54,114 +56,99 @@ const wordEdgeMatch = (text, match, partialEnd, exact) => {
 
 const EXTRA_WORDS = 4
 
-const verseSnippet = (text, match, partialEnd, exact) => {
+const wordsBefore = (text) => (text.match(/\s+/g) || []).length
+const verseSnippet = (text, words, match, partialEnd, exact) => {
   const aligned = wordEdgeMatch(text, match, partialEnd, exact)
   if (!aligned) return null
-
-  let wordStart = aligned.index
-  while (wordStart > 0 && text[wordStart - 1] !== " ") wordStart--
-
-  let end = aligned.index + aligned[0].length
-  while (end < text.length && text[end] !== " ") end++
-
-  const extra = text
-    .slice(end)
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, EXTRA_WORDS)
-
-  const typedHead = text.slice(aligned.index, end).trim()
-  const fullHead = text.slice(wordStart, end).trim()
-  const tail = [typedHead, ...extra].filter(Boolean).join(" ")
-  const value = [fullHead, ...extra].filter(Boolean).join(" ")
-  const startsMidWord = wordStart < aligned.index
-
-  return {
-    label: startsMidWord ? `..${tail}` : value,
-    value,
-  }
+  const first = wordsBefore(text.slice(0, aligned.index))
+  const last = first + wordsBefore(aligned[0].trimEnd())
+  const value = words.slice(first, last + 1 + EXTRA_WORDS).join(" ")
+  const startsMidWord = aligned.index > 0 && text[aligned.index - 1] !== " "
+  return { label: startsMidWord ? `..${value}` : value, value }
 }
 
-const suggestVerses = (raw, file, exact) => {
+// The verses with the words of the full text beside them, without vowels: the search reads
+// the copy made for counting, the list shows the words as they are written. Made once.
+let source = null
+let lines = []
+const linesOf = (file, printed) => {
+  const texts = printed?.length === file.length ? printed : null
+  if (source !== (texts || file)) {
+    source = texts || file
+    lines = file.map(({ verseText }, at) => ({
+      text: verseText,
+      words: normalizeVerse(texts ? texts[at] : verseText).split(" "),
+    }))
+  }
+  return lines
+}
+
+const suggestVerses = (raw, file, printed, exact) => {
   const trimmed = raw.trim()
-  if (!trimmed) return []
+  // A long passage stands in one or two verses: Enter leads there.
+  if (!trimmed || isPassage(trimmed)) return []
 
   const partialEnd = !/\s$/.test(raw)
-  const prefix = new RegExp(`^${createArabicPattern(trimmed).source}`)
   const inside = createArabicPattern(trimmed)
+  const prefix = new RegExp(`^${inside.source}`)
   const found = new Map()
-
-  const push = (text, match) => {
-    const snippet = verseSnippet(text, match, partialEnd, exact)
-    if (!snippet) return
+  for (const { text, words } of linesOf(file, printed)) {
+    const match = text.match(prefix) || text.match(inside)
+    const snippet = match && verseSnippet(text, words, match, partialEnd, exact)
+    if (!snippet) continue
     const existing = found.get(snippet.value)
-    if (existing) {
-      existing.count += 1
-      return
-    }
-    if (found.size >= VERSE_SUGGESTION_LIMIT) return
-    found.set(snippet.value, { ...snippet, count: 1 })
+    if (existing) existing.count += 1
+    else if (found.size < VERSE_SUGGESTION_LIMIT) found.set(snippet.value, { ...snippet, count: 1 })
   }
-
-  const verses = []
-  for (const verse of file || []) {
-    const text = normalizeVerse(verse.verseText)
-    if (!text) continue
-    verses.push(text)
-  }
-
-  for (const text of verses) {
-    const prefixMatch = text.match(prefix)
-    if (prefixMatch) {
-      push(text, prefixMatch)
-      continue
-    }
-    push(text, text.match(inside))
-  }
-
   return [...found.values()].sort((a, b) => b.count - a.count)
 }
 
-export function useAutoComplete(dataStore, tarteelStore) {
+export function useAutoComplete(dataStore) {
   const tarteel = ref("")
-  const menu = ref(false)
-  const currentLetter = ref("")
   const filteredList = ref([])
-  const checkedItems = ref([])
   const suggestions = ref([])
   const includeTashkeel = ref(false)
   const exactVerseMatch = ref(true)
 
   const currentWordsList = computed(() => filteredList.value)
-  const totalWordsCount = computed(() => currentWordsList.value.length)
-  const hasSuggestions = computed(() => suggestions.value.length > 0)
 
-  const menuSuggestions = computed(() => {
+  // What the list under the field offers. Words that begin like the typed one come at
+  // once; phrases and near words walk through the whole text, after a short rest.
+  const menuSuggestions = ref([])
+  const REST = 180
+  let rest = null
+  const suggest = () => {
+    clearTimeout(rest)
     const raw = cleanSearch(tarteel.value)
     const text = raw.trim()
-    if (!text) return []
-
     const file = dataStore.getOneQuranFile
-    if (!file?.length) return []
+    if (!text || !file?.length) return (menuSuggestions.value = [])
 
     if (raw.includes(" ")) {
-      const found = suggestVerses(raw, file, exactVerseMatch.value)
-      return found.length ? found : suggestVerses(withoutMarks(raw), file, exactVerseMatch.value)
+      rest = setTimeout(() => {
+        const printed = dataStore.allVersesWithTashkeel
+        const found = suggestVerses(raw, file, printed, exactVerseMatch.value)
+        const plain = withoutMarks(raw)
+        menuSuggestions.value = found.length || plain === raw ? found : suggestVerses(plain, file, printed, exactVerseMatch.value)
+      }, REST)
+      return
     }
 
     const { vocal, plain } = wordIndex(file)
-    const starting = suggestWords(text, includeTashkeel.value ? vocal : plain)
-    if (starting.length || text.length < 3) return starting
+    menuSuggestions.value = suggestWords(text, includeTashkeel.value ? vocal : plain, { withVowels: includeTashkeel.value })
+    if (menuSuggestions.value.length || text.length < 3) return
     // No word begins like this: the nearest ones.
-    return nearWords(text, plain).words.map((word) => ({
-      label: word,
-      value: word,
-      count: plain.find(([item]) => item === word)[1],
-    }))
-  })
-
-  const { setTarteel } = useSearchTarteel()
+    rest = setTimeout(() => {
+      menuSuggestions.value = nearWords(text, plain).words.map((word) => ({
+        label: fullWord(word),
+        value: fullWord(word),
+        isNear: true,
+        count: plain.find(([item]) => item === word)[1],
+      }))
+    }, REST)
+  }
+  watch([tarteel, includeTashkeel, exactVerseMatch, () => dataStore.getOneQuranFile?.length], suggest)
+  onUnmounted(() => clearTimeout(rest))
 
   const updateFilteredWords = async (word) => {
     const { results, root, near } = searchWord(word, dataStore.getOneQuranFile, {
@@ -174,13 +161,16 @@ export function useAutoComplete(dataStore, tarteelStore) {
     filteredList.value.near = near
   }
 
-  const matchesPhrase = (verseText, raw, exact) => {
+  // Does a verse hold these words? The patterns are made once for all verses.
+  const phraseMatcher = (raw, exact) => {
     const sentence = raw.trim()
-    if (!sentence) return false
-
+    if (!sentence) return () => false
     const partialEnd = !/\s$/.test(raw)
+    const first = createArabicPattern(sentence)
     const pattern = createArabicPattern(sentence, "g")
-
+    return (verseText) => first.test(verseText) && matchesPhrase(verseText, pattern, exact, partialEnd)
+  }
+  const matchesPhrase = (verseText, pattern, exact, partialEnd) => {
     for (const match of verseText.matchAll(pattern)) {
       if (!exact) return true
       const start = match.index
@@ -246,12 +236,18 @@ export function useAutoComplete(dataStore, tarteelStore) {
     const file = dataStore.getOneQuranFile
     // The vowels typed count, unless nothing is written with them like that.
     let phrase = raw
-    const find = (exact) => file.filter((verse) => matchesPhrase(verse.verseText, phrase, exact))
+    const find = (exact) => {
+      if (isPassage(phrase)) return versesHolding(phrase, file, dataStore.allVersesWithTashkeel)
+      const holdsIt = phraseMatcher(phrase, exact)
+      return file.filter((verse) => holdsIt(verse.verseText))
+    }
     let filteredVerses = find(exactVerseMatch.value)
     if (!filteredVerses.length && withoutMarks(raw) !== raw) {
       phrase = withoutMarks(raw)
       filteredVerses = find(exactVerseMatch.value)
     }
+    // Found by its letters, so marked by them too: the copy has some vowels elsewhere.
+    if (isPassage(phrase)) phrase = withoutMarks(phrase)
     const sentence = phrase.trim()
     // "أولي الأبصار" stands in the text only as لِأولي الأبصار: say so, instead of
     // saying that it is not there.
@@ -273,6 +269,7 @@ export function useAutoComplete(dataStore, tarteelStore) {
     const wider = all.length > filteredVerses.length && {
       ...toPhraseItem(sentence, all, "exact"),
       exact: false,
+      isWider: true,
     }
 
     const firstWord = sentence.split(/\s+/).filter(Boolean)[0]
@@ -284,37 +281,18 @@ export function useAutoComplete(dataStore, tarteelStore) {
       },
       ...collectSimilarPhrases(firstWord, sentence, file),
     ]
-    filteredList.value.word = sentence
+    filteredList.value.word = raw.trim()
     filteredList.value.wordRoot = null
   }
 
-  const toggleMenu = (isOpen = true) => {
-    menu.value = isOpen
-  }
-
+  // null: a newer letter has taken over, and this search says nothing.
   const handleInputChange = async (value) => {
     if (!value) {
       clearInput()
       return false
     }
-
     tarteel.value = value
-    currentLetter.value = value[value.length - 1]
-    toggleMenu()
-
-    const results = await debouncedSearch(value)
-
-    // If results is null, it means the search was cancelled by a newer one.
-    // Return true to maintain "success" state while typing.
-    if (results === null) return true
-
-    return results
-  }
-
-  const applySuggestion = (suggestedWord) => {
-    tarteel.value = suggestedWord
-    suggestions.value = []
-    return handleInputChange(suggestedWord)
+    return debouncedSearch(value)
   }
 
   const executeSearch = async (typed) => {
@@ -327,7 +305,6 @@ export function useAutoComplete(dataStore, tarteelStore) {
     }
     try {
       if (value.length === 0) {
-        currentLetter.value = value
         tarteel.value = value
         return true
       }
@@ -362,34 +339,13 @@ export function useAutoComplete(dataStore, tarteelStore) {
     }
 
     tarteel.value = value
-    currentLetter.value = value[value.length - 1]
     return executeSearch(value)
   }
 
   const clearInput = () => {
+    debouncedSearch.cancel()
     tarteel.value = ""
-    currentLetter.value = ""
     filteredList.value = []
-    toggleMenu()
-  }
-
-  const updateFilteredList = (newItems) => {
-    filteredList.value = newItems
-  }
-
-  const storeTarteels = (items) => {
-    setTarteel(items, tarteel.value)
-  }
-
-  const updateCheckedItems = (newItems) => {
-    checkedItems.value = newItems
-  }
-
-  const setTashkeelOption = (value) => {
-    includeTashkeel.value = value
-    if (tarteel.value) {
-      handleInputChange(tarteel.value)
-    }
   }
 
   function debounce(func, wait) {
@@ -427,24 +383,13 @@ export function useAutoComplete(dataStore, tarteelStore) {
 
   return {
     tarteel,
-    menu,
-    currentLetter,
     currentWordsList,
-    totalWordsCount,
-    checkedItems,
     suggestions,
     includeTashkeel,
-    hasSuggestions,
     menuSuggestions,
     exactVerseMatch,
     handleInputChange,
     searchNow,
-    toggleMenu,
     clearInput,
-    updateFilteredList,
-    storeTarteels,
-    updateCheckedItems,
-    applySuggestion,
-    setTashkeelOption,
   }
 }

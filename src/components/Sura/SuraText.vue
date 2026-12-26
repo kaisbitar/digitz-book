@@ -1,9 +1,9 @@
 <template>
   <div
     class="sura-text-container sura-board-overflow scrolling-container pa-2 pb-9 mx-auto bg-surface"
+    tabindex="-1"
     :class="{ 'reading-mode': isReadingShown }"
-    variant="text"
-    rounded
+    @scroll.passive="onScroll"
   >
     <div
       v-if="isReadingShown"
@@ -92,11 +92,14 @@
                 offset-x="5"
                 offset-y="0"
                 inline
+                role="img"
+                aria-live="off"
+                :aria-label="t('الآية {n}', { n: index + 1 })"
               ></v-badge>
               <span :id="`v${index + 1}`" class="verse-content">
                 <span
                   v-if="inputText"
-                  v-html="highlight(verse.verseText, inputText)"
+                  v-html="matcher.mark(verse.verseText)"
                 />
                 <span v-else>{{ verse.verseText }}</span>
               </span>
@@ -160,8 +163,9 @@
 import { t } from "@/i18n"
 import { ref, shallowRef, computed, watch, onMounted, nextTick, onUnmounted } from "vue"
 import { useStore } from "@/stores/appStore"
-import { useInputFiltering } from "@/mixins/inputFiltering"
-import { isControl, useWindow } from "@/mixins/window"
+import { matcherOf } from "@/utils/arabicUtils"
+import { isControl, restoreScroll, useWindow } from "@/mixins/window"
+import { useBackCloses, useReturn } from "@/hooks/useWayBack"
 import { useDataStore } from "@/stores/dataStore"
 import {
   loadContextRows,
@@ -176,10 +180,10 @@ import WordSummaryMenu from "@/components/Word/WordSummaryMenu.vue"
 import GateChip from "@/components/Verse/GateChip.vue"
 import { gateOfVerse, isInEnding } from "@/utils/gates"
 import { suraTitle } from "@/utils/suraUtils"
+import { topWindow } from "@/utils/topWindow"
 import { highlightWord, wordAtPoint } from "@/utils/wordAtPoint"
 
 const { scrollToActiveItem } = useWindow()
-const { search, highlight } = useInputFiltering()
 const store = useStore()
 const dataStore = useDataStore()
 
@@ -220,6 +224,7 @@ watch(
 )
 onUnmounted(() => clearTimeout(blockTimer))
 
+const matcher = computed(() => matcherOf(props.inputText, props.versesBasics))
 const target = computed(() => store.getTarget)
 const isTargetedVerse = computed(
   () => (index) => index + 1 === parseInt(target.value.verseIndex),
@@ -312,15 +317,69 @@ const setOpenTip = (index, isOpen) => {
   if (openTip.value === index) openTip.value = null
 }
 const goToVerse = (verse) => {
-  document
-    .getElementById(`v${verse}`)
-    ?.scrollIntoView({ block: "center", behavior: "smooth" })
+  const { verseText } = props.versesBasics[verse - 1] || {}
+  if (verseText) selectVerse(verseText, verse)
+  nextTick(() =>
+    document.getElementById(`v${verse}`)?.scrollIntoView({ block: "center", behavior: "smooth" }),
+  )
 }
+
+// Back from a search or a gate: the text stands where it was, also in a long verse. Not
+// when the reader has gone on to another verse meanwhile.
+const leftAt = ref(null)
+watch(() => Number(target.value.verseNumberToQuran), (number) => (leftAt.value = number), { immediate: true })
+useReturn("sura-text", {
+  page: "sura",
+  scroll: [".sura-text-container"],
+  state: { leftAt },
+  settle: async ({ leftAt: at }, tops) => {
+    // The address is here before the verse it names: from one sura to another.
+    const isThere = () => at === Number(target.value.verseNumberToQuran)
+    // After a reload the text itself is still on its way.
+    const isWaiting = (tries) => tries < 12 || (!props.versesBasics.length && tries < 200)
+    for (let tries = 0; (!isThere() || !props.versesBasics.length) && isWaiting(tries); tries++) await new Promise((resolve) => setTimeout(resolve, 50))
+    const isSame = isThere()
+    if (isSame) restoreScroll(".sura-text-container", tops[0] || 0, target.value.fileName)
+    return isSame
+  },
+})
 
 const route = useRoute()
 const isVerseOpen = computed(() => !!route.query.detail)
 const isReading = ref(false)
-defineExpose({ startReading: () => (isReading.value = true) })
+useBackCloses(() => isReading.value && !isVerseOpen.value, () => (isReading.value = false))
+useBackCloses(() => isQuranOpen.value, () => (isQuranOpen.value = false))
+
+// Where the reader has scrolled to. Reading does not choose a verse, but "continue
+// reading" and the way back from another tab lead there.
+const PAUSE = 900
+let scrolled = null
+let scrollTimer = null
+const onScroll = ({ target: container }) => {
+  clearTimeout(scrollTimer)
+  if (!container.clientHeight || isVerseOpen.value) return
+  scrollTimer = setTimeout(() => {
+    const { left, width, top } = container.getBoundingClientRect()
+    if (!width || route.name !== "sura") return
+    scrolled = { top: container.scrollTop, at: leftAt.value }
+    // The page went to the chosen verse by itself and left some lines above it: that verse
+    // is the place, not the one that happens to stand above.
+    const own = container.querySelector(".active-verse-text")?.getBoundingClientRect().top - top
+    if (suraNumber.value && own > -20 && own < 150) return store.setLastRead({ sura: suraNumber.value, name: target.value.suraName, verse: Number(target.value.verseIndex) })
+    const verse = [40, 80, 120]
+      .map((down) => document.elementFromPoint(left + width / 2, top + down)?.closest(".verse-hit"))
+      .find(Boolean)
+    const number = Number(verse?.querySelector(".verse-content")?.id.slice(1))
+    if (number && suraNumber.value) store.setLastRead({ sura: suraNumber.value, name: target.value.suraName, verse: number })
+  }, PAUSE)
+}
+onUnmounted(() => clearTimeout(scrollTimer))
+const restorePlace = () => {
+  if (!scrolled?.top || scrolled.at !== leftAt.value) return false
+  restoreScroll(".sura-text-container", scrolled.top, target.value.fileName)
+  return true
+}
+defineExpose({ startReading: () => (isReading.value = true), restorePlace })
 // Fullscreen gives way to the verse view and comes back after it.
 const isReadingShown = computed(() => isReading.value && !isVerseOpen.value)
 
@@ -345,7 +404,7 @@ const openWordMenu = (x, y) => {
   // After this event: an open menu treats it as a click outside and closes.
   setTimeout(() => {
     menuWord.value = found.word
-    menuPoint.value = [rect.left + rect.width / 2, rect.bottom]
+    menuPoint.value = { rect, node: found.verse }
     isWordMenuOpen.value = true
     highlightWord(found.range)
   })
@@ -418,9 +477,11 @@ const cancelLongPress = () => {
 }
 
 const handleKeyNavigation = (event) => {
+  // Another tab of the sura is on screen, and this one only waits.
+  if (store.getActiveSuraTab !== "suraText") return
   // The verse view has its own keys, and typing in a field is not for the text.
   if (isVerseOpen.value || isControl(event.target)) return
-  if (event.key === "Escape" && isReading.value) {
+  if (event.key === "Escape" && isReading.value && !topWindow()) {
     isReading.value = false
     return
   }
@@ -458,16 +519,11 @@ onUnmounted(() => {
 })
 
 const selectVerse = (verse, index) => {
-  const verseNumberToQuran = dataStore.oneQuranFile.find(
-    (verse) =>
-      verse.fileName === target.value.fileName && verse.verseIndex === index,
-  )?.verseNumberToQuran
-
   store.setTarget({
     ...store.getTarget,
     verseIndex: index,
     verseText: verse,
-    verseNumberToQuran,
+    verseNumberToQuran: props.versesBasics[index - 1]?.verseNumberToQuran,
   })
 }
 </script>
@@ -476,6 +532,7 @@ const selectVerse = (verse, index) => {
 @import "@/styles/variables.scss";
 
 .sura-text-container {
+  outline: none;
   font-size: 1.2rem;
   line-height: 1.8;
   overflow-y: auto;
@@ -515,7 +572,7 @@ const selectVerse = (verse, index) => {
   margin-inline-start: 8px;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 480px) {
   .reading-row {
     display: block;
   }

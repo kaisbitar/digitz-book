@@ -79,6 +79,8 @@ const wordTableHeaders = [
   { title: t("عدد التكرار"), key: "count", sortable: true },
 ]
 
+// Vowels and small signs are no letters.
+const MARKS = /[\u064B-\u065F\u0670\u0610-\u061A\u06D6-\u06ED]/g
 const generalStats = computed(() => {
   const quranFile = dataStore.oneQuranFile
   if (!quranFile) return []
@@ -89,7 +91,7 @@ const generalStats = computed(() => {
     0,
   )
   const totalLetters = quranFile.reduce(
-    (acc, verse) => acc + verse.verseText.replace(/\s+/g, "").length,
+    (acc, verse) => acc + verse.verseText.replace(MARKS, "").replace(/\s+/g, "").length,
     0,
   )
   const uniqueWords = distinctWords.value.length
@@ -111,7 +113,7 @@ const processDistinctWords = () => {
   quranFile.forEach((verse) => {
     const words = verse.verseText.split(/\s+/)
     words.forEach((word) => {
-      const cleanWord = word.replace(/[\u064B-\u0652\u0670]/g, "")
+      const cleanWord = word.replace(MARKS, "")
       wordCounts[cleanWord] = (wordCounts[cleanWord] || 0) + 1
     })
   })

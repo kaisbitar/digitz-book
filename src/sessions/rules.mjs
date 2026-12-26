@@ -70,13 +70,17 @@ export const overview = (sessions, { length = 7, back = 0, now = Date.now() } = 
     }
     if (took) count += 1
 
-    for (const { word, at, n = 1 } of session.searches) {
-      if (!inside(at)) continue
+    // `ats`: every time it was done. Older sessions have only the last one, and how often.
+    for (const { word, at, n = 1, ats } of session.searches) {
+      const times = ats ? ats.filter(inside) : inside(at) ? Array(n).fill(at) : []
+      if (!times.length) continue
       const item = words.get(word) || { word, n: 0, at: 0 }
-      words.set(word, { word, n: item.n + n, at: Math.max(item.at, at) })
+      words.set(word, { word, n: item.n + times.length, at: Math.max(item.at, ...times) })
     }
-    for (const { sura, name, verse, at } of session.opened) {
-      if (!inside(at)) continue
+    for (const { sura, name, verse, at: last, ats = [last] } of session.opened) {
+      const times = ats.filter(inside)
+      if (!times.length) continue
+      const at = Math.max(...times)
       const item = suras.get(sura) || { sura, name, verses: new Set(), at: 0 }
       item.verses.add(verse)
       item.name ||= name

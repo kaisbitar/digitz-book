@@ -39,7 +39,10 @@
         </div>
       </dl>
 
-      <h2 class="text-subtitle-1 mb-2">{{ t("وقتك مع القرآن") }}</h2>
+      <h2 class="text-subtitle-1 mb-2">
+        {{ t("وقتك مع القرآن") }}
+        <span v-if="data.time" class="text-caption text-medium-emphasis">{{ t("أطول يوم: {time}", { time: duration(longest) }) }}</span>
+      </h2>
       <ol class="chart mb-6">
         <li
           v-for="(day, i) in data.days"
@@ -82,7 +85,7 @@
       <div v-else class="d-flex flex-wrap ga-2">
         <v-chip v-for="item in data.suras" :key="item.sura" variant="outlined" :to="`/sura/${item.sura}`">
           <bdi>{{ item.name || item.sura }}</bdi>
-          <span class="ms-2 text-caption">{{ t("آيات: {n}", { n: number(item.verses) }) }}</span>
+          <span class="ms-2 text-caption">{{ t("آيات فتحتها: {n}", { n: number(item.verses) }) }}</span>
         </v-chip>
       </div>
     </template>
@@ -92,6 +95,7 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 import { useRouter } from "vue-router"
+import { useReturn } from "@/hooks/useWayBack"
 import { isEnglish, t } from "@/i18n"
 import { dateLocale, duration, number } from "@/sessions/format"
 import { overview } from "@/sessions/rules.mjs"
@@ -106,6 +110,7 @@ const length = ref(7)
 // How many periods before the current one.
 const back = ref(0)
 const shownWords = ref(30)
+useReturn("overview", { page: "sessions", state: { length, back, shownWords } })
 watch(length, () => (back.value = 0))
 watch([length, back], () => (shownWords.value = 30))
 

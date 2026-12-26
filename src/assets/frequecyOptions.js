@@ -8,6 +8,9 @@ export const getChartOptions = (length) => {
   const categories = generateCategories(length)
   return {
     chart: {
+      // The wheel scrolls the page. Zoomed in, nothing would lead out again.
+      zoom: { enabled: false },
+      selection: { enabled: false },
       fontFamily: "Almarai, sans-serif",
       type: "area",
       offsetY: 20,
@@ -15,9 +18,6 @@ export const getChartOptions = (length) => {
         show: false,
         offsetY: 2,
       },
-    },
-    zoom: {
-      enabled: true,
     },
     plotOptions: {
       bar: {

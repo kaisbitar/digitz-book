@@ -38,8 +38,11 @@
           variant="outlined"
           rows="2"
           auto-grow
+          max-rows="8"
+          :counter="question.length > MAX_QUESTION * 0.8 ? MAX_QUESTION : false"
+          :error-messages="question.length > MAX_QUESTION ? t('السؤال أطول من المسموح.') : ''"
           :dir="question ? 'auto' : undefined"
-          hide-details
+          :hide-details="question.length <= MAX_QUESTION * 0.8"
           autofocus
           @keydown.enter.exact.prevent="submit"
         >
@@ -60,15 +63,6 @@
         <template v-else-if="mode === 'ask'">
           {{ t("اسأل بلغتك. يجيبك مساعد يعمل بالذكاء الاصطناعي.") }}
         </template>
-        <v-btn
-          v-else-if="looksLikeQuestion && auth.isAuthenticated"
-          variant="tonal"
-          size="small"
-          prepend-icon="mdi-creation-outline"
-          @click="switchToAsk"
-        >
-          {{ t("يبدو سؤالًا: اسأل المساعد") }}
-        </v-btn>
         <template v-else>
           {{ t("ابحث عن كلمة أو جذر أو عبارة من الآيات.") }}
         </template>
@@ -86,6 +80,11 @@
         {{ t("تابع القراءة: {place}", { place: lastRead.title }) }}
       </v-btn>
 
+      <!-- The words of the open session have their tabs on the other pages. -->
+      <v-btn v-if="lastWord" class="mb-5 ms-2" variant="text" rounded="pill" prepend-icon="mdi-magnify" @click="showTab(lastWord.key)">
+        {{ t("عد إلى {word}", { word: lastWord.word }) }}
+      </v-btn>
+
       <div class="tools">
         <router-link v-for="tool in tools" :key="tool.route" :to="tool.route" class="tool">
           <v-icon color="primary">{{ tool.icon }}</v-icon>
@@ -93,7 +92,7 @@
           <span class="tool-about">{{ tool.about }}</span>
         </router-link>
       </div>
-      <details class="more">
+      <details class="more" :open="isMoreOpen" @toggle="isMoreOpen = $event.target.open">
         <summary>{{ t("أدوات الأرقام والأصوات") }}</summary>
         <div class="tools">
           <router-link v-for="tool in numberTools" :key="tool.route" :to="tool.route" class="tool">
@@ -108,12 +107,16 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, ref, watch } from "vue"
 import { useRouter } from "vue-router"
+import { useReturn } from "@/hooks/useWayBack"
 import { t } from "@/i18n"
 import { useStore } from "@/stores/appStore"
 import { useAuthStore } from "@/stores/authStore"
+import { useSessionStore } from "@/stores/sessionStore"
+import { useSessionTabs } from "@/sessions/useSessionTabs"
 import LoginNotice from "@/components/Auth/LoginNotice.vue"
+import { MAX_QUESTION } from "@/utils/questions"
 import { placeTitle } from "@/utils/suraUtils"
 import SearchBar from "@/components/SearchBar.vue"
 import AccountMenu from "@/components/Auth/AccountMenu.vue"
@@ -132,27 +135,26 @@ const lastRead = computed(() => {
   }
 })
 
+const sessions = useSessionStore()
+const { show: showTab } = useSessionTabs()
+const lastWord = computed(() => sessions.tabs.filter(({ kind }) => kind === "search").sort((a, b) => b.at - a.at)[0])
+
 const mode = ref("search")
 const question = ref("")
 const typed = ref("")
-const looksLikeQuestion = ref(false)
 
-const QUESTION = /^(كيف|ما|ماذا|لماذا|هل|متى|من هو|أين|اين) \S|[؟?]/
+const isMoreOpen = ref(false)
+useReturn("home", { page: "home", state: { mode, question, isMoreOpen } })
 
-const onTyped = (event) => {
-  typed.value = String(event.target.value || "")
-  looksLikeQuestion.value = QUESTION.test(typed.value.trim())
-}
-
-const switchToAsk = () => {
-  question.value = typed.value.trim()
-  looksLikeQuestion.value = false
-  mode.value = "ask"
-}
+const onTyped = (event) => (typed.value = String(event.target.value || ""))
+// What was typed comes along to the question.
+watch(mode, (now) => {
+  if (now === "ask" && !question.value) question.value = typed.value.trim()
+})
 
 const submit = () => {
   const q = question.value.trim()
-  if (q) router.push({ name: "ask", query: { q } })
+  if (q && q.length <= MAX_QUESTION) router.push({ name: "ask", query: { q } })
 }
 
 const tools = [

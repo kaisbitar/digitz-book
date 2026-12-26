@@ -91,6 +91,7 @@
 <script setup>
 import { t } from "@/i18n"
 import { computed, ref } from "vue"
+import { useBackCloses } from "@/hooks/useWayBack"
 import { useStore } from "@/stores/appStore"
 import { groupByTheme } from "@/assets/suraContexts"
 import SuraContextsPie from "@/components/Sura/SuraContextsPie.vue"
@@ -104,6 +105,7 @@ const emit = defineEmits(["update:shown", "go-to-verse", "follow", "quran"])
 
 const store = useStore()
 const isOpen = ref(false)
+useBackCloses(() => isOpen.value, () => (isOpen.value = false))
 const tab = ref("chart")
 const themes = computed(() => groupByTheme(props.passages))
 const thread = computed(() => store.getContextThread)

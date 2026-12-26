@@ -55,10 +55,7 @@ const countLetters = (text) => {
   const lettersOnly = withoutDiacritics.replace(/\s+/g, "")
   const letterCount = lettersOnly
     .replace(/[^\u0621-\u063A\u0641-\u064A]/g, "")
-    .split("")
-    .reduce((count, char) => {
-      return count + 1
-    }, 0)
+    .length
 
   return letterCount
 }
@@ -99,87 +96,28 @@ export const analyzeExactSequences = (quranFile) => {
     .filter((verse) => verse.patterns.length > 0)
 }
 
-export const analyzeGoldenRatio = (quranFile) => {
-  const firstFiftyVerses = quranFile.slice(0, 50)
-
-  return quranFile
-    .map((verse) => {
-      const words = verse.verseText.split(" ")
-      const patterns = []
-
-      for (let i = 1; i < words.length; i++) {
-        const firstPart = words.slice(0, i).join(" ")
-        const secondPart = words.slice(i).join(" ")
-
-        const firstLetterCount = countLetters(firstPart)
-        const secondLetterCount = countLetters(secondPart)
-        const totalCount = firstLetterCount + secondLetterCount
-
-        // Check if sum is divisible by 19
-        if (totalCount % 19 === 0) {
-          patterns.push({
-            firstSequence: firstPart,
-            secondSequence: secondPart,
-            firstIndices: [0, i - 1],
-            secondIndices: [i, words.length - 1],
-            firstLetterCount: firstLetterCount,
-            secondLetterCount: secondLetterCount,
-            totalCount: totalCount,
-            factor19: totalCount / 19, // How many times it's divisible by 19
-          })
-        }
-      }
-
-      return {
-        verseIndex: verse.verseIndex,
-        fileName: verse.fileName,
-        verseText: verse.verseText,
-        patterns: patterns.sort((a, b) => b.totalCount - a.totalCount),
-      }
-    })
-    .filter((verse) => verse.patterns.length > 0)
+// One line for a verse: how many letters it has, and what divides them.
+const wholeVerse = (verse, found) => {
+  const words = verse.verseText.split(" ")
+  return {
+    verseIndex: verse.verseIndex,
+    fileName: verse.fileName,
+    verseText: verse.verseText,
+    patterns: [{ firstIndices: [0, words.length - 1], secondIndices: [words.length, words.length - 1], ...found }],
+  }
 }
 
-export const analyzeNumberDivisibility = (quranFile) => {
-  const firstFiftyVerses = quranFile.slice(0, 50)
+export const analyzeGoldenRatio = (quranFile) =>
+  quranFile
+    .map((verse) => ({ verse, totalCount: countLetters(verse.verseText) }))
+    .filter(({ totalCount }) => totalCount && totalCount % 19 === 0)
+    .map(({ verse, totalCount }) => wholeVerse(verse, { totalCount, factor19: totalCount / 19 }))
 
-  return firstFiftyVerses
-    .map((verse) => {
-      const words = verse.verseText.split(" ")
-      const patterns = []
-
-      for (let i = 1; i < words.length; i++) {
-        const firstPart = words.slice(0, i).join(" ")
-        const secondPart = words.slice(i).join(" ")
-
-        const firstLetterCount = countLetters(firstPart)
-        const secondLetterCount = countLetters(secondPart)
-        const totalCount = firstLetterCount + secondLetterCount
-
-        // Find all divisors between 2 and totalCount/2
-        for (let divisor = 2; divisor <= totalCount / 2; divisor++) {
-          if (totalCount % divisor === 0) {
-            patterns.push({
-              firstSequence: firstPart,
-              secondSequence: secondPart,
-              firstIndices: [0, i - 1],
-              secondIndices: [i, words.length - 1],
-              firstLetterCount: firstLetterCount,
-              secondLetterCount: secondLetterCount,
-              totalCount: totalCount,
-              divisor: divisor,
-              factor: totalCount / divisor,
-            })
-          }
-        }
-      }
-
-      return {
-        verseIndex: verse.verseIndex,
-        fileName: verse.fileName,
-        verseText: verse.verseText,
-        patterns: patterns.sort((a, b) => a.divisor - b.divisor),
-      }
-    })
-    .filter((verse) => verse.patterns.length > 0)
-}
+export const analyzeNumberDivisibility = (quranFile) =>
+  quranFile.slice(0, 50).flatMap((verse) => {
+    const totalCount = countLetters(verse.verseText)
+    const divisors = Array.from({ length: Math.max(0, Math.floor(totalCount / 2) - 1) }, (_, at) => at + 2).filter(
+      (divisor) => totalCount % divisor === 0,
+    )
+    return divisors.length ? [wholeVerse(verse, { totalCount, divisor: divisors.join("، ") })] : []
+  })

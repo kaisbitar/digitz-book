@@ -1,22 +1,36 @@
+// The searches of the reader: the words that were searched, the results of the latest
+// ones, and which form of them is on screen. The address (?q= and ?form=) decides.
 import { defineStore } from "pinia"
-import { ALL_FORMS, allForms } from "@/utils/allForms"
+import { findForm, formKey } from "@/utils/chosenForm"
+
+// Results are large (all verses of a word). Older searches keep only their word and
+// run again when they are needed.
+const WITH_RESULTS = 5
+const MOST = 20
+
+const textOf = (item) => (item?.inputText || "").trim()
+// `marks`: searched with تشكيل, which tells more words apart. Another search, therefore.
+const keyOf = (item) => (textOf(item) ? `${textOf(item)}${item.marks ? "|marks" : ""}` : "")
+const kept = ({ id, inputText, marks, verseCount }) => ({ id, inputText, ...(marks && { marks }), verseCount })
 
 export const useTarteelStore = defineStore("tarteel", {
   state: () => ({
+    // A word to search, as if it was typed into the main bar: { word, form }.
     searchRequest: null,
     // A search that found nothing: { word, suggestions }.
     missing: null,
     // True while the search bar runs a requested search.
     searching: false,
-    // The form to select when an earlier search is shown again, and whether a
-    // search now running only brings an earlier one back.
-    wantedForm: null,
+    // Whether a search now running only brings an earlier one back.
     restoring: false,
+    // [{ id, inputText, marks, results, wordRoot, near, verseCount }], the oldest first.
     storedTarteels: [],
     selectedTarteelId: null,
-    tarteelHistory: [],
+    // The form on screen: one of the results, or several of them as one; and the search
+    // it belongs to.
     selectedRatl: null,
-    selectedRatlIndex: null,
+    shownFor: null,
+    // The search being typed now.
     draftId: null,
     liveLetter: null,
   }),
@@ -24,38 +38,20 @@ export const useTarteelStore = defineStore("tarteel", {
   persist: {
     key: "tarteel",
     storage: localStorage,
-    pick: [
-      "storedTarteels",
-      "selectedTarteelId",
-      "selectedRatl",
-      "tarteelHistory",
-      "wantedForm",
-    ],
+    pick: ["storedTarteels", "selectedTarteelId"],
     // Only the words that were searched. Their verses would fill the storage of a
     // phone (1 MB for الله alone); the search runs again when they are needed.
     serializer: {
-      serialize: ({ storedTarteels = [], selectedRatl, wantedForm, ...rest }) =>
+      serialize: ({ storedTarteels = [], ...rest }) =>
         JSON.stringify({
           ...rest,
-          storedTarteels: storedTarteels.map(({ id, parentId, inputText, results, resultCount }) => ({
-            id,
-            parentId,
-            inputText,
-            resultCount: results?.length ?? resultCount ?? 0,
-          })),
-          wantedForm: selectedRatl?.word || wantedForm || null,
+          storedTarteels: storedTarteels.map(kept),
         }),
       deserialize: (text) => {
-        const { storedTarteels = [], selectedTarteelId = null, tarteelHistory = [], wantedForm = null } =
-          JSON.parse(text)
+        const { storedTarteels = [], selectedTarteelId = null } = JSON.parse(text)
         return {
-          storedTarteels: storedTarteels.map(({ results, ...item }) => ({
-            ...item,
-            resultCount: item.resultCount ?? results?.length ?? 0,
-          })),
+          storedTarteels: storedTarteels.map(kept),
           selectedTarteelId,
-          tarteelHistory,
-          wantedForm,
         }
       },
     },
@@ -63,158 +59,83 @@ export const useTarteelStore = defineStore("tarteel", {
 
   getters: {
     getSelectedTarteelId: (state) => state.selectedTarteelId,
-    getSelectedTarteel: (state) =>
-      state.storedTarteels.find((t) => t.id === state.selectedTarteelId),
-    getTarteelHistory: (state) => state.tarteelHistory,
+    getSelectedTarteel: (state) => state.storedTarteels.find((t) => t.id === state.selectedTarteelId),
     getStoredTarteels: (state) => state.storedTarteels,
     getSelectedRatl: (state) => state.selectedRatl,
-    getSelectedRatlIndex: (state) => state.selectedRatlIndex,
-    getTarteelTree: (state) => {
-      const buildTree = (parentId) => {
-        return state.storedTarteels
-          .filter((t) => t.parentId === parentId)
-          .map((tarteel) => ({
-            ...tarteel,
-            children: buildTree(tarteel.id),
-          }))
-      }
-
-      return buildTree(null)
-    },
   },
 
   actions: {
-    // Asks the main search bar to search a word, as if it was typed there.
-    requestSearch(word) {
-      this.searchRequest = { word }
+    // Asks the main search bar to search a word, as if it was typed there. `form`: which
+    // of its forms to open.
+    requestSearch(word, form = "") {
+      this.searchRequest = { word, form }
     },
     // Shows an earlier search. Its results are used if they are still here;
     // otherwise the search bar sees the address and searches again.
-    async showSearch(router, { word, view = "list", form = "" }) {
-      this.wantedForm = form || null
-      this.selectSearch(word)
-      await router.push({ name: "tarteel", query: { view, q: word } })
+    async showSearch(router, { word, view = "list", form = "", marks = false }) {
+      this.selectSearch(word, form, marks)
+      await router.push({ name: "tarteel", query: { view, q: word, ...(form && { form }), ...(marks && { marks: "1" }) } })
     },
-    // Selects a stored search. False when it is not stored.
-    selectSearch(word) {
+    // Selects a stored search. False when its results are not here.
+    selectSearch(word, form = "", marks = false) {
       this.draftId = null
-      const stored = this.storedTarteels.find((item) => (item.inputText || "").trim() === word)
+      const stored = this.storedTarteels.find((item) => textOf(item) === word && !!item.marks === !!marks)
       if (!stored?.results?.length) return false
       this.selectedTarteelId = stored.id
-      this.selectForm(stored.results)
+      this.selectForm(form)
       return true
     },
-    // The form the reader was on, or the first one.
-    selectForm(results, fallback = 0) {
-      const all = this.wantedForm === ALL_FORMS && allForms(results)
-      if (all) {
-        this.wantedForm = null
-        this.selectedRatl = all
-        this.selectedRatlIndex = null
-        return
-      }
-      const wanted = results.findIndex((item) => item.word === this.wantedForm)
-      const index = wanted >= 0 ? wanted : Math.max(0, fallback)
-      this.wantedForm = null
-      this.selectedRatl = results[index] ?? null
-      this.selectedRatlIndex = results.length ? index : null
-    },
-    setStoredTarteels(results) {
-      if (this.storedTarteels.length === 0) {
-        const rootTarteel = {
-          id: Date.now(),
-          parentId: null,
-          inputText: results.inputText,
-          results: results.results,
-        }
-        this.storedTarteels.push(rootTarteel)
-        this.selectedTarteelId = rootTarteel.id
-        return
-      }
-
-      const newTarteel = {
-        id: Date.now(),
-        parentId: this.getSelectedTarteel.id,
-        inputText: results.inputText,
-        results: results.results,
-      }
-
-      this.storedTarteels.push(newTarteel)
-      this.selectedTarteelId = newTarteel.id
-    },
-    setSelectedTarteelId(id) {
-      this.selectedTarteelId = id
+    // Shows the form that the address names, or the one nearest to the typed word.
+    selectForm(key = "") {
+      const search = this.getSelectedTarteel
+      const { item } = findForm(search?.results, key, { typed: textOf(search), root: search?.wordRoot })
+      const { selectedRatl: shown } = this
+      const isSame =
+        this.shownFor === search?.id && formKey(item) === formKey(shown) && item?.verses.length === shown?.verses.length
+      // The same choice again: its verses stay where they are.
+      if (isSame) return
+      this.selectedRatl = item
+      this.shownFor = search?.id ?? null
     },
 
     // Live search: while the user types, one draft entry is updated in place.
-    setLiveTarteel({ inputText, results, wordRoot = null, near = null }) {
+    setLiveTarteel({ inputText, results, wordRoot = null, near = null, marks = false }) {
+      const { item } = findForm(results, "", { typed: inputText.trim(), root: wordRoot })
+      const values = { inputText, marks, results, wordRoot, near, verseCount: item?.verses.length || 0 }
       const draft = this.storedTarteels.find((t) => t.id === this.draftId)
-      if (draft) {
-        draft.inputText = inputText
-        draft.results = results
-        draft.wordRoot = wordRoot
-        draft.near = near
-      } else {
-        const newDraft = {
-          id: Date.now(),
-          parentId: null,
-          inputText,
-          results,
-          wordRoot,
-          near,
-        }
-        this.storedTarteels.push(newDraft)
-        this.draftId = newDraft.id
+      if (draft) Object.assign(draft, values)
+      else {
+        this.draftId = Date.now()
+        this.storedTarteels.push({ id: this.draftId, ...values })
       }
       this.selectedTarteelId = this.draftId
-      this.selectedRatl = results[0] ?? null
-      this.selectedRatlIndex = results.length ? 0 : null
+      this.selectedRatl = item
+      this.shownFor = this.draftId
     },
 
     // The draft becomes a normal history entry. One row per searched word.
     commitDraft() {
       const draft = this.storedTarteels.find((t) => t.id === this.draftId)
-      const key = (draft?.inputText || "").trim()
-      if (draft && key) {
-        this.storedTarteels = this.storedTarteels.filter(
-          (item) => item.id === draft.id || (item.inputText || "").trim() !== key,
-        )
+      const key = keyOf(draft)
+      if (key) {
+        this.storedTarteels = this.storedTarteels.filter((item) => item.id === draft.id || keyOf(item) !== key)
       }
       this.draftId = null
       this.trimStoredTarteels()
     },
 
-    // Keep storage small: keep only the newest searches so mobile browsers
-    // do not hit the localStorage quota and lose everything.
-    trimStoredTarteels(max = 5) {
-      // Newest first, one entry per search term
-      const seen = new Set()
-      const unique = []
+    trimStoredTarteels() {
+      // Newest first, one entry per search term.
+      const newest = new Map()
       for (const item of [...this.storedTarteels].reverse()) {
-        const key = (item.inputText || "").trim()
-        if (!key || seen.has(key)) continue
-        seen.add(key)
-        unique.push(item)
+        const key = keyOf(item)
+        if (key && !newest.has(key)) newest.set(key, item)
       }
-
-      const kept = unique.slice(0, max)
-      const removedIds = new Set(
-        unique
-          .slice(max)
-          .map((item) => item.id)
-          .concat(
-            this.storedTarteels
-              .filter((item) => !(item.inputText || "").trim())
-              .map((item) => item.id),
-          ),
-      )
-      this.storedTarteels = this.storedTarteels.filter(
-        (item) => !removedIds.has(item.id),
-      )
-
-      if (removedIds.has(this.selectedTarteelId)) {
-        this.selectedTarteelId = kept[0]?.id ?? null
-      }
+      this.storedTarteels = [...newest.values()]
+        .slice(0, MOST)
+        .map((item, at) => (at < WITH_RESULTS || item.id === this.selectedTarteelId ? item : { ...item, results: undefined }))
+        .reverse()
+      if (!this.getSelectedTarteel) this.selectedTarteelId = this.storedTarteels.at(-1)?.id ?? null
     },
 
     setLiveLetter(letter) {
@@ -225,35 +146,13 @@ export const useTarteelStore = defineStore("tarteel", {
       if (!this.draftId) return
       this.removeTarteelItem(this.draftId)
       this.draftId = null
-      const selected = this.getSelectedTarteel
-      this.selectedRatl = selected?.results?.[0] ?? null
-      this.selectedRatlIndex = selected ? 0 : null
-    },
-
-    addToTarteelHistory(tarteelTerm) {
-      if (!this.tarteelHistory.includes(tarteelTerm)) {
-        this.tarteelHistory.unshift(tarteelTerm)
-        this.tarteelHistory = this.tarteelHistory.slice(0, 10)
-      }
-    },
-    clearTarteelHistory() {
-      this.tarteelHistory = []
     },
 
     removeTarteelItem(id) {
-      const index = this.storedTarteels.findIndex((t) => t.id === id)
-      if (index !== -1) this.storedTarteels.splice(index, 1)
-      if (this.selectedTarteelId === id)
-        this.selectedTarteelId = this.storedTarteels[0]?.id || null
-    },
-    setSelectedRatl(ratl) {
-      this.selectedRatl = ratl
-    },
-    setSelectedRatlIndex(index) {
-      this.selectedRatlIndex = index
-    },
-    removeRatl(index) {
-      this.storedTarteels[this.selectedTarteelId].results.splice(index, 1)
+      this.storedTarteels = this.storedTarteels.filter((item) => item.id !== id)
+      if (this.selectedTarteelId !== id) return
+      this.selectedTarteelId = this.storedTarteels.at(-1)?.id ?? null
+      this.selectForm()
     },
   },
 })
