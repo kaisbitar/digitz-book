@@ -6,17 +6,17 @@
       @click="toggleMenu"
       :class="isPhone ? undefined : 'me-2'"
     />
-    <AppBack />
+    <AppBack v-if="!isHome || before.name !== 'home'" />
     <v-app-bar-title
       class="me-6 brand-title"
       style="max-width: 140px; cursor: pointer"
-      v-if="!isMobile"
+      v-if="!isMobile && !isHome"
       @click="handleNavigation('/')"
     >
       {{ t('رُسُلْ') }}
     </v-app-bar-title>
     <v-container
-      v-if="activeRoute !== 'home'"
+      v-if="!isHome"
       class="py-0 flex-grow-1"
       :class="{ 'px-1': isPhone }"
       style="max-width: 480px"
@@ -25,10 +25,12 @@
       <SearchBar :autoFocus="false" />
     </v-container>
 
-    <v-spacer v-if="!isPhone" />
+    <v-spacer v-if="!isPhone || isHome" />
+    <!-- For someone who opens the app for the first time and does not read Arabic. -->
+    <LanguageSwitch v-if="isHome" />
     <!-- On a phone the search needs the room; the tabs below show the session. -->
     <v-btn
-      v-if="sessions.active && !isPhone"
+      v-if="sessions.active && !isPhone && !isHome"
       size="small"
       variant="tonal"
       color="primary"
@@ -37,9 +39,10 @@
       to="/sessions"
     >
       <v-icon :class="{ 'me-1': !isMobile }">mdi-record-circle-outline</v-icon>
-      <span v-if="!isMobile" class="session-title text-truncate">{{ sessionTitle(sessions.active, 1) }}</span>
+      <span v-if="!isMobile" class="session-title text-truncate">{{ t("جلسة: {title}", { title: sessionTitle(sessions.active, 1) }) }}</span>
     </v-btn>
     <AppToggleBtn
+      v-if="!isHome"
       id="suras-toggle"
       class="mx-0 mx-sm-4"
       :btnText="t('السور')"
@@ -52,12 +55,14 @@
       @toggle="toggleIndexDrawer"
     />
     <!-- On a phone it stands in the menu: the search needs the room. -->
-    <AccountMenu v-if="!isPhone" />
+    <AccountMenu v-if="!isPhone || isHome" />
   </v-app-bar>
 
-  <SessionTabs />
-
-  <TableQuranIndex />
+  <!-- Home has its own search, and stays as calm as it is: only the menu comes with it. -->
+  <template v-if="!isHome">
+    <SessionTabs />
+    <TableQuranIndex />
+  </template>
 
   <AppNavDrawer
     v-model="drawer"
@@ -72,6 +77,7 @@
     :inert="isMobile && !drawer"
     @navigateTo="handleNavigation"
     @widen="pin(true)"
+    @tazkiya="openTazkiya"
   />
 </template>
 
@@ -80,7 +86,8 @@ import { t } from "@/i18n"
 import { ref, computed, watch } from "vue"
 import { useRouter } from "vue-router"
 import { useDisplay } from "vuetify"
-import { useBackCloses } from "@/hooks/useWayBack"
+import { useBackCloses, useWayBack } from "@/hooks/useWayBack"
+import { isTazkiyaOpen } from "@/hooks/useTazkiya"
 import { useStore } from "@/stores/appStore"
 import { useSessionStore } from "@/stores/sessionStore"
 import { sessionTitle } from "@/stores/sessionStore"
@@ -88,10 +95,13 @@ import SearchBar from "@/components/SearchBar.vue"
 import SessionTabs from "@/components/Sessions/SessionTabs.vue"
 import AccountMenu from "@/components/Auth/AccountMenu.vue"
 import AppBack from "@/components/App/AppBack.vue"
+import LanguageSwitch from "@/components/App/LanguageSwitch.vue"
 
 const router = useRouter()
 const display = useDisplay()
 const activeRoute = computed(() => router.currentRoute.value.name)
+const isHome = computed(() => activeRoute.value === "home")
+const { before } = useWayBack()
 
 const drawer = ref(false)
 
@@ -111,6 +121,11 @@ const handleNavigation = (route) => {
   if (route !== "/sura" || name !== "sura" || query.detail) router.push(route)
   if (isMobile.value) drawer.value = false
   else if (!canHover) pin(false)
+}
+
+const openTazkiya = () => {
+  drawer.value = false
+  isTazkiyaOpen.value = true
 }
 
 const indexDrawerState = computed(() => store.getIndexDrawer)

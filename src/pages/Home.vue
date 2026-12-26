@@ -1,10 +1,5 @@
 <template>
   <div class="home page-scroll">
-    <div class="lang">
-      <LanguageSwitch />
-      <AccountMenu />
-    </div>
-
     <div class="content">
       <div class="brand">{{ t("رُسُلْ") }}</div>
       <h1 class="title">{{ t("كيف تريد أن تتفاعل مع القرآن اليوم؟") }}</h1>
@@ -103,12 +98,17 @@
         </div>
       </details>
     </div>
+    <v-btn v-if="smAndDown" class="align-self-end mt-6" size="small" rounded="pill" variant="outlined" color="secondary" prepend-icon="mdi-sprout-outline" @click="isTazkiyaOpen = true">
+      {{ t("تزكية") }}
+    </v-btn>
   </div>
 </template>
 
 <script setup>
 import { computed, ref, watch } from "vue"
 import { useRouter } from "vue-router"
+import { useDisplay } from "vuetify"
+import { isTazkiyaOpen } from "@/hooks/useTazkiya"
 import { useReturn } from "@/hooks/useWayBack"
 import { t } from "@/i18n"
 import { useStore } from "@/stores/appStore"
@@ -119,11 +119,10 @@ import LoginNotice from "@/components/Auth/LoginNotice.vue"
 import { MAX_QUESTION } from "@/utils/questions"
 import { placeTitle } from "@/utils/suraUtils"
 import SearchBar from "@/components/SearchBar.vue"
-import AccountMenu from "@/components/Auth/AccountMenu.vue"
-import LanguageSwitch from "@/components/App/LanguageSwitch.vue"
 
 const router = useRouter()
 const store = useStore()
+const { smAndDown } = useDisplay()
 const auth = useAuthStore()
 // Where the reader stopped, once they have read somewhere.
 const lastRead = computed(() => {
@@ -176,12 +175,7 @@ const numberTools = [
 .home {
   display: flex;
   flex-direction: column;
-  padding: 16px;
-}
-.lang {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
+  padding: 16px 16px 56px;
 }
 .content {
   width: 100%;
