@@ -115,6 +115,7 @@ const tools = [
   { route: "/sura", icon: "mdi-book-open-outline", text: t("السور"), about: t("اقرأ النص وسياقاته") },
   { route: "/tarteel", icon: "mdi-database-search-outline", text: t("ترتيل"), about: t("تتبّع الكلمة وجذرها") },
   { route: "/tafsiri", icon: "mdi-account-outline", text: t("تدبري"), about: t("ملاحظاتك الخاصة") },
+  { route: "/sessions", icon: "mdi-bookmark-multiple-outline", text: t("الجلسات"), about: t("احفظ دراستك وعد إليها") },
   { route: "/word-value", icon: "mdi-numeric", text: t("قيمة الكلمات"), about: t("القيمة العددية") },
   { route: "/sura-analysis", icon: "mdi-chart-box-outline", text: t("تحليل السورة"), about: t("أرقام السورة") },
   { route: "/quran-sound", icon: "mdi-music-note", text: t("صوت القرآن"), about: t("القيم كأصوات") },

@@ -55,6 +55,11 @@ const routes = [
     component: () => import("@/pages/Ask.vue"),
   },
   {
+    path: "/sessions",
+    name: "sessions",
+    component: () => import("@/pages/Sessions.vue"),
+  },
+  {
     path: "/tafsiri",
     name: "tafsiri",
     component: () => import("@/pages/Tafsiri"),

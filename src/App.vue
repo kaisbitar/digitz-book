@@ -9,12 +9,14 @@ import { useStore } from "@/stores/appStore"
 import { useDataStore } from "@/stores/dataStore"
 import { useAuthStore } from "@/stores/authStore"
 import { useDisplay, useTheme } from "vuetify"
+import { useSessionRecorder } from "@/sessions/useSessionRecorder"
 const display = useDisplay()
 const theme = useTheme()
 
 const store = useStore()
 const authStore = useAuthStore()
 const dataStore = useDataStore()
+useSessionRecorder()
 
 // The saved theme applies from the first paint, on every page. The theme menu
 // only changes the setting.
