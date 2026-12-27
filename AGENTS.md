@@ -129,7 +129,9 @@ as the hidden basis of its own answer.
   Sources and where the two differ: `docs/proposals/letter-movement.md`.
 - Circles with arrows, and a long line with a running dot but no words, told Husam nothing. A
   drawing always has its words under it.
-- Names and particles have no place in a root: they show their letters and the breath, no line.
+- A word without a root (كهيعص، موسى، من) is read by the places in the word itself. A letter that
+  stands alone (ص) shows its three places. الله has no drawing and no sentence, only its
+  letters, until the owners decide on it.
 - After a change run `npm run check:letters`.
 
 ## Calm screens

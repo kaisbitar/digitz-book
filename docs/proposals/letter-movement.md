@@ -50,7 +50,8 @@ Close to each other: ح, ر, ك, ع, ل, ي, and و, ن, ا from remarks in the 
 
 - [ ] Who reviews the drawings, the clauses of the sentence and the notes on the breath?
 - [ ] ب ت م ف د: البطيخي, as now, or النيلي?
-- [ ] الله, other names and particles have no line, only the letters with their general meaning. Should الله have one, and in whose words?
+- [ ] الله has no drawing and no sentence, only its letters. Should it have one, and in whose words?
+- [ ] Names, particles and separate letters (كهيعص) are read by the places in the word, since they have no root. Is that right?
 - [ ] A doubled letter (ردد) has a row for each place. النيلي sees two and a stop (p. 198).
 
 ## Check

@@ -1,7 +1,7 @@
 <!-- What a letter does in its place, or the letters of a root together, as one line from right to
      left. The words under it say the same, so it is hidden from a screen reader. -->
 <template>
-  <svg v-if="drawing" class="drawing" :viewBox="`0 0 ${drawing.width} ${drawing.height + (names.length ? 30 : 0)}`" :style="{ maxWidth: `${drawing.width}px` }" aria-hidden="true">
+  <svg v-if="drawing" class="drawing" :viewBox="`0 0 ${drawing.width} ${drawing.height + (names.length ? size + 6 : 0)}`" :style="{ maxWidth: `${drawing.width}px` }" aria-hidden="true">
     <g>
       <template v-for="(mark, i) in drawing.marks" :key="i">
         <circle v-if="mark.r" :cx="mark.cx" :cy="mark.cy" :r="mark.r" v-bind="mark.look" />
@@ -10,7 +10,7 @@
     </g>
     <circle v-for="([x, y], i) in drawing.starts" :key="i" :cx="x" :cy="y" r="2.5" />
     <circle :cx="drawing.end.x" :cy="drawing.end.y" :r="drawing.end.r" :fill-opacity="drawing.end.faint" />
-    <text v-for="(name, i) in names" :key="i" :x="drawing.middles[i]" :y="drawing.height + 18">{{ name }}</text>
+    <text v-for="(name, i) in names" :key="i" :x="drawing.middles[i]" :y="drawing.height + size * 0.75" :font-size="size">{{ name }}</text>
   </svg>
 </template>
 
@@ -27,6 +27,8 @@ const props = defineProps({
 })
 const drawing = computed(() => (props.steps ? rootDrawing(props.steps) : drawingOf(props.letter, props.place)))
 const names = computed(() => (props.steps || []).map(({ letter }) => letter))
+// Many letters are drawn smaller: their names stay readable.
+const size = computed(() => Math.round(24 * Math.max(1, names.value.length / 3.5)))
 </script>
 
 <style scoped>
@@ -43,7 +45,6 @@ const names = computed(() => (props.steps || []).map(({ letter }) => letter))
   stroke-linejoin: round;
 }
 .drawing text {
-  font-size: 24px;
   text-anchor: middle;
   fill: rgb(var(--v-theme-on-surface));
 }

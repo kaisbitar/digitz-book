@@ -67,8 +67,15 @@ for (const root of names) {
   expect(whole && inside(whole) && whole.starts.slice(1).every(([, y]) => y === whole.height / 2), `${root}: the letters are not joined`)
   expect(list.length >= 2 && list[0].place === 0 && list.at(-1).place === 2 && list.every(({ key, place, text }) => text && drawingOf(key, place)), `${root}: cannot be shown`)
 }
+// Words without a root are drawn by the place in the word; a letter alone in all three places.
+const others = roots.filter(({ kind }) => kind).map(({ root }) => root)
+for (const word of others) {
+  const list = lettersByPlace(word)
+  expect(list.length >= 2 && list.every(({ key, place, text }) => text && clauseOf(key, place) && drawingOf(key, place)), `${word}: cannot be shown`)
+}
+expect(lettersByPlace("ص").map(({ place }) => place).join() === "0,1,2", "ص: not in its three places")
 if (problems.length) {
   console.error(problems.slice(0, 30).join("\n"))
   process.exit(1)
 }
-console.log(`${letters.length} letters drawn in three places, with their breath; ${names.length} roots drawn and said as a whole.`)
+console.log(`${letters.length} letters drawn in three places, with their breath; ${names.length} roots and ${others.length} other words drawn and said as a whole.`)

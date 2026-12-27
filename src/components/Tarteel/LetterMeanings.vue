@@ -2,7 +2,7 @@
      Then one by one: what each does in this place, drawn and said, and how the breath forms it. -->
 <template>
   <div v-if="letters.length" class="letter-meanings">
-    <section v-if="isRoot" class="whole" dir="rtl" lang="ar">
+    <section v-if="isTogether" class="whole" dir="rtl" lang="ar">
       <h4>{{ title }}</h4>
       <!-- A long root (إستبرق) scrolls, rather than being drawn too small to see. -->
       <div
@@ -15,23 +15,23 @@
         :aria-label="isLong ? title : undefined"
         @scroll="look"
       >
-        <LetterDrawing :steps="letters" :style="{ minWidth: isLong ? `${letters.length * 72}px` : undefined }" />
+        <LetterDrawing :steps="letters" :style="{ minWidth: isLong ? `${letters.length * 56}px` : undefined }" />
       </div>
       <p class="sentence">{{ sentence }}</p>
     </section>
-    <h4 v-if="isRoot" class="mt-4" dir="rtl" lang="ar">كل حرف في موضعه</h4>
+    <h4 v-if="isTogether" class="mt-4" dir="rtl" lang="ar">كل حرف في موضعه</h4>
     <ol class="letters" dir="rtl" lang="ar">
       <li v-for="(item, i) in letters" :key="i">
         <div class="letter">
           <span class="sign">{{ item.letter }}</span>
           <span>{{ item.name }}</span>
-          <span v-if="isRoot">{{ PLACES[item.place] }}</span>
+          <span v-if="hasPlaces">{{ places[item.place] }}</span>
         </div>
         <div class="here">
-          <LetterDrawing v-if="isRoot" :letter="item.key" :place="item.place" />
-          <p class="said">{{ isRoot ? item.text : item.meaning }}</p>
+          <LetterDrawing v-if="hasPlaces" :letter="item.key" :place="item.place" />
+          <p class="said">{{ hasPlaces ? item.text : item.meaning }}</p>
           <!-- Said once is enough for a letter that comes twice. -->
-          <p v-if="isRoot && !item.isAgain" class="small">معنى الحرف عامّةً: {{ item.short }}</p>
+          <p v-if="hasPlaces && !item.isAgain" class="small">معنى الحرف عامّةً: {{ item.short }}</p>
         </div>
         <p v-if="!item.isAgain" class="breath small">
           <strong>المخرج:</strong> {{ LETTER_SOUNDS[item.key].where }}<br />
@@ -40,7 +40,7 @@
       </li>
     </ol>
     <p class="text-caption text-medium-emphasis mt-3 mb-0" :dir="isEnglish ? 'ltr' : 'rtl'">
-      <template v-if="isRoot">{{ t("الخط المرسوم يصوّر الوصف المكتوب تحته، ويُقرأ من اليمين إلى اليسار.") }}</template>
+      <template v-if="hasPlaces">{{ t("الخط المرسوم يصوّر الوصف المكتوب تحته، ويُقرأ من اليمين إلى اليسار.") }}</template>
       {{ t("مسودة لم تُراجع: قراءة في معاني الحروف، وليست حكمًا معجميًا.") }}
       <router-link to="/letters">{{ t("كل الحروف في مواضعها") }}</router-link>
     </p>
@@ -53,17 +53,22 @@ import { isEnglish, t } from "@/i18n"
 import { lettersByPlace } from "@/assets/letterMeanings"
 import { clauseOf } from "@/assets/letterClauses"
 import { LETTER_SOUNDS } from "@/assets/letterSounds"
+import { rootOf } from "@/utils/roots"
 import LetterDrawing from "@/components/Tarteel/LetterDrawing.vue"
 
 const props = defineProps({
-  // A root, or a word that has none: then the letters have no place in a root.
+  // A root, or a word that has none (كهيعص، موسى، من): then its letters have their place in the word.
   root: { type: String, default: "" },
   isRoot: { type: Boolean, default: true },
 })
-const PLACES = ["أول الجذر", "وسطه", "آخره"]
+const places = computed(() => (props.isRoot ? ["أول الجذر", "وسطه", "آخره"] : ["أول الكلمة", "وسطها", "آخرها"]))
 const letters = computed(() => lettersByPlace(props.root))
+// The owners have not decided on a reading of الله: only the letters stand there.
+const hasPlaces = computed(() => props.isRoot || rootOf(props.root) !== "الله")
+// ص، ق، ن stand alone: then the three places of the one letter.
+const isTogether = computed(() => hasPlaces.value && !letters.value[0]?.isAlone)
 const sentence = computed(() => `${letters.value.map(({ key, place }) => clauseOf(key, place)).join("، ")}.`)
-const title = computed(() => `حروف الجذر «${props.root}» معًا`)
+const title = computed(() => (props.isRoot ? `حروف الجذر «${props.root}» معًا` : `حروف «${props.root}» معًا`))
 
 // A shade at the edge says that a long root goes on.
 const isLong = computed(() => letters.value.length > 3)
