@@ -1,4 +1,5 @@
-// Every letter has its clause for every place, and every root of the Quran makes a sentence.
+// Every letter has its words, its drawing for every place and its breath, and every root of the
+// Quran can be shown.
 // Run: npm run check:letters. Reads the roots of the API repository beside this one.
 import { build } from "esbuild"
 import { mkdtempSync, readFileSync, rmSync } from "node:fs"
@@ -12,7 +13,11 @@ const folder = mkdtempSync(path.join(tmpdir(), "rusul-letters-"))
 const outfile = path.join(folder, "letters.mjs")
 await build({
   stdin: {
-    contents: `export * from "@/assets/letterClauses"; export { letters, lettersByPlace } from "@/assets/letterMeanings"`,
+    contents: `
+      export { drawingOf, DRAWN_LETTERS } from "@/utils/letterDrawing"
+      export { letters, lettersByPlace } from "@/assets/letterMeanings"
+      export { LETTER_POSITIONS } from "@/assets/letterPositions"
+      export { LETTER_SOUNDS } from "@/assets/letterSounds"`,
     resolveDir: app,
   },
   alias: { "@": path.join(app, "src") },
@@ -21,26 +26,44 @@ await build({
   outfile,
   logLevel: "error",
 })
-const { LETTER_CLAUSES, clauseOf, letters, lettersByPlace } = await import(pathToFileURL(outfile))
+const { DRAWN_LETTERS, LETTER_POSITIONS, LETTER_SOUNDS, drawingOf, letters, lettersByPlace } = await import(pathToFileURL(outfile))
 rmSync(folder, { recursive: true })
 
 const problems = []
 const expect = (isRight, problem) => isRight || problems.push(problem)
-expect(Object.keys(LETTER_CLAUSES).length === letters.length, "a clause without a letter, or a letter without one")
-for (const { letter } of letters) {
-  const clauses = LETTER_CLAUSES[letter[0]] || []
-  expect(clauses.length === 3 && clauses.every((clause) => clause.trim() === clause && clause && !/[.،]$/.test(clause)), `${letter}: three clauses, without a stop at the end`)
-  expect(new Set(clauses).size === 3, `${letter}: two places say the same`)
+const same = (one, other) => [...one].sort().join() === [...other].sort().join()
+const keys = letters.map(({ letter }) => letter[0])
+for (const [name, list] of Object.entries({ drawing: DRAWN_LETTERS, words: Object.keys(LETTER_POSITIONS), breath: Object.keys(LETTER_SOUNDS) }))
+  expect(same(keys, list), `${name}: a letter too many or too few`)
+
+// The numbers of a drawing: all of them inside its box.
+const inside = ({ box, marks, end }) => {
+  const [, , width, height] = box.split(" ").map(Number)
+  const points = marks.flatMap((mark) => (mark.d ? mark.d.slice(1).split("L").map((point) => point.split(",").map(Number)) : [[mark.cx - mark.r, mark.cy - mark.r], [mark.cx + mark.r, mark.cy + mark.r]]))
+  return [...points, [end.x, end.y]].every(([x, y]) => x >= 0 && x <= width && y >= 0 && y <= height)
 }
+for (const place of [0, 1, 2]) {
+  const seen = new Map()
+  for (const key of keys) {
+    expect(LETTER_POSITIONS[key]?.[place]?.trim(), `${key}: no words for place ${place + 1}`)
+    const drawing = drawingOf(key, place)
+    expect(drawing && inside(drawing), `${key}: leaves its room in place ${place + 1}`)
+    const look = JSON.stringify(drawing)
+    expect(!seen.has(look), `${key} looks like ${seen.get(look)}`)
+    seen.set(look, key)
+  }
+}
+// Where our words change most with the place, the drawing does too.
+for (const key of "دحكلمنشسطعغزبذ") expect(JSON.stringify(drawingOf(key, 0)) !== JSON.stringify(drawingOf(key, 2)), `${key}: the same first and last`)
+for (const { letter } of letters) expect(LETTER_SOUNDS[letter[0]]?.where && LETTER_SOUNDS[letter[0]].air, `${letter}: no breath`)
+
 const names = roots.filter(({ kind }) => !kind).map(({ root }) => root)
 for (const root of names) {
-  const sentence = lettersByPlace(root).map(({ key, place }) => clauseOf(key, place))
-  expect(sentence.length >= 2 && sentence[0].startsWith("حركةٌ ") && sentence.at(-1).startsWith("و"), `${root}: no sentence`)
-  // ف in the middle and at its end is «تنفصل» twice only if the root has it twice.
-  expect(new Set(sentence).size === sentence.length || root.length > 3, `${root}: says the same twice`)
+  const list = lettersByPlace(root)
+  expect(list.length >= 2 && list[0].place === 0 && list.at(-1).place === 2 && list.every(({ key, place, text }) => text && drawingOf(key, place)), `${root}: cannot be shown`)
 }
 if (problems.length) {
   console.error(problems.slice(0, 30).join("\n"))
   process.exit(1)
 }
-console.log(`${letters.length} letters in three places; ${names.length} roots make a sentence.`)
+console.log(`${letters.length} letters drawn in three places, with their breath; ${names.length} roots can be shown.`)

@@ -14,6 +14,7 @@ const PAGES = {
   "sura-analysis": "تحليل السورة",
   "quran-sound": "صوت القرآن",
   "duality-test": "الثنائية",
+  letters: "حركة الحروف",
   Login: "تسجيل الدخول",
 }
 

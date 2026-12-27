@@ -456,7 +456,6 @@ export default {
   "أول موضع": "First place",
   "قيمة الكلمة": "Word value",
   "قيمة الجذر": "Root value",
-  "قراءة في معاني الحروف، وليست حكمًا معجميًا.": "A reading of letter meanings, not a dictionary ruling.",
   "من الجذر": "from the root",
   "في القرآن": "In the Quran",
   "تفاصيل أكثر": "More details",
@@ -750,4 +749,10 @@ export default {
   "جذور تعود فيها": "Roots that return in it",
   "كيف يجري فيها": "How it runs through it",
   "سياقات السورة: السياق العام والتوزيع والأنبياء والنداء": "Contexts of the sura: general context, distribution, prophets and calls",
+  "حركة الحروف": "The movement of the letters",
+  "الخط يصوّر النص الذي تحته، ويُقرأ من اليمين إلى اليسار.": "The line draws what the words under it say. It is read from right to left.",
+  "النقطة حيث تنتهي الحركة.": "The dot is where the movement ends.",
+  "مسودة لم تُراجع: قراءة في معاني الحروف، وليست حكمًا معجميًا.": "A draft, not reviewed: a reading of letter meanings, not a dictionary ruling.",
+  "مستلهمة من عالم سبيط النيلي وغيث البطيخي، والرسم رسمنا.": "Inspired by Alim Subayt al-Nili and Ghaith al-Battikhi. The drawings are ours.",
+  "كل الحروف في مواضعها": "All letters in their places",
 }

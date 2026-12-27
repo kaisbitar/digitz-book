@@ -110,22 +110,25 @@ as the hidden basis of its own answer.
      first place. A word that stands once says so. Shares and values only
      when the numbers are switched on (see "Calm screens").
   3. The forms of the root, the most frequent first.
-  4. Folded: the letters of the root as a sentence. See "Letters as a movement".
+  4. Folded: the letters of the root, each drawn in its place. See "Letters as a movement".
   The sura text finds the word under the pointer (`src/utils/wordAtPoint.js`)
   instead of wrapping each word in an element, so its layout never changes.
 
 ## Letters as a movement
 
-- `LetterMeanings.vue` reads the letters of a root downwards as **one sentence**: each letter
-  adds its part, by its place. سبح: «حركةٌ يتحدّد مسارها من سكون، ثم تتّصل بما بعدها، وتبلغ
-  أوجها». The clauses are in `src/assets/letterClauses.js`, an AI's draft from our own
-  meanings, to be reviewed. Beside each letter, small, its general meaning.
-- That each letter works on what the one before it left is the rule of عالم سبيط النيلي
-  (اللغة الموحدة) and of غيث البطيخي, whose letter meanings ours are close to.
-- Two drawings were tried in December 2026, circles with arrows and a dot on a line. Husam found
-  that they told the reader nothing. No signs, no places in the mouth: words.
-- Names and particles have no sentence, only their letters. الله neither, until the owners
-  decide on it.
+- Each letter of a root has a row (`LetterMeanings.vue`): one line that draws what the letter does
+  in its place, under it the same in words, its general meaning small, and **how the breath
+  forms it**. `/letters` shows all letters in their three places.
+- The words lead: `src/assets/letterPositions.js`. The line only draws them
+  (`src/utils/letterDrawing.js`). Change a text, and look at its drawing too.
+- `src/assets/letterSounds.js`: where in the mouth, and what the air does there.
+- Lines and breath are an AI's draft, to be reviewed. That a letter is a movement is the idea of
+  عالم سبيط النيلي (اللغة الموحدة); our letter meanings are close to those of غيث البطيخي.
+  Sources and where the two differ: `docs/proposals/letter-movement.md`.
+- One letter, one drawing. A single long line for the whole root with a running dot, and circles
+  with arrows, told Husam nothing. The letters as one sentence (until 27 December) gave way to
+  these drawings at his wish.
+- Names and particles have no place in a root: they show their letters and the breath, no line.
 - After a change run `npm run check:letters`.
 
 ## Calm screens
