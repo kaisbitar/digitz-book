@@ -45,10 +45,6 @@
           <v-alert v-if="isConnected === false" type="info" variant="tonal" density="compact" class="mb-3">
             {{ t("لم يُربط هذا النموذج بالمستودع بعد، فلا يمكن الإرسال الآن.") }}
           </v-alert>
-          <v-btn-toggle v-model="kind" :disabled="isSending" mandatory density="comfortable" variant="outlined" color="primary" divided class="mb-3" role="group" :aria-label="t('النوع')">
-            <v-btn value="fault" :aria-pressed="kind === 'fault'" prepend-icon="mdi-bug-outline">{{ t("خطأ") }}</v-btn>
-            <v-btn value="wish" :aria-pressed="kind === 'wish'" prepend-icon="mdi-lightbulb-outline">{{ t("اقتراح") }}</v-btn>
-          </v-btn-toggle>
           <v-textarea
             v-model="text"
             :label="prompt"
@@ -178,17 +174,17 @@ const readDraft = () => {
   }
 }
 const draft = readDraft()
-const kind = ref(draft?.kind || "fault")
 const text = ref(draft?.text || "")
-watch([kind, text], () => {
+watch(text, () => {
   try {
-    if (text.value.trim() && auth.email) sessionStorage.setItem(DRAFT, JSON.stringify({ email: auth.email, kind: kind.value, text: text.value }))
+    if (text.value.trim() && auth.email) sessionStorage.setItem(DRAFT, JSON.stringify({ email: auth.email, text: text.value }))
     else if (auth.email) sessionStorage.removeItem(DRAFT)
   } catch {
     // Then it only does not outlive the reload.
   }
 })
-const prompt = computed(() => (kind.value === "fault" ? t("ماذا حدث، وماذا توقّعت؟") : t("ماذا تتمنى أن ترى؟")))
+// One question for a fault and a wish: the reader need not tell them apart.
+const prompt = t("ما الذي لا يعمل، أو ما الذي تتمناه؟")
 const isWithPlace = ref(true)
 const isSending = ref(false)
 const error = ref("")
@@ -285,16 +281,13 @@ watch(
     writer = email
     // After a reload without a login: what this person had written before.
     const kept = !text.value && readDraft()
-    if (kept) {
-      kind.value = kept.kind
-      text.value = kept.text
-    }
+    if (kept) text.value = kept.text
   },
 )
 // The same report sent twice, because an answer got lost, stays one: a mark for as long as
 // nothing in it changes.
 let mark = ""
-watch([text, kind, isWithPlace, picture], () => (mark = ""))
+watch([text, isWithPlace, picture], () => (mark = ""))
 onUnmounted(() => setPicture(null))
 
 // The page, and never what somebody asked the assistant: it can stand in the address.
@@ -338,7 +331,6 @@ const submit = async () => {
     mark ||= crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("")
     sent.value = await sendReport({
       mark,
-      kind: kind.value,
       text: text.value.trim(),
       about: isWithPlace.value ? about.value : [],
       image: picture.value?.name,

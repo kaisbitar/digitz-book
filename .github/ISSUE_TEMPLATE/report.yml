@@ -1,0 +1,16 @@
+name: "تزكية / Report or wish"
+description: "Something does not work, or you wish for something. Arabic or English."
+labels: ["user report"]
+body:
+  - type: textarea
+    id: text
+    attributes:
+      label: "ما الذي لا يعمل، أو ما الذي تتمناه؟ / What does not work, or what do you wish for?"
+      description: "This page is public. Please write nothing private."
+    validations:
+      required: true
+  - type: input
+    id: place
+    attributes:
+      label: "أين؟ / Where?"
+      description: "The page in the app, and your phone or browser, if you know."
