@@ -17,12 +17,12 @@ const read = async (request) => {
 export const fetchReportStatus = () => read(fetch(url()))
 
 // Gives { number, url }. Throws an Error whose message is an error code.
-export const sendReport = ({ kind, text, about, image, mark, token }) =>
+export const sendReport = ({ text, about, image, mark, token }) =>
   read(
     fetch(url(), {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ kind, text, about, image, mark }),
+      body: JSON.stringify({ text, about, image, mark }),
     }),
   )
 
