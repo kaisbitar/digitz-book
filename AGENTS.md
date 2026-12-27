@@ -343,6 +343,11 @@ login, and only the accounts made on the server can log in. There is no sign-up.
   switch reloads the page. Quran text, dictionaries, letter meanings, sura
   names and passage titles stay in Arabic.
 
+## Thanks (شكر وعرفان)
+
+`/thanks` thanks those we learned from: `src/assets/thanks.js`. Say under `inRusul` only what
+really stands in the app. Check a link at its source before adding it. The website has the same list.
+
 ## Copying and sharing
 
 - `useVerseShare.js` builds what goes along: the full text, the place, the link. The text of

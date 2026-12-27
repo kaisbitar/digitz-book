@@ -97,6 +97,7 @@
           </router-link>
         </div>
       </details>
+      <router-link to="/thanks" class="thanks">{{ t("شكر وعرفان") }}</router-link>
     </div>
     <v-btn v-if="smAndDown" class="align-self-end mt-6" size="small" rounded="pill" variant="outlined" color="secondary" prepend-icon="mdi-sprout-outline" @click="isTazkiyaOpen = true">
       {{ t("تزكية") }}
@@ -172,6 +173,13 @@ const numberTools = [
 </script>
 
 <style scoped>
+.thanks {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 8px;
+  font-size: 0.875rem;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+}
 .home {
   display: flex;
   flex-direction: column;
