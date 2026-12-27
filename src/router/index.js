@@ -67,6 +67,11 @@ const routes = [
     component: () => import("@/pages/Sessions.vue"),
   },
   {
+    path: "/letters",
+    name: "letters",
+    component: () => import("@/pages/Letters.vue"),
+  },
+  {
     path: "/thanks",
     name: "thanks",
     component: () => import("@/pages/Thanks.vue"),

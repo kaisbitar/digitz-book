@@ -76,7 +76,7 @@
           <v-icon icon="mdi-abjad-arabic" size="16" />
           {{ root && !kind ? t('حروف الجذر حسب موقعها') : t('حروف الكلمة حسب موقعها') }}
         </summary>
-        <!-- Only once it is unfolded: the sentence is built up then. -->
+        <!-- Only once it is unfolded. -->
         <LetterMeanings v-if="showsLetters" class="mt-2" :root="(!kind && root) || plain" :is-root="!!root && !kind" />
       </details>
     </div>

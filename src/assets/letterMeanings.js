@@ -212,17 +212,13 @@ const charsOf = (text) =>
 // The root أمن opens with a hamza, which our letters keep apart from the alef.
 const rootKeys = (root) => charsOf(String(root || "").replace(/[أإؤئ]/g, "ء"))
 const placeOf = (i, keys) => (i === 0 ? 0 : i === keys.length - 1 ? 2 : 1)
+const stepOf = (key, place) => ({ ...letterByChar[key], key, place, text: LETTER_POSITIONS[key][place] })
 
-// Every letter for itself, also one that repeats: ربب takes three steps.
-export const letterSteps = (root) =>
-  rootKeys(root).map((key, i, keys) => ({
-    ...letterByChar[key],
-    key,
-    place: placeOf(i, keys),
-    text: LETTER_POSITIONS[key][placeOf(i, keys)],
-  }))
-
-// The letters of a root in order, each read by its place: first, middle or last. A letter
-// that comes again next to itself (ربب) has a row for each place, and says so.
-export const lettersByPlace = (root) =>
-  letterSteps(root).map((step, i, steps) => ({ ...step, from: i + 1, isAgain: steps[i - 1]?.key === step.key }))
+// The letters of a root or a word in order, each read by its place: first, middle or last. A
+// letter that comes again next to itself (ربب) has a row for each place, and says so. A letter
+// that is all there is (ص، ق، ن) has no place of its own: it comes with all three.
+export const lettersByPlace = (root) => {
+  const keys = rootKeys(root)
+  if (keys.length === 1) return [0, 1, 2].map((place) => ({ ...stepOf(keys[0], place), isAgain: place > 0, isAlone: true }))
+  return keys.map((key, i) => ({ ...stepOf(key, placeOf(i, keys)), isAgain: keys[i - 1] === key }))
+}

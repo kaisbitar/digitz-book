@@ -25,7 +25,7 @@ Every feature was tested again with ten very different words (رحمة، الص�
 ## Also new on 26 December, by day
 
 - **السياق العام.** Every sura has its general context: the one line that ties it together, seen in its first and last verses. الكهف: العمل الصالح. *An AI wrote all 114 from the text alone; no person has reviewed them.* The way of reading comes from غيث البطيخي, the readings are ours.
-- **Letters as a sentence.** سبح: «حركةٌ يتحدّد مسارها من سكون، ثم تتّصل بما بعدها، وتبلغ أوجها». *Also an AI's draft.*
+- **Letters as drawings.** The letters of a root stand first together, as one joined line with one sentence, then one by one with how the breath forms them. All letters: `/letters`. *Also an AI's draft.*
 - **The assistant beside the text.** A verse in an answer opens in the middle, and everything else stays. Earlier conversations are kept and can be opened again. The example questions are gone.
 - **Copy and share.** Several verses can be chosen and copied. Sharing leads to WhatsApp, Facebook and X. The text of a verse is never cut.
 - **تزكية.** A small button for a fault or a wish. With a login, it becomes an issue in this repository, on request with a picture of the screen or dictated. **It is off until it is connected**, see below.
@@ -89,7 +89,7 @@ Every feature was tested again with ten very different words (رحمة، الص�
 **New features**
 - [ ] Bawabat: endings only, or also pairs inside a verse? One gate or two for عليم حكيم and حكيم عليم? Who checks the list of about 348 verses, and who reviews the study of the gates?
 - [ ] Two-letter roots: always drop the third letter?
-- [ ] Who reviews السياق العام of the 114 suras, and the sentences of the letters? Some suras have a second line that is nearly as strong, for example 17, 43, 59 and 89.
+- [ ] Who reviews السياق العام of the 114 suras, and the drawings of the letters with their notes on the breath? Some suras have a second line that is nearly as strong, for example 17, 43, 59 and 89.
 - [ ] Root list: do you agree with الناس under نوس and الملائكة under ألك?
 
 **Assistant and accounts**
@@ -102,5 +102,5 @@ Every feature was tested again with ten very different words (رحمة، الص�
 - [ ] Imprint and privacy page.
 - [ ] Host the font ourselves instead of loading it from Google.
 - [ ] Dictionaries: ask the website for permission, and check the licence of the Ibn Faris text.
-- [ ] People review the AI-written drafts: context titles, letter meanings, root meanings, the gate list and its study, the general contexts of the suras, the sentences of the letters, the assistant's instructions.
+- [ ] People review the AI-written drafts: context titles, letter meanings, root meanings, the gate list and its study, the general contexts of the suras, the drawings of the letters and the notes on the breath, the assistant's instructions.
 - [ ] Test together on a real iPhone and a real Android phone.

@@ -195,7 +195,7 @@
         <div v-show="tool === 'meaning'" class="tool-body" dir="rtl" lang="ar">
           <WordMeaning :word="meantWord" :root="root" is-part-of-phrase :is-typing="!!tarteelStore.draftId" />
         </div>
-        <div v-show="tool === 'letters'" class="tool-body pa-3" dir="rtl" lang="ar">
+        <div v-show="tool === 'letters'" ref="lettersBody" class="tool-body pa-3" dir="rtl" lang="ar">
           <LetterMeanings :root="isMeantRoot ? meantRoot : meantWord" :is-root="isMeantRoot" />
         </div>
         <div v-show="tool === 'assistant'" class="tool-body">
@@ -345,6 +345,9 @@ const phraseAt = ref(firstWithRoot())
 const meantWord = computed(() => phraseWords.value[phraseAt.value] || phraseWords.value[0] || "")
 const meantRoot = computed(() => (phraseWords.value.length === 1 && props.root) || rootOf(meantWord.value) || "")
 const isMeantRoot = computed(() => !!meantRoot.value && !kindOf(meantRoot.value))
+// Another word starts from the top: there its letters stand together.
+const lettersBody = ref(null)
+watch([meantWord, meantRoot], () => lettersBody.value?.scrollTo(0, 0), { flush: "post" })
 
 watch(
   () => props.items.word,
