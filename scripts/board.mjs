@@ -2,19 +2,29 @@
 // Run: npm run board · npm run board -- show 90 · npm run board -- move 90 "In progress"
 import { execFileSync } from "node:child_process"
 
-const BOARD = { owner: "OWNER", number: 0 }
+// It belongs to the owner of the repositories: only so it stands in their Projects tab and takes
+// new reports by itself.
+const OWNER = "kaisbitar"
+const BOARD = "Rusul: reports and wishes"
 const REPOS = ["kaisbitar/digitz-book", "kaisbitar/digitz-book-express"]
 const COLUMNS = ["New", "In progress", "To check", "Done"]
 
 const gh = (...args) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 50e6, stdio: ["ignore", "pipe", "pipe"] })
 const json = (...args) => JSON.parse(gh(...args))
-const at = [String(BOARD.number), "--owner", BOARD.owner, "--format", "json"]
+// The board by its name; its number is asked once.
+let place
+const at = () => {
+  if (place) return place
+  const board = json("project", "list", "--owner", OWNER, "--limit", "100", "--format", "json").projects.find(({ title }) => title === BOARD)
+  if (!board) throw new Error(`There is no board "${BOARD}" of ${OWNER} that you can see. See "Setting it up" in docs/ISSUE-LOOP.md. Until then: gh issue list --repo ${REPOS[0]} --label "user report"`)
+  return (place = [String(board.number), "--owner", OWNER, "--format", "json"])
+}
 const short = (repo, number) => `${repo.split("/")[1]}#${number}`
 
 const readBoard = () => {
-  const { id } = json("project", "view", ...at)
-  const status = json("project", "field-list", ...at, "--limit", "50").fields.find(({ name }) => name === "Status")
-  const items = json("project", "item-list", ...at, "--limit", "1000").items.filter(({ content }) => content?.type === "Issue")
+  const { id } = json("project", "view", ...at())
+  const status = json("project", "field-list", ...at(), "--limit", "50").fields.find(({ name }) => name === "Status")
+  const items = json("project", "item-list", ...at(), "--limit", "1000").items.filter(({ content }) => content?.type === "Issue")
   return { id, status, items: new Map(items.map((item) => [short(item.content.repository, item.content.number), item])) }
 }
 const put = ({ id, status }, item, column) => {
@@ -36,7 +46,7 @@ const bringUpToDate = () => {
     // What was closed before there was a board stays off it.
     if (!item && issue.state === "CLOSED") continue
     if (!item) {
-      item = json("project", "item-add", ...at, "--url", issue.url)
+      item = json("project", "item-add", ...at(), "--url", issue.url)
       board.items.set(issue.key, item)
     }
     const isDone = item.status === "Done"

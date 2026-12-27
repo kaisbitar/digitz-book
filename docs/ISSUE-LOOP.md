@@ -22,6 +22,9 @@ npm run board -- show 90                     # one report, with its comments
 npm run board -- move 90 "In progress"       # moves it (an issue of the API: digitz-book-express#12)
 ```
 
+No board yet, or no right to it? The loop works without: `gh issue list --repo kaisbitar/digitz-book
+--label "user report"`, and say in the issue what you are working on.
+
 `npm run board` puts every open issue of both repositories on the board and every closed one under
 Done. So nothing has to be put there by hand.
 
@@ -45,3 +48,16 @@ Done. So nothing has to be put there by hand.
 
 A second report of the same thing: say so in a comment with its number, label it `duplicate`, and
 ask before you close it.
+
+## Setting it up (once)
+
+The board belongs to the owner of the repositories, Kais. Only then it stands in their **Projects**
+tab and takes new issues by itself.
+
+1. Kais: in `digitz-book`, tab **Projects**, **New project**, **Board**. Name it exactly
+   `Rusul: reports and wishes`. Import the open issues of `digitz-book`.
+2. Kais: in the project, **…**, **Settings**, **Manage access**: Husam as **Admin**. Visibility as the
+   two want it; the issues themselves are public in any case.
+3. The columns (field `Status`): New, In progress, To check, Done.
+4. **Workflows**, **Auto-add to project**: on for `digitz-book`, and a second one for
+   `digitz-book-express`.
