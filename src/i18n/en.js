@@ -755,4 +755,7 @@ export default {
   "مسودة لم تُراجع: قراءة في معاني الحروف، وليست حكمًا معجميًا.": "A draft, not reviewed: a reading of letter meanings, not a dictionary ruling.",
   "مستلهمة من عالم سبيط النيلي وغيث البطيخي، والرسم رسمنا.": "Inspired by Alim Subayt al-Nili and Ghaith al-Battikhi. The drawings are ours.",
   "كل الحروف في مواضعها": "All letters in their places",
+  "شكر وعرفان": "Thanks",
+  "تعلّمنا في رُسُل من هؤلاء الباحثين وألهمنا عملهم. شكرًا لهم.": "At Rusul we learned from these scholars, and their work inspired us. Thank you.",
+  "لم يراجع أحد منهم رُسُل، ولا نوافق كل واحد منهم في كل ما قاله. وما كان هنا من خطأ فهو منّا.": "None of them has reviewed Rusul, and we do not agree with each of them on everything. The mistakes here are ours.",
 }

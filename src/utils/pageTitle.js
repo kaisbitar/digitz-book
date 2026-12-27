@@ -15,6 +15,7 @@ const PAGES = {
   "quran-sound": "صوت القرآن",
   "duality-test": "الثنائية",
   letters: "حركة الحروف",
+  thanks: "شكر وعرفان",
   Login: "تسجيل الدخول",
 }
 
