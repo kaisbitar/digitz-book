@@ -52,7 +52,7 @@ const LETTERS = {
       run: (u) => [far * u, 0],
       parts: parts.map(([from, to, look]) => [from / far, to / far, look]),
       more: [{ ring: [0.29, 0, 0.26] }, { ring: [0.71, 0, 0.26] }],
-      ends: true,
+      ends: place === 2,
     }
   },
   // انقلاب على الذات: it turns back over itself.
@@ -80,7 +80,7 @@ const LETTERS = {
   // توجيه: where to is set beforehand.
   ذ: (place) => {
     const far = place === 2 ? 0.74 : 1
-    return { run: (u) => [far * u, 0], parts: [[0, 0.62 / far, { dash: true }], [0.62 / far, 1]], more: [{ ring: [0.74, 0, 0.5] }], ends: true }
+    return { run: (u) => [far * u, 0], parts: [[0, 0.62 / far, { dash: true }], [0.62 / far, 1]], more: [{ ring: [0.74, 0, 0.5] }], ends: place === 2 }
   },
   // تكرار: again, and again.
   ر: () => ({ run: (u) => [u, 0.7 * Math.abs(Math.sin(u * 3 * Math.PI))] }),
@@ -122,7 +122,7 @@ const LETTERS = {
   // انفصال إلى اختفاء: less, and less.
   ظ: (place) => {
     const rest = [0.45, 0.3, 0.05][place]
-    return { run: flat, parts: [[0, 0.3], [0.42, 0.58, { faint: 0.6 }], [0.7, 0.8, { faint: 0.4 }], [0.92, 1, { faint: 0.22 }]], faint: (u) => between(1, rest, smooth(u)), size: (u) => between(1, 0.75, u), ends: true }
+    return { run: flat, parts: [[0, 0.3], [0.42, 0.58, { faint: 0.6 }], [0.7, 0.8, { faint: 0.4 }], [0.92, 1, { faint: 0.22 }]], faint: (u) => between(1, rest, smooth(u)), size: (u) => between(1, 0.75, u), ends: place === 2 }
   },
   // ظهور كامل: high, for all to see.
   ع: (place) => ({ run: (u) => [u, hill(u, place)], parts: [[0, 1, { bold: 1 }]] }),
@@ -134,7 +134,7 @@ const LETTERS = {
       parts: place === 2 ? [[0, 0.3], [0.3, 1, covered]] : [[0, 0.24], [0.24, 0.76, covered], [0.76, 1]],
       more: [{ line: [[place === 2 ? 0.28 : 0.2, -0.2], [place === 2 ? 1 : 0.8, -0.2]], bold: 1 }],
       faint: (u) => 1 - 0.65 * hill(u, place),
-      ends: true,
+      ends: place === 2,
     }
   },
   // انفصال عما قبله: a clean cut.
@@ -162,7 +162,7 @@ const LETTERS = {
     const open = [0.5, 0.25, 0][place]
     const ring = Array.from({ length: 41 }, (_, i) => (open / 2 + ((1 - open) * i) / 40) * TURN)
     // Once it is closed the dot stays within: «يستقرّ المعنى في موضعه».
-    return { run: place === 2 ? (u) => [0.5 * u, 0] : flat, more: [{ around: [0.5, 0, 0.85], angles: ring, bold: 1 }], ends: true }
+    return { run: place === 2 ? (u) => [0.5 * u, 0] : flat, more: [{ around: [0.5, 0, 0.85], angles: ring, bold: 1 }], ends: place === 2 }
   },
   // احتواء: out of the bowl at first, wholly within it at the end.
   ن: (place) =>
@@ -181,15 +181,15 @@ const LETTERS = {
 
 export const DRAWN_LETTERS = Object.keys(LETTERS)
 
-const WIDTH = 186
 const HEIGHT = 72
 const EDGE = 12
-const STEP = 150
+const TAIL = 24 // where the line leads on
+const ALONE = 150 // the room of a letter by itself, and in its root
+const JOINED = 112
 const HIGH = 26
 const COUNT = 60
 
 const round = (number) => Math.round(number * 10) / 10
-const spot = (x, y) => [round(WIDTH - EDGE - x * STEP), round(HEIGHT / 2 - y * HIGH)]
 const styled = ({ dash, faint = 1, bold = 0, fill }) => ({
   "stroke-width": round(2 + 0.9 * bold),
   "stroke-dasharray": dash ? "3 5" : undefined,
@@ -198,17 +198,14 @@ const styled = ({ dash, faint = 1, bold = 0, fill }) => ({
 })
 const path = (points, look = {}) => ({ d: `M${points.join("L")}`, look: styled(look) })
 
-// What an <svg> needs: the marks, where the line begins and where it ends. Null for what is no
-// letter of ours.
-export const drawingOf = (key, place) => {
-  const letter = LETTERS[key]?.(place)
-  if (!letter) return null
+// The marks of one letter. `spot` turns a place in its room into one in the drawing.
+const marksOf = (letter, spot) => {
   const marks = (letter.parts || [[0, 1]]).map(([from, to, look]) =>
     path(Array.from({ length: COUNT + 1 }, (_, i) => spot(...letter.run(from + ((to - from) * i) / COUNT))), look),
   )
   for (const mark of letter.more || []) {
     // Beside the line all is thinner than the line.
-    const look = { bold: -0.7, ...mark }
+    const look = { bold: -0.3, ...mark }
     if (mark.line) marks.push(path(mark.line.map(([x, y]) => spot(x, y)), look))
     else {
       const [x, y, r] = mark.ring || mark.around
@@ -217,15 +214,35 @@ export const drawingOf = (key, place) => {
       else marks.push(path(mark.angles.map((angle) => [round(cx - r * HIGH * Math.cos(angle)), round(cy + r * HIGH * Math.sin(angle))]), look))
     }
   }
-  const until = letter.until ?? 1
-  const [x, y] = spot(...letter.run(until))
-  if (!letter.ends) {
+  return marks
+}
+
+// Letters one after the other on one line, from right to left. What an <svg> needs: the marks,
+// where each letter begins, the middle of its room, and where the movement ends. Null if one of
+// them is no letter of ours.
+const draw = (steps, room) => {
+  const letters = steps.map(({ key, place }) => LETTERS[key]?.(place))
+  if (!letters.length || letters.some((letter) => !letter)) return null
+  const width = EDGE + letters.length * room + TAIL
+  const spotOf = (i) => (x, y) => [round(width - EDGE - (i + x) * room), round(HEIGHT / 2 - y * HIGH)]
+  const marks = letters.flatMap((letter, i) => marksOf(letter, spotOf(i)))
+  const last = letters.at(-1)
+  const until = last.until ?? 1
+  const [x, y] = spotOf(letters.length - 1)(...last.run(until))
+  if (!last.ends) {
     marks.push(path([[x, y], [6, y]], { dash: true, faint: 0.55 }), path([[11, y - 5], [5, y], [11, y + 5]], { faint: 0.55 }))
   }
   return {
-    box: `0 0 ${WIDTH} ${HEIGHT}`,
+    width,
+    height: HEIGHT,
     marks,
-    start: spot(...letter.run(0)),
-    end: { x, y, r: round(5 * (letter.size?.(until) ?? 1)), faint: letter.faint?.(until) ?? 1 },
+    starts: letters.map((letter, i) => spotOf(i)(...letter.run(0))),
+    middles: letters.map((_, i) => spotOf(i)(0.5, 0)[0]),
+    end: { x, y, r: round(5 * (last.size?.(until) ?? 1)), faint: last.faint?.(until) ?? 1 },
   }
 }
+
+// One letter by itself, as in the table.
+export const drawingOf = (key, place) => draw([{ key, place }], ALONE)
+// The letters of a root together: the same drawings, joined. `steps`: [{ key, place }]
+export const rootDrawing = (steps) => draw(steps, JOINED)

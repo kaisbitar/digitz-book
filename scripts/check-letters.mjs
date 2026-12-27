@@ -14,7 +14,8 @@ const outfile = path.join(folder, "letters.mjs")
 await build({
   stdin: {
     contents: `
-      export { drawingOf, DRAWN_LETTERS } from "@/utils/letterDrawing"
+      export { drawingOf, DRAWN_LETTERS, rootDrawing } from "@/utils/letterDrawing"
+      export { clauseOf, LETTER_CLAUSES } from "@/assets/letterClauses"
       export { letters, lettersByPlace } from "@/assets/letterMeanings"
       export { LETTER_POSITIONS } from "@/assets/letterPositions"
       export { LETTER_SOUNDS } from "@/assets/letterSounds"`,
@@ -26,19 +27,18 @@ await build({
   outfile,
   logLevel: "error",
 })
-const { DRAWN_LETTERS, LETTER_POSITIONS, LETTER_SOUNDS, drawingOf, letters, lettersByPlace } = await import(pathToFileURL(outfile))
+const { DRAWN_LETTERS, LETTER_CLAUSES, LETTER_POSITIONS, LETTER_SOUNDS, clauseOf, drawingOf, letters, lettersByPlace, rootDrawing } = await import(pathToFileURL(outfile))
 rmSync(folder, { recursive: true })
 
 const problems = []
 const expect = (isRight, problem) => isRight || problems.push(problem)
 const same = (one, other) => [...one].sort().join() === [...other].sort().join()
 const keys = letters.map(({ letter }) => letter[0])
-for (const [name, list] of Object.entries({ drawing: DRAWN_LETTERS, words: Object.keys(LETTER_POSITIONS), breath: Object.keys(LETTER_SOUNDS) }))
+for (const [name, list] of Object.entries({ drawing: DRAWN_LETTERS, words: Object.keys(LETTER_POSITIONS), clauses: Object.keys(LETTER_CLAUSES), breath: Object.keys(LETTER_SOUNDS) }))
   expect(same(keys, list), `${name}: a letter too many or too few`)
 
 // The numbers of a drawing: all of them inside its box.
-const inside = ({ box, marks, end }) => {
-  const [, , width, height] = box.split(" ").map(Number)
+const inside = ({ width, height, marks, end }) => {
   const points = marks.flatMap((mark) => (mark.d ? mark.d.slice(1).split("L").map((point) => point.split(",").map(Number)) : [[mark.cx - mark.r, mark.cy - mark.r], [mark.cx + mark.r, mark.cy + mark.r]]))
   return [...points, [end.x, end.y]].every(([x, y]) => x >= 0 && x <= width && y >= 0 && y <= height)
 }
@@ -60,10 +60,15 @@ for (const { letter } of letters) expect(LETTER_SOUNDS[letter[0]]?.where && LETT
 const names = roots.filter(({ kind }) => !kind).map(({ root }) => root)
 for (const root of names) {
   const list = lettersByPlace(root)
+  const sentence = list.map(({ key, place }) => clauseOf(key, place))
+  expect(sentence[0].startsWith("حركةٌ ") && sentence.at(-1).startsWith("و") && sentence.every((clause) => !/[.،]$/.test(clause)), `${root}: no sentence`)
+  // One line: each letter begins where the one before it ends.
+  const whole = rootDrawing(list)
+  expect(whole && inside(whole) && whole.starts.slice(1).every(([, y]) => y === whole.height / 2), `${root}: the letters are not joined`)
   expect(list.length >= 2 && list[0].place === 0 && list.at(-1).place === 2 && list.every(({ key, place, text }) => text && drawingOf(key, place)), `${root}: cannot be shown`)
 }
 if (problems.length) {
   console.error(problems.slice(0, 30).join("\n"))
   process.exit(1)
 }
-console.log(`${letters.length} letters drawn in three places, with their breath; ${names.length} roots can be shown.`)
+console.log(`${letters.length} letters drawn in three places, with their breath; ${names.length} roots drawn and said as a whole.`)

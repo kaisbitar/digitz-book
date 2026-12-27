@@ -116,18 +116,19 @@ as the hidden basis of its own answer.
 
 ## Letters as a movement
 
-- Each letter of a root has a row (`LetterMeanings.vue`): one line that draws what the letter does
-  in its place, under it the same in words, its general meaning small, and **how the breath
+- `LetterMeanings.vue` shows a root first as a whole: the drawings of its letters joined to one
+  line, and one sentence (`src/assets/letterClauses.js`). Below, a row for each letter: its
+  drawing in its place, the same in words, its general meaning small, and **how the breath
   forms it**. `/letters` shows all letters in their three places.
 - The words lead: `src/assets/letterPositions.js`. The line only draws them
-  (`src/utils/letterDrawing.js`). Change a text, and look at its drawing too.
+  (`src/utils/letterDrawing.js`). The clauses only shorten them.
+  Change a text, and change its clause and look at its drawing too.
 - `src/assets/letterSounds.js`: where in the mouth, and what the air does there.
 - Lines and breath are an AI's draft, to be reviewed. That a letter is a movement is the idea of
   عالم سبيط النيلي (اللغة الموحدة); our letter meanings are close to those of غيث البطيخي.
   Sources and where the two differ: `docs/proposals/letter-movement.md`.
-- One letter, one drawing. A single long line for the whole root with a running dot, and circles
-  with arrows, told Husam nothing. The letters as one sentence (until 27 December) gave way to
-  these drawings at his wish.
+- Circles with arrows, and a long line with a running dot but no words, told Husam nothing. A
+  drawing always has its words under it.
 - Names and particles have no place in a root: they show their letters and the breath, no line.
 - After a change run `npm run check:letters`.
 

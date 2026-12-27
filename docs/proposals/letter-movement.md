@@ -4,7 +4,9 @@
 
 ## What the reader sees
 
-Under **الحروف**, and in the card of a word, each letter of the root has a row:
+Under **الحروف**, and in the card of a word, first **all letters of the root together**: their drawings joined to one line, and one sentence, made of a clause for each letter and place (`src/assets/letterClauses.js`). The clauses say what the table says and nothing more.
+
+Below it each letter has a row:
 
 1. **A line**, from right to left, that does what our own text says of the letter in this place. The dot is where the movement ends. An arrow leads on, unless the text says that it comes to rest there.
 2. **The same in words**, and small, what the letter means in general.
@@ -20,7 +22,7 @@ Under **الحروف**, and in the card of a word, each letter of the root has a
 | غيث البطيخي, [talk on the meanings of the sounds](https://www.youtube.com/watch?v=5hTbIlLj6BQ), 22 October 2024, read in its automatic transcript | The meaning of each letter, and which of them change with their place. Our texts are nearly his. He names النيلي as his basis. |
 | The seventeen places of articulation, as in books of recitation | The notes on the breath. |
 
-The drawings are ours. النيلي draws circles and arrows; we tried that first, and it was too much to take in. One line for the whole root with a running dot was tried too, and told the reader nothing.
+The drawings are ours. النيلي draws circles and arrows; we tried that first, and it was too much to take in. A line for the whole root with a running dot and no words told the reader nothing; now the joined line has its sentence under it.
 
 ## Where the two differ
 
@@ -46,11 +48,11 @@ Close to each other: ح, ر, ك, ع, ل, ي, and و, ن, ا from remarks in the 
 
 ## To decide
 
-- [ ] Who reviews the line and the notes on sound?
+- [ ] Who reviews the drawings, the clauses of the sentence and the notes on the breath?
 - [ ] ب ت م ف د: البطيخي, as now, or النيلي?
 - [ ] الله, other names and particles have no line, only the letters with their general meaning. Should الله have one, and in whose words?
 - [ ] A doubled letter (ردد) has a row for each place. النيلي sees two and a stop (p. 198).
 
 ## Check
 
-`npm run check:letters`: every letter has its words, its breath and a drawing of its own for each place, and all 1,673 roots of the Quran can be shown.
+`npm run check:letters`: every letter has its words, its breath and a drawing of its own for each place, and all 1,673 roots of the Quran are drawn as one line and make a sentence.

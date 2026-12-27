@@ -3,7 +3,7 @@
   <div class="page-scroll">
     <v-container class="py-6" style="max-width: 1000px">
       <h1 class="text-h5 mb-2">{{ t("حركة الحروف") }}</h1>
-      <p class="mb-1">{{ t("الخط يصوّر النص الذي تحته، ويُقرأ من اليمين إلى اليسار.") }} {{ t("النقطة حيث تنتهي الحركة.") }}</p>
+      <p class="mb-1">{{ t("الخط المرسوم يصوّر الوصف المكتوب تحته، ويُقرأ من اليمين إلى اليسار.") }} {{ t("النقطة حيث تنتهي الحركة.") }}</p>
       <p class="text-body-2 text-medium-emphasis mb-6">
         {{ t("مسودة لم تُراجع: قراءة في معاني الحروف، وليست حكمًا معجميًا.") }}
         {{ t("مستلهمة من عالم سبيط النيلي وغيث البطيخي، والرسم رسمنا.") }}
@@ -38,7 +38,7 @@ import { LETTER_POSITIONS } from "@/assets/letterPositions"
 import { LETTER_SOUNDS } from "@/assets/letterSounds"
 import LetterDrawing from "@/components/Tarteel/LetterDrawing.vue"
 
-const HEAD = ["الحرف", "أول الجذر", "وسطه", "آخره", "النَّفَس والصوت"]
+const HEAD = ["الحرف", "أول الجذر", "وسطه", "آخره", "المخرج والنَّفَس"]
 </script>
 
 <style scoped>
@@ -97,7 +97,13 @@ const HEAD = ["الحرف", "أول الجذر", "وسطه", "آخره", "الن
   }
   .head span:first-child,
   .head span:last-child {
-    display: none;
+    /* Out of sight, and still the name of its column. */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .head {
     position: sticky;

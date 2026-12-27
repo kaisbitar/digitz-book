@@ -25,7 +25,7 @@ Every feature was tested again with ten very different words (رحمة، الص�
 ## Also new on 26 December, by day
 
 - **السياق العام.** Every sura has its general context: the one line that ties it together, seen in its first and last verses. الكهف: العمل الصالح. *An AI wrote all 114 from the text alone; no person has reviewed them.* The way of reading comes from غيث البطيخي, the readings are ours.
-- **Letters as drawings.** Each letter of a root is drawn as a line in its place, with the same in words and how the breath forms it. All letters: `/letters`. *Also an AI's draft.*
+- **Letters as drawings.** The letters of a root stand first together, as one joined line with one sentence, then one by one with how the breath forms them. All letters: `/letters`. *Also an AI's draft.*
 - **The assistant beside the text.** A verse in an answer opens in the middle, and everything else stays. Earlier conversations are kept and can be opened again. The example questions are gone.
 - **Copy and share.** Several verses can be chosen and copied. Sharing leads to WhatsApp, Facebook and X. The text of a verse is never cut.
 - **تزكية.** A small button for a fault or a wish. With a login, it becomes an issue in this repository, on request with a picture of the screen or dictated. **It is off until it is connected**, see below.

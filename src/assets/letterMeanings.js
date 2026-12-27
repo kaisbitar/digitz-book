@@ -214,7 +214,7 @@ const rootKeys = (root) => charsOf(String(root || "").replace(/[أإؤئ]/g, "ء
 const placeOf = (i, keys) => (i === 0 ? 0 : i === keys.length - 1 ? 2 : 1)
 
 // Every letter for itself, also one that repeats: ربب takes three steps.
-export const letterSteps = (root) =>
+const letterSteps = (root) =>
   rootKeys(root).map((key, i, keys) => ({
     ...letterByChar[key],
     key,
@@ -225,4 +225,4 @@ export const letterSteps = (root) =>
 // The letters of a root in order, each read by its place: first, middle or last. A letter
 // that comes again next to itself (ربب) has a row for each place, and says so.
 export const lettersByPlace = (root) =>
-  letterSteps(root).map((step, i, steps) => ({ ...step, from: i + 1, isAgain: steps[i - 1]?.key === step.key }))
+  letterSteps(root).map((step, i, steps) => ({ ...step, isAgain: steps[i - 1]?.key === step.key }))
